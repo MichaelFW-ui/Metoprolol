@@ -1,0 +1,50 @@
+# ========== Unity 自动生成的文件夹 ==========
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+MemoryCaptures/
+
+# ========== 用户配置文件 ==========
+UserSettings/
+.vscode/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.DS_Store
+
+# ========== macOS 特有文件 ==========
+.DS_Store
+
+# ========== Rider 项目文件（如你不用 Rider 可删） ==========
+.idea/
+*.sln.iml
+
+# ========== 构建产物 & 临时资源 ==========
+*.apk
+*.aab
+*.zip
+*.exe
+*.dll
+*.mp4
+*.wav
+*.mp3
+*.bak
+*.tmp
+
+# ========== 本地调试记录 ==========
+*.log
+*.vs/
+*.userprefs
