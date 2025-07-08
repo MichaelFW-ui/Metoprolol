@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 public class MjaiReplayer : MonoBehaviour {
     public TextAsset mjaiJson;
 
@@ -7,15 +8,15 @@ public class MjaiReplayer : MonoBehaviour {
 
     void Start() {
         events = JsonUtility.FromJson<Wrapper>(mjaiJson.text).events;
-        StartCoroutine(Replay());
+        // StartCoroutine(Replay());
     }
 
-    IEnumerator Replay() {
-        foreach (var e in events) {
-            HandleEvent(e);
-            yield return new WaitForSeconds(1f);
-        }
-    }
+    // IEnumerator Replay() {
+    //     foreach (var e in events) {
+    //         HandleEvent(e);
+    //         yield return new WaitForSeconds(1f);
+    //     }
+    // }
 
     void HandleEvent(MjaiEvent e) {
         Debug.Log($"重播事件: {e.type} 玩家 {e.actor}");

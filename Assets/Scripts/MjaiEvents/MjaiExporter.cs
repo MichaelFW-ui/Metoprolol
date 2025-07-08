@@ -1,7 +1,6 @@
-
 using System.IO;
 using UnityEngine;
-
+using System.Collections.Generic;
 public static class MjaiExporter {
     public static void Export(string filePath) {
         var json = JsonUtility.ToJson(new Wrapper { events = MjaiRecorder.GetEvents() }, true);
