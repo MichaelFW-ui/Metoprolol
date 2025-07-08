@@ -46,34 +46,36 @@ public class PlayerStateManager : MonoBehaviour
             furos[i] = new List<List<string>>();
         }
     }
-    
-    public void OnReceiveMjaiEvent(Dictionary<string, object> evt) {
-    string type = evt["type"].ToString();
-    switch (type) {
-        case "tsumo":
-            HandleTsumo(evt);
-            break;
-        case "dahai":
-            HandleDahai(evt);
-            break;
-        case "chi":
-        case "pon":
-        case "ankan":
-        case "daiminkan":
-        case "kakan":
-            HandleFuuro(evt);
-            break;
-        case "hora":
-            HandleHora(evt);
-            break;
-        case "ryukyoku":
-            HandleRyukyoku(evt);
-            break;
-        case "start_kyoku":
-            HandleStartKyoku(evt);
-            break;
+
+    public void OnReceiveMjaiEvent(Dictionary<string, object> evt)
+    {
+        string type = evt["type"].ToString();
+        switch (type)
+        {
+            case "tsumo":
+                HandleTsumo(evt);
+                break;
+            case "dahai":
+                HandleDahai(evt);
+                break;
+            case "chi":
+            case "pon":
+            case "ankan":
+            case "daiminkan":
+            case "kakan":
+                HandleFuuro(evt);
+                break;
+            case "hora":
+                HandleHora(evt);
+                break;
+            case "ryukyoku":
+                HandleRyukyoku(evt);
+                break;
+            case "start_kyoku":
+                HandleStartKyoku(evt);
+                break;
+        }
     }
-}
     void HandleTsumo(Dictionary<string, object> evt)
     {
         int actor = Convert.ToInt32(evt["actor"]);
@@ -90,5 +92,39 @@ public class PlayerStateManager : MonoBehaviour
         }
     }
 
+    void HandleDahai(Dictionary<string, object> evt)
+    {
+        int actor = Convert.ToInt32(evt["actor"]);
+        string tile = evt["pai"].ToString();
+        // TODO
+    }
+    void HandleFuuro(Dictionary<string, object> evt)
+    {
+        int actor = Convert.ToInt32(evt["actor"]);
+        string tile = evt["pai"].ToString();
+        // TODO
+    }
 
+    void HandleHora(Dictionary<string, object> evt)
+    {
+        int actor = Convert.ToInt32(evt["actor"]);
+        string tile = evt["pai"].ToString();
+        // TODO
+    }
+
+    void HandleRyukyoku(Dictionary<string, object> evt)
+    {
+        int actor = Convert.ToInt32(evt["actor"]);
+        string tile = evt["pai"].ToString();
+        // TODO
+    }
+    
+    void HandleStartKyoku(Dictionary<string, object> evt)
+    {
+        int actor = Convert.ToInt32(evt["actor"]);
+        string tile = evt["pai"].ToString();
+        // TODO
+    }
+    
+    
 }
