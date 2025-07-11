@@ -1,0 +1,1 @@
+public class EndKyokuEvent : MjaiEvent { }

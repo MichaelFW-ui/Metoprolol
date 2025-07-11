@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 
 
@@ -173,6 +174,11 @@ public class PlayerState
             throw new ArgumentException("player_id must be in [0, 3]");
 
         this.playerId = playerId;
+    }
+
+    public bool Update(MjaiEvent ev)
+    {
+        return false;
     }
 
     public string BriefInfo()
