@@ -37,8 +37,8 @@ public class NetworkBridge : NetworkBehaviour
         manager.RegisterNamedMessageHandler("TilePlayRequest", (clientId, reader) =>
         {
             TilePlayedMessage msg;
-reader.ReadValueSafe(out msg);
-serverCore.OnTilePlayRequest(msg.PlayerId, msg.Tile.ToString());
+            reader.ReadValueSafe(out msg);
+            serverCore.OnTilePlayRequest(msg.PlayerId, msg.Tile.ToString());
 
         });
     }
