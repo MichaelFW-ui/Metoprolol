@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
-
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 public class ServerGameCore
 {
@@ -45,17 +46,13 @@ public class ServerGameCore
         {
             PlayerId = login.PlayerId,
             Nickname = login.Nickname,
-            AvatarId = login.AvatarId
+            AvatarId = login.AvatarId,
+            IPAddress = login.IPAddress
         };
 
-        var json = JsonUtility.ToJson(joinedMsg);
-        var _warpper = new LobbyMessageWrapper
-        {
-            Type = "Joined",
-            Payload = json
-        };
-        json = JsonUtility.ToJson(_warpper);
+        var json = JsonConvert.SerializeObject(joinedMsg);
         NetworkBridge.Instance.BroadcastLobbyMessage(json);
+
     }
 
 
@@ -65,32 +62,32 @@ public class ServerGameCore
         // TODO: parse json and apply to game state
     }
 
-   public void OnLobbyMessage(ulong clientid, string json)
-{
-    var wrapper = JsonUtility.FromJson<LobbyMessageWrapper>(json);
-
-    switch (wrapper.Type)
+    public void OnLobbyMessage(ulong clientId, string json)
     {
-        case "ready":
-            var readyInfo = JsonUtility.FromJson<ReadyInfo>(wrapper.Payload);
-            // HandleReady(readyInfo);
-            break;
+        var message = LobbyMessage.Parse(json);
 
-        case "login":
-            var loginInfo = JsonUtility.FromJson<PlayerLoginInfo>(wrapper.Payload);
-            HandleLogin(clientid, loginInfo);
-            break;
+        switch (message.Type)
+        {
+            case "login":
+                HandleLogin(clientId, (PlayerLoginInfo)message);
+                break;
 
-        case "joined":
-            var joinedInfo = JsonUtility.FromJson<PlayerJoinedInfo>(wrapper.Payload);
-            // HandlePlayerJoined(joinedInfo);
-            break;
+            case "ready":
+                var ready = (ReadyInfo)message;
+                // HandleReady(ready);
+                break;
 
-        default:
-            Debug.LogWarning($"Unknown LobbyMessage type: {wrapper.Type}");
-            break;
+            case "joined":
+                var joined = (PlayerJoinedInfo)message;
+                // HandlePlayerJoined(joined);
+                break;
+
+            default:
+                Debug.LogWarning($"Unknown LobbyMessage type: {message.Type}");
+                break;
+        }
     }
-}
+
 
 
 }

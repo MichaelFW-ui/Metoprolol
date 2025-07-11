@@ -3,6 +3,8 @@ using UnityEngine;
 // using Utils;
 // using GamePlay.Client.Model;
 
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 public class PlayerLobbyState
 {
     public string PlayerId { get; private set; }
@@ -33,15 +35,9 @@ public class PlayerLobbyState
             IPAddress = IPAddress,
             Password = PasswordInput,
         };
-
-        var json = JsonUtility.ToJson(loginInfo);
-        var loginInfoWarpper = new LobbyMessageWrapper
-        {
-            Type = "Login",
-            Payload = json
-        };
-        json = JsonUtility.ToJson(loginInfoWarpper);
+        var json = JsonConvert.SerializeObject(loginInfo);
         
+
         NetworkBridge.Instance.SendLobbyMessage(json);
     }
 
