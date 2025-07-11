@@ -178,7 +178,7 @@ public class PlayerState
 
     public bool Update(MjaiEvent ev)
     {
-        return false;
+        // HOW？
     }
 
     public string BriefInfo()

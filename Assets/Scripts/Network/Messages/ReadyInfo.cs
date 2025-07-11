@@ -6,5 +6,5 @@ public class ReadyInfo : LobbyMessage
     public string IP;
     public string Password;
 
-    public ReadyInfo() => Type = "ready";
+    public ReadyInfo() => Type = LobbyMessage.MessageTypes.Ready;
 }
