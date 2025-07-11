@@ -7,29 +7,18 @@ public class ClientGameCore
     private List<string> hand = new();
     private List<string> river = new();
 
-    public void OnInitialHandReceived(FixedString128Bytes[] tiles)
+    public ClientGameCore()
     {
-        hand.Clear();
-        foreach (var tile in tiles)
-            hand.Add(tile.ToString());
-
-        UIManager.Instance?.UpdateHand(hand);
+        
     }
-
-    public void OnOtherPlayerPlayed(int playerId, string tile)
-    {
-        river.Add(tile);
-        UIManager.Instance?.UpdateRiver(river);
-    }
-
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
-{
-    foreach (var json in mjaiEvents)
     {
-        Debug.Log($"[MJAI] {json}");
-        // TODO: 解析 json，更新 UI/状态
+        foreach (var json in mjaiEvents)
+        {
+            Debug.Log($"[MJAI] {json}");
+            // TODO: 解析 json，更新 UI/状态
+        }
     }
-}
 
 public void OnLobbyMessage(string json)
 {
