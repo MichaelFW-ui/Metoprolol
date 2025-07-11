@@ -24,7 +24,7 @@ public class CustomNetworkManager : MonoBehaviour
     DontDestroyOnLoad(gameObject); // 保持这个管理器
     if (NetworkManager.Singleton.IsServer || NetworkManager.Singleton.IsHost)
     {
-        if (FindObjectOfType<NetworkBridge>() == null)
+        if (FindFirstObjectByType<NetworkBridge>() == null)
         {
             GameObject obj = Instantiate(bridgePrefab);
             obj.GetComponent<NetworkObject>().Spawn(); // ✅ 关键：注册网络对象

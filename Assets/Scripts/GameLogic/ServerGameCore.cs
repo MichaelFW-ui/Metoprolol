@@ -3,15 +3,12 @@ using Unity.Collections;
 
 public class ServerGameCore
 {
-    private NetworkBridge bridge;
     private Dictionary<int, List<string>> playerHands = new();
     private Queue<string> tileWall = new();
 
-    public ServerGameCore(NetworkBridge bridge)
+    public ServerGameCore()
     {
-        this.bridge = bridge;
         InitWall();
-        Deal();
     }
 
     void InitWall()
@@ -21,10 +18,7 @@ public class ServerGameCore
         tileWall = new Queue<string>(wall);
     }
 
-    void Deal()
-    {
-        
-    }
+    
 
     public void OnTilePlayRequest(int playerId, string tile)
     {

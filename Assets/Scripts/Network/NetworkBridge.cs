@@ -12,8 +12,15 @@ public class NetworkBridge : NetworkBehaviour
 
     void Awake()
     {
-        Instance = this;
-        DontDestroyOnLoad(gameObject);
+        if (Instance == null)
+        {
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject); // 保证单例
+        }
     }
 
     public override void OnNetworkSpawn()
@@ -22,14 +29,34 @@ public class NetworkBridge : NetworkBehaviour
 
         if (IsServer)
         {
-            serverCore = new ServerGameCore(this);
+            if (serverCore == null)
+            {
+                Debug.LogError("ServerGameCore 未绑定到 NetworkBridge！");
+                return;
+            }
             RegisterServerReceivers(manager);
         }
         else
         {
-            clientCore = new ClientGameCore();
+            if (clientCore == null)
+            {
+                Debug.LogError("ClientGameCore 未绑定到 NetworkBridge！");
+                return;
+            }
             RegisterClientReceivers(manager);
         }
+    }
+
+    // ===== 由外部绑定 Core 对象 =====
+
+    public void BindServerCore(ServerGameCore core)
+    {
+        serverCore = core;
+    }
+
+    public void BindClientCore(ClientGameCore core)
+    {
+        clientCore = core;
     }
 
     // ========== 服务端接收 ==========
@@ -37,15 +64,13 @@ public class NetworkBridge : NetworkBehaviour
     {
         manager.RegisterNamedMessageHandler("PlayerAction", (clientId, reader) =>
         {
-            ActionC2SMessage msg;
-            reader.ReadValueSafe(out msg);
+            reader.ReadValueSafe(out ActionC2SMessage msg);
             serverCore.OnPlayerAction(msg.PlayerId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler("LobbyMessage", (clientId, reader) =>
         {
-            LobbyC2SMessage msg;
-            reader.ReadValueSafe(out msg);
+            reader.ReadValueSafe(out LobbyC2SMessage msg);
             serverCore.OnLobbyMessage(clientId, msg.Json);
         });
     }
@@ -55,24 +80,19 @@ public class NetworkBridge : NetworkBehaviour
     {
         manager.RegisterNamedMessageHandler("MjaiEvents", (clientId, reader) =>
         {
-            ushort count;
-            reader.ReadValueSafe(out count);
-
+            reader.ReadValueSafe(out ushort count);
             var eventList = new List<string>();
             for (int i = 0; i < count; i++)
             {
-                MjaiS2CEventMessage evt;
-                reader.ReadValueSafe(out evt);
+                reader.ReadValueSafe(out MjaiS2CEventMessage evt);
                 eventList.Add(evt.Json);
             }
-
             clientCore.OnMjaiEventsReceived(eventList);
         });
 
         manager.RegisterNamedMessageHandler("LobbyMessage", (clientId, reader) =>
         {
-            LobbyS2CMessage msg;
-            reader.ReadValueSafe(out msg);
+            reader.ReadValueSafe(out LobbyS2CMessage msg);
             clientCore.OnLobbyMessage(msg.Json);
         });
     }
@@ -81,12 +101,11 @@ public class NetworkBridge : NetworkBehaviour
 
     public void BroadcastMjaiEvents(List<string> jsonEvents)
     {
-        var writer = new FastBufferWriter(2048, Allocator.Temp);
+        using var writer = new FastBufferWriter(2048, Allocator.Temp);
         writer.WriteValueSafe((ushort)jsonEvents.Count);
         foreach (var json in jsonEvents)
         {
-            var msg = new MjaiS2CEventMessage(json);
-            writer.WriteValueSafe(msg);
+            writer.WriteValueSafe(new MjaiS2CEventMessage(json));
         }
 
         foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
@@ -97,12 +116,11 @@ public class NetworkBridge : NetworkBehaviour
 
     public void SendMjaiEventsToPlayer(ulong clientId, List<string> jsonEvents)
     {
-        var writer = new FastBufferWriter(1024, Allocator.Temp);
+        using var writer = new FastBufferWriter(1024, Allocator.Temp);
         writer.WriteValueSafe((ushort)jsonEvents.Count);
         foreach (var json in jsonEvents)
         {
-            var msg = new MjaiS2CEventMessage(json);
-            writer.WriteValueSafe(msg);
+            writer.WriteValueSafe(new MjaiS2CEventMessage(json));
         }
 
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("MjaiEvents", clientId, writer);
@@ -111,7 +129,7 @@ public class NetworkBridge : NetworkBehaviour
     public void BroadcastLobbyMessage(string lobbyJson)
     {
         var msg = new LobbyS2CMessage(lobbyJson);
-        var writer = new FastBufferWriter(512, Allocator.Temp);
+        using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
         foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
@@ -130,7 +148,7 @@ public class NetworkBridge : NetworkBehaviour
             Json = jsonAction
         };
 
-        var writer = new FastBufferWriter(512, Allocator.Temp);
+        using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("PlayerAction", 0, writer);
@@ -139,7 +157,7 @@ public class NetworkBridge : NetworkBehaviour
     public void SendLobbyMessage(string lobbyJson)
     {
         var msg = new LobbyC2SMessage(lobbyJson);
-        var writer = new FastBufferWriter(512, Allocator.Temp);
+        using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("LobbyMessage", 0, writer);
