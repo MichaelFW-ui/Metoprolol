@@ -1,1 +1,4 @@
-public class EndKyokuEvent : MjaiEvent { }
+public class EndKyokuEvent : MjaiEvent
+{
+    public EndKyokuEvent() => Type = MjaiEvent.EventTypes.EndKyoku;
+}

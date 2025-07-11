@@ -6,4 +6,6 @@ public class KakanEvent : MjaiEvent
     public List<string> consumed;
 
     public override byte? Actor() => actor;
+
+    public KakanEvent() => Type = MjaiEvent.EventTypes.Kakan;
 }

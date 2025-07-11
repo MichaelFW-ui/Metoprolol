@@ -5,5 +5,5 @@ public class PlayerJoinedInfo : LobbyMessage
     public string AvatarId;
     public string IPAddress;
 
-    public PlayerJoinedInfo() => Type = "joined";
+    public PlayerJoinedInfo() => Type = LobbyMessage.MessageTypes.Joined ;
 }

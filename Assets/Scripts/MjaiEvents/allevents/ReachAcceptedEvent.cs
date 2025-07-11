@@ -4,4 +4,5 @@ public class ReachAcceptedEvent : MjaiEvent
 
     public override byte? Actor() => actor;
     public override bool IsInGameAnnounce() => true;
+    public ReachAcceptedEvent() => Type = MjaiEvent.EventTypes.ReachAccepted;
 }

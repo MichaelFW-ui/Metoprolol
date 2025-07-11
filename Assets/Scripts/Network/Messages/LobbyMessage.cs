@@ -3,18 +3,25 @@ using Newtonsoft.Json.Linq;
 
 public abstract class LobbyMessage
 {
+    // 字符串常量类（替代原始字符串）
+    public static class MessageTypes
+    {
+        public const string Login = "login";
+        public const string Joined = "joined";
+        public const string Ready = "ready";
+    }
+
     [JsonProperty("type")]
-    public string Type;
+    public string Type { get; set; } // 保持原始字符串类型
 
     public static LobbyMessage Parse(string json)
     {
         var type = JObject.Parse(json)["type"]?.ToString();
-
         return type switch
         {
-            "login" => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
-            "joined" => JsonConvert.DeserializeObject<PlayerJoinedInfo>(json),
-            "ready" => JsonConvert.DeserializeObject<ReadyInfo>(json),
+            MessageTypes.Login => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
+            MessageTypes.Joined => JsonConvert.DeserializeObject<PlayerJoinedInfo>(json),
+            MessageTypes.Ready => JsonConvert.DeserializeObject<ReadyInfo>(json),
             _ => throw new JsonException($"Unknown lobby message type: {type}")
         };
     }

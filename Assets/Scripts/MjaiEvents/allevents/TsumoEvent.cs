@@ -4,4 +4,6 @@ public class TsumoEvent : MjaiEvent
     public string pai;
 
     public override byte? Actor() => actor;
+
+    public TsumoEvent() => Type = MjaiEvent.EventTypes.Tsumo;
 }

@@ -7,4 +7,6 @@ public class DaiminkanEvent : MjaiEvent
     public List<string> consumed;
 
     public override byte? Actor() => actor;
+
+    public DaiminkanEvent() => Type = MjaiEvent.EventTypes.Daiminkan;
 }

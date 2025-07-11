@@ -11,4 +11,5 @@ public class StartKyokuEvent : MjaiEvent
     public List<List<string>> tehais;
 
     public override byte? Actor() => oya;
+    public StartKyokuEvent() => Type = MjaiEvent.EventTypes.StartKyoku;
 }

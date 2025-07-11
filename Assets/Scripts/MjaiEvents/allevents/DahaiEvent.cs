@@ -5,4 +5,6 @@ public class DahaiEvent : MjaiEvent
     public bool tsumogiri;
 
     public override byte? Actor() => actor;
+
+    public DahaiEvent() => Type = MjaiEvent.EventTypes.Dahai;
 }

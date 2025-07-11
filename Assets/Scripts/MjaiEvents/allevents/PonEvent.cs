@@ -7,4 +7,6 @@ public class PonEvent : MjaiEvent
     public List<string> consumed;
 
     public override byte? Actor() => actor;
+
+    public PonEvent() => Type = MjaiEvent.EventTypes.Pon;
 }

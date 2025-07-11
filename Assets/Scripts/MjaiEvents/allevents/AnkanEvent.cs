@@ -5,4 +5,5 @@ public class AnkanEvent : MjaiEvent
     public List<string> consumed;
 
     public override byte? Actor() => actor;
+    public AnkanEvent() => Type = MjaiEvent.EventTypes.Ankan;
 }

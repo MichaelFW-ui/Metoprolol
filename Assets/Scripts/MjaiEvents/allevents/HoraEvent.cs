@@ -8,4 +8,6 @@ public class HoraEvent : MjaiEvent
 
     public override byte? Actor() => actor;
     public override bool IsInGameAnnounce() => true;
+
+    public HoraEvent() => Type = MjaiEvent.EventTypes.Hora;
 }
