@@ -23,24 +23,24 @@ public class ServerGameCore
 
     void Deal()
     {
-        for (int pid = 0; pid < 4; pid++)
-        {
-            var hand = new List<string>();
-            for (int i = 0; i < 13; i++)
-                hand.Add(tileWall.Dequeue());
-            playerHands[pid] = hand;
-
-            var fixedTiles = new FixedString128Bytes[13];
-            for (int i = 0; i < 13; i++)
-                fixedTiles[i] = hand[i];
-            bridge.SendInitialHand(pid, fixedTiles);
-        }
+        
     }
 
     public void OnTilePlayRequest(int playerId, string tile)
     {
-        if (!playerHands[playerId].Contains(tile)) return;
-        playerHands[playerId].Remove(tile);
-        bridge.BroadcastTilePlayed(playerId, tile);
+        
     }
+
+    public void OnPlayerAction(int playerId, string json)
+{
+    // Debug.Log($"[PlayerAction] {playerId}: {json}");
+    // TODO: parse json and apply to game state
+}
+
+public void OnLobbyMessage(ulong clientId, string json)
+{
+    // Debug.Log($"[LobbyMessage] From {clientId}: {json}");
+    // TODO: parse json and apply to lobby logic
+}
+
 }
