@@ -2,11 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Tile
-{
-    public string Name;
-    public override string ToString() => Name;
-}
 
 public class Sutehai
 {
