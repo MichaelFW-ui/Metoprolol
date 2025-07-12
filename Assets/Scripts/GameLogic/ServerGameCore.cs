@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Collections;
 using UnityEngine;
 using Newtonsoft.Json;
@@ -11,7 +12,14 @@ public class ServerGameCore
 
     private ServerStoredInfo storedInfo = new();
 
-    private Dictionary<ulong, string> clientIdToPlayerId = new();
+    // ID映射关系
+    private Dictionary<ulong, string> clientIdToPlayerId = new();  // clientId → playerId
+    private Dictionary<string, ulong> playerIdToClientId = new();  // playerId → clientId
+    private Dictionary<string, int> playerIdToGameId = new();      // playerId → gameId
+    private Dictionary<int, string> gameIdToPlayerId = new();      // gameId → playerId
+    private Dictionary<ulong, int> clientIdToGameId = new();       // clientId → gameId
+    private Dictionary<int, ulong> gameIdToClientId = new();       // gameId → clientId
+    
     private HashSet<string> readyPlayers = new();
 
 
@@ -42,10 +50,11 @@ public class ServerGameCore
         readyPlayers.Add(info.PlayerId);
         Debug.Log($"[Ready] 玩家准备完毕：{info.PlayerId}（{info.Nickname}）");
 
-        // 若达到房间人数要求可以开始游戏（示例）
+        // 若达到房间人数要求可以开始游戏
         if (readyPlayers.Count >= 4)
         {
             Debug.Log("[Ready] 房间已满，准备开始对局...");
+            AssignGameIds();
             // TODO: 启动游戏逻辑，进入 start_kyoku 等流程
         }
     }
@@ -61,6 +70,10 @@ public class ServerGameCore
 
         storedInfo.UpdateLoginInfo(login);
         Debug.Log($"[Login] 登录成功：{login.Nickname}（{login.IPAddress}）");
+        
+        // 存储clientId和playerId的双向映射
+        clientIdToPlayerId[clientId] = login.PlayerId;
+        playerIdToClientId[login.PlayerId] = clientId;
 
         // 可广播给其他人
         var joinedMsg = new PlayerJoinedInfo
@@ -76,6 +89,33 @@ public class ServerGameCore
 
     }
 
+
+    // 分配gameId (0-3)
+    private void AssignGameIds()
+    {
+        var players = readyPlayers.ToList();
+        
+        for (int i = 0; i < players.Count && i < 4; i++)
+        {
+            string playerId = players[i];
+            int gameId = i; // 按顺序分配0-3
+            
+            playerIdToGameId[playerId] = gameId;
+            gameIdToPlayerId[gameId] = playerId;
+            
+            ulong clientId = playerIdToClientId[playerId];
+            clientIdToGameId[clientId] = gameId;
+            gameIdToClientId[gameId] = clientId;
+        }
+    }
+
+    // ID转换方法
+    public string GetPlayerId(ulong clientId) => clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
+    public ulong GetClientId(string playerId) => playerIdToClientId.TryGetValue(playerId, out var cid) ? cid : 0;
+    public int GetGameId(string playerId) => playerIdToGameId.TryGetValue(playerId, out var gid) ? gid : -1;
+    public string GetPlayerId(int gameId) => gameIdToPlayerId.TryGetValue(gameId, out var pid) ? pid : null;
+    public ulong GetClientId(int gameId) => gameIdToClientId.TryGetValue(gameId, out var cid) ? cid : 0;
+    public int GetGameId(ulong clientId) => clientIdToGameId.TryGetValue(clientId, out var gid) ? gid : -1;
 
     public void OnPlayerAction(int playerId, string json)
     {
