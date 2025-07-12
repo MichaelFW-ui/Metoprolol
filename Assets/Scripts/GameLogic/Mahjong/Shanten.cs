@@ -15,9 +15,9 @@ public class Shanten
     private int number_isolated_tiles;
     private int min_shanten;
 
-    public int CalculateShanten(Teihai teihai, bool useChiitoitsu = true, bool useKokushi = true)
+    public int CalculateShanten(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
     {
-        var tiles34 = new Teihai_34(teihai.GetTiles()).Counts;
+        var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
         return CalculateShanten(tiles34, useChiitoitsu, useKokushi);
     }
 
@@ -30,9 +30,9 @@ public class Shanten
         return results.Min();
     }
 
-    public int CalculateShantenChiitoitsu(Teihai teihai)
+    public int CalculateShantenChiitoitsu(Tehai tehai)
     {
-        var tiles34 = new Teihai_34(teihai.GetTiles()).Counts;
+        var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
         return CalculateShantenChiitoitsu(tiles34);
     }
 
@@ -45,9 +45,9 @@ public class Shanten
         return 6 - pairs + Math.Max(0, 7 - kinds);
     }
 
-    public int CalculateShantenKokushi(Teihai teihai)
+    public int CalculateShantenKokushi(Tehai tehai)
     {
-        var tiles34 = new Teihai_34(teihai.GetTiles()).Counts;
+        var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
         return CalculateShantenKokushi(tiles34);
     }
 
