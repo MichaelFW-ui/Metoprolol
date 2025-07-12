@@ -15,7 +15,7 @@ public static class ShantenEditorTest
 
     private static void Run(string tehaiStr, int expected, string label = "")
     {
-        var tehai = new Teihai(tehaiStr);
+        var tehai = new Tehai(tehaiStr);
         var shanten = new Shanten();
         int result = shanten.CalculateShanten(tehai, false, false);
 
@@ -33,7 +33,7 @@ public static class ShantenEditorTest
 
     private static void RunChiitoitsu(string tehaiStr, int expected)
     {
-        var tehai = new Teihai(tehaiStr);
+        var tehai = new Tehai(tehaiStr);
         var shanten = new Shanten();
         int result = shanten.CalculateShantenChiitoitsu(tehai);
 
@@ -49,7 +49,7 @@ public static class ShantenEditorTest
 
     private static void RunKokushi(string tehaiStr, int expected)
     {
-        var tehai = new Teihai(tehaiStr);
+        var tehai = new Tehai(tehaiStr);
         var shanten = new Shanten();
         int result = shanten.CalculateShantenKokushi(tehai);
 

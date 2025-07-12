@@ -3,24 +3,24 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using System.Text.RegularExpressions;
-public class Teihai
+public class Tehai
 {
     private List<Tile> tiles = new();
 
-    public Teihai() { }
+    public Tehai() { }
 
-    public Teihai(IEnumerable<Tile> tiles)
+    public Tehai(IEnumerable<Tile> tiles)
     {
         this.tiles = tiles.ToList();
         this.tiles.Sort();
     }
 
-    public Teihai(Tile tile)
+    public Tehai(Tile tile)
     {
         tiles.Add(tile);
     }
 
-public Teihai(string tilesStr)
+public Tehai(string tilesStr)
 {
     tiles = new List<Tile>();
 
@@ -55,17 +55,17 @@ public Teihai(string tilesStr)
 
 
 
-    public static Teihai operator +(Teihai teihai, Tile tile)
+    public static Tehai operator +(Tehai tehai, Tile tile)
     {
-        var result = new Teihai(teihai.tiles);
+        var result = new Tehai(tehai.tiles);
         result.tiles.Add(tile);
         result.tiles.Sort();
         return result;
     }
 
-    public static Teihai operator -(Teihai teihai, Tile tile)
+    public static Tehai operator -(Tehai tehai, Tile tile)
     {
-        var result = new Teihai(teihai.tiles);
+        var result = new Tehai(tehai.tiles);
         var found = result.tiles.FirstOrDefault(t => t.ToString() == tile.ToString());
         if (found != null) result.tiles.Remove(found);
         return result;
@@ -76,13 +76,13 @@ public Teihai(string tilesStr)
     public override string ToString() => string.Join("", tiles);
 }
 
-public class Teihai_136
+public class Tehai_136
 {
     public List<int> TileIndices { get; private set; } = new();
 
-    public Teihai_136() { }
+    public Tehai_136() { }
 
-    public Teihai_136(IEnumerable<Tile> tiles)
+    public Tehai_136(IEnumerable<Tile> tiles)
     {
         foreach (var tile in tiles)
         {
@@ -103,7 +103,7 @@ public class Teihai_136
         return TileIndices.Select(Tile.From136Index).ToList();
     }
 }
-public class Teihai_34
+public class Tehai_34
 {
     public int[] Counts { get; private set; } = new int[34];
     public bool isManAka, isSouAka, isPinAka;
@@ -111,9 +111,9 @@ public class Teihai_34
     // 用于记录每个花色的红牌数量（最多1张）
     private Dictionary<char, int> redCount = new();
 
-    public Teihai_34() { }
+    public Tehai_34() { }
 
-    public Teihai_34(IEnumerable<Tile> tiles)
+    public Tehai_34(IEnumerable<Tile> tiles)
     {
         foreach (var tile in tiles)
         {
