@@ -9,6 +9,7 @@ public abstract class LobbyMessage
         public const string Login = "login";
         public const string Joined = "joined";
         public const string Ready = "ready";
+        public const string Register = "register";
     }
 
     [JsonProperty("type")]
@@ -22,6 +23,7 @@ public abstract class LobbyMessage
             MessageTypes.Login => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
             MessageTypes.Joined => JsonConvert.DeserializeObject<PlayerJoinedInfo>(json),
             MessageTypes.Ready => JsonConvert.DeserializeObject<ReadyInfo>(json),
+            MessageTypes.Register => JsonConvert.DeserializeObject<PlayerRegisterInfo>(json),
             _ => throw new JsonException($"Unknown lobby message type: {type}")
         };
     }
