@@ -11,23 +11,44 @@ public class ServerGameCore
 
     private ServerStoredInfo storedInfo = new();
 
+    private Dictionary<ulong, string> clientIdToPlayerId = new();
+    private HashSet<string> readyPlayers = new();
 
 
     public ServerGameCore()
     {
-        InitWall();
     }
 
-    void InitWall()
+
+    private void HandlePlayerRegister(PlayerRegisterInfo info)
     {
-        // var wall = MahjongTileGenerator.GenerateShuffledWall();
-        List<string> wall = new();
-        tileWall = new Queue<string>(wall);
+        if (!storedInfo.TryRegister(info.PlayerId, info.Password, info.Nickname))
+        {
+            Debug.LogError($"[Register] 注册失败：{info.PlayerId}");
+            return;
+        }
+
+        Debug.Log($"[Register] 注册成功：{info.PlayerId}（{info.Nickname}）");
     }
 
+    private void HandleReady(ReadyInfo info)
+    {
+        if (readyPlayers.Contains(info.PlayerId))
+        {
+            Debug.LogWarning($"[Ready] 玩家 {info.PlayerId} 已经准备");
+            return;
+        }
 
+        readyPlayers.Add(info.PlayerId);
+        Debug.Log($"[Ready] 玩家准备完毕：{info.PlayerId}（{info.Nickname}）");
 
-
+        // 若达到房间人数要求可以开始游戏（示例）
+        if (readyPlayers.Count >= 4)
+        {
+            Debug.Log("[Ready] 房间已满，准备开始对局...");
+            // TODO: 启动游戏逻辑，进入 start_kyoku 等流程
+        }
+    }
 
 
     private void HandleLogin(ulong clientId, PlayerLoginInfo login)
@@ -68,18 +89,23 @@ public class ServerGameCore
 
         switch (message.Type)
         {
-            case "login":
+            case LobbyMessage.MessageTypes.Login:
                 HandleLogin(clientId, (PlayerLoginInfo)message);
                 break;
 
-            case "ready":
+            case LobbyMessage.MessageTypes.Ready:
                 var ready = (ReadyInfo)message;
                 // HandleReady(ready);
                 break;
 
-            case "joined":
+            case LobbyMessage.MessageTypes.Joined:
                 var joined = (PlayerJoinedInfo)message;
                 // HandlePlayerJoined(joined);
+                break;
+            
+            case LobbyMessage.MessageTypes.Register:
+                var register = (PlayerRegisterInfo)message;
+                HandlePlayerRegister(register);
                 break;
 
             default:
