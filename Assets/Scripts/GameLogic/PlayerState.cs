@@ -104,6 +104,7 @@ public class PlayerState
     public bool Update(MjaiEvent ev)
     {
         // HOW？
+        return false;
     }
 
     public string BriefInfo()
