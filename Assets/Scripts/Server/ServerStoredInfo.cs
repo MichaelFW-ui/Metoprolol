@@ -13,6 +13,29 @@ public class ServerStoredInfo
 
     private Dictionary<string, PlayerRecord> records = new();
 
+    /// <summary>
+    /// 尝试注册一个新用户。如果用户名已存在，返回 false。
+    /// </summary>
+    public bool TryRegister(string playerId, string password, string nickname)
+    {
+        if (records.ContainsKey(playerId))
+            return false;
+
+        var record = new PlayerRecord
+        {
+            PlayerId = playerId,
+            Nickname = nickname,
+            AvatarId = "default",
+            IPAddress = "0.0.0.0",
+            PasswordHash = HashUtil.Hash(password)
+        };
+        records[playerId] = record;
+        return true;
+    }
+
+    /// <summary>
+    /// 登录验证。如果不存在则自动创建一个测试账号。
+    /// </summary>
     public bool TryLogin(string playerId, string password, out PlayerRecord record)
     {
         if (records.TryGetValue(playerId, out record))
@@ -21,7 +44,7 @@ public class ServerStoredInfo
         }
         else
         {
-            // 自动注册测试账号
+            // 自动注册测试账号（用于开发）
             record = new PlayerRecord
             {
                 PlayerId = playerId,
@@ -35,6 +58,9 @@ public class ServerStoredInfo
         }
     }
 
+    /// <summary>
+    /// 更新用户的登录信息（昵称、头像、IP 等）
+    /// </summary>
     public void UpdateLoginInfo(PlayerLoginInfo info)
     {
         if (records.TryGetValue(info.PlayerId, out var record))
