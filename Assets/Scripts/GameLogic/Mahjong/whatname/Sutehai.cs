@@ -13,4 +13,12 @@ public class Sutehai
         string riichi = isRiichi ? "|" : "";
         return tile.ToString() + dora + tedashi + riichi;
     }
+
+    public Sutehai(Tile _tile, bool _isDora, bool _isTedashi, bool _isRiichi)
+    {
+        tile = _tile;
+        isDora = _isDora;
+        isTedashi = _isTedashi;
+        isRiichi = _isRiichi;
+    }
 }

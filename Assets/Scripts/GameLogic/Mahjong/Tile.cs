@@ -7,62 +7,100 @@ using System.Linq;
 /// </summary>
 public class Tile : IComparable<Tile>
 {
-    public char Type { get; private set; } // 'm', 'p', 's', 'z'
-    public int Number { get; private set; } // 1-9，0 表示红五
-    public bool IsRed { get; private set; } // 红宝牌标志
+    private readonly char _type;
+    private readonly int _number;
+    private readonly bool _isRed;
+    private readonly string _stringRepr;
+
+    public char Type => _type;       // 'm', 'p', 's', 'z'
+    public int Number => _number;    // 1-9，0 表示红五（内部存储为 5）
+    public bool IsRed => _isRed;     // 红宝牌标志
 
     public Tile(string code)
     {
-        if (code.Length != 2) throw new ArgumentException("Invalid tile code");
-        Number = code[0] - '0';
-        Type = code[1];
+        if (code.Length != 2)
+            throw new ArgumentException("Invalid tile code");
 
-        if (!"mpsz".Contains(Type)) throw new ArgumentException("Invalid tile type");
+        var number = code[0] - '0';
+        var type = code[1];
 
-        IsRed = Number == 0;
-        if (IsRed) Number = 5;
+        if (!"mpsz".Contains(type))
+            throw new ArgumentException("Invalid tile type");
+
+        _isRed = number == 0;
+        _number = _isRed ? 5 : number;
+        _type = type;
+
+        _stringRepr = _isRed ? $"0{_type}" : $"{_number}{_type}";
     }
 
     public Tile(char type, int number, bool isRed = false)
     {
-        if (!"mpsz".Contains(type)) throw new ArgumentException("Invalid tile type");
-        if (number < 1 || number > 9) throw new ArgumentException("Invalid tile number");
+        if (!"mpsz".Contains(type))
+            throw new ArgumentException("Invalid tile type");
+        if (number < 1 || number > 9)
+            throw new ArgumentException("Invalid tile number");
 
-        Type = type;
-        Number = number;
-        IsRed = isRed;
+        _type = type;
+        _number = number;
+        _isRed = isRed;
+
+        _stringRepr = _isRed ? $"0{_type}" : $"{_number}{_type}";
     }
 
-    public override string ToString()
+    public override string ToString() => _stringRepr;
+
+    public bool IsJihai() => _type == 'z';
+
+    public Tile Deaka() => new Tile(_type, _number, false);
+    public bool IsAka() => _isRed;
+
+    public static Tile[] FromArray(params string[] codes)
     {
-        return IsRed ? $"0{Type}" : $"{Number}{Type}";
+        return codes.Select(code => (Tile)code).ToArray();
     }
+
 
     // 排序规则：m < p < s < z，数字排序时 5红排在4和5之间（即4.9）
     public int CompareTo(Tile other)
     {
-        int typeOrder = "mpsz".IndexOf(Type).CompareTo("mpsz".IndexOf(other.Type));
-        if (typeOrder != 0) return typeOrder;
+        int typeOrder = "mpsz".IndexOf(_type).CompareTo("mpsz".IndexOf(other._type));
+        if (typeOrder != 0)
+            return typeOrder;
 
-        float thisValue = Number + (IsRed ? -0.1f : 0f);
-        float otherValue = other.Number + (other.IsRed ? -0.1f : 0f);
+        float thisValue = _number + (_isRed ? -0.1f : 0f);
+        float otherValue = other._number + (other._isRed ? -0.1f : 0f);
         return thisValue.CompareTo(otherValue);
+    }
+
+    public override bool Equals(object obj)
+    {
+        return obj is Tile other &&
+               _type == other._type &&
+               _number == other._number &&
+               _isRed == other._isRed;
+    }
+
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(_type, _number, _isRed);
     }
 
     // 将当前 Tile 转换为其在 136 表示法中的所有 index 值（四张）
     public List<int> Get136Indices()
     {
-        int baseIndex = "mpsz".IndexOf(Type) * 9 + (Number - 1);
+        int baseIndex = "mpsz".IndexOf(_type) * 9 + (_number - 1);
         int start = baseIndex * 4;
         List<int> indices = new List<int> { start, start + 1, start + 2, start + 3 };
-        if (IsRed) return new List<int> { start + 3 }; // 通常红宝牌为同一张的最后一张
+        if (_isRed)
+            return new List<int> { start + 3 }; // 红宝牌通常为同一张的最后一张
         return indices.GetRange(0, 3); // 红宝排除
     }
 
     // 转换为 34 索引（不包含红牌信息）
     public int To34Index()
     {
-        return "mpsz".IndexOf(Type) * 9 + (Number - 1);
+        return "mpsz".IndexOf(_type) * 9 + (_number - 1);
     }
 
     public static Tile From34Index(int index, bool isRed = false)
@@ -80,4 +118,17 @@ public class Tile : IComparable<Tile>
         bool isRed = index % 4 == 3 && number == 5 && type != 'z';
         return new Tile(type, number, isRed);
     }
+
+    public Tile NextDora()
+    {
+        int nextNumber = _number % 9 + 1;
+        if (_number == 0)
+            nextNumber = 6;
+
+        return new Tile(_type, nextNumber, false);
+    }
+    public static implicit operator Tile(string code)
+{
+    return new Tile(code);
+}
 }
