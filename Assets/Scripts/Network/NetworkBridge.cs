@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using Unity.Netcode;
+using Network.Messages;
 
 public class NetworkBridge : NetworkBehaviour
 {
@@ -62,23 +63,38 @@ public class NetworkBridge : NetworkBehaviour
     // ========== 服务端接收 ==========
     private void RegisterServerReceivers(CustomMessagingManager manager)
     {
-        manager.RegisterNamedMessageHandler("PlayerAction", (clientId, reader) =>
+        manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.PlayerAction, (clientId, reader) =>
         {
             reader.ReadValueSafe(out ActionC2SMessage msg);
             serverCore.OnPlayerAction(msg.PlayerId, msg.Json);
         });
 
-        manager.RegisterNamedMessageHandler("LobbyMessage", (clientId, reader) =>
+        manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyC2SMessage msg);
             serverCore.OnLobbyMessage(clientId, msg.Json);
+        });
+
+        manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.SyncTimer, (clientId, reader) =>
+        {
+            reader.ReadValueSafe(out SyncTimerMessage msg);
+            if (msg.direction == SyncTimerMessage.Direction.Client2Server)
+            {
+                serverCore.OnSyncTimerReceived(clientId, msg.timerLeft);
+            }
+        });
+
+        manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.Heartbeat, (clientId, reader) =>
+        {
+            reader.ReadValueSafe(out HeartbeatMessage msg);
+            serverCore.OnHeartbeatReceived(clientId, msg.timestamp);
         });
     }
 
     // ========== 客户端接收 ==========
     private void RegisterClientReceivers(CustomMessagingManager manager)
     {
-        manager.RegisterNamedMessageHandler("MjaiEvents", (clientId, reader) =>
+        manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.MjaiEvents, (clientId, reader) =>
         {
             reader.ReadValueSafe(out ushort count);
             var eventList = new List<string>();
@@ -90,10 +106,25 @@ public class NetworkBridge : NetworkBehaviour
             clientCore.OnMjaiEventsReceived(eventList);
         });
 
-        manager.RegisterNamedMessageHandler("LobbyMessage", (clientId, reader) =>
+        manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyS2CMessage msg);
             clientCore.OnLobbyMessage(msg.Json);
+        });
+
+        manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.SyncTimer, (clientId, reader) =>
+        {
+            reader.ReadValueSafe(out SyncTimerMessage msg);
+            if (msg.direction == SyncTimerMessage.Direction.Server2Client)
+            {
+                clientCore.OnSyncTimerReceived(msg.timerLeft);
+            }
+        });
+
+        manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.Heartbeat, (clientId, reader) =>
+        {
+            reader.ReadValueSafe(out HeartbeatMessage msg);
+            clientCore.OnHeartbeatReceived(msg.timestamp);
         });
     }
 
@@ -110,11 +141,11 @@ public class NetworkBridge : NetworkBehaviour
 
         foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
         {
-            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("MjaiEvents", clientId, writer);
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.MjaiEvents, clientId, writer);
         }
     }
 
-    public void SendMjaiEventsToPlayer(ulong clientId, List<string> jsonEvents)
+    public void SendMjaiEventsToClient(ulong clientId, List<string> jsonEvents)
     {
         using var writer = new FastBufferWriter(1024, Allocator.Temp);
         writer.WriteValueSafe((ushort)jsonEvents.Count);
@@ -123,7 +154,7 @@ public class NetworkBridge : NetworkBehaviour
             writer.WriteValueSafe(new MjaiS2CEventMessage(json));
         }
 
-        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("MjaiEvents", clientId, writer);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.MjaiEvents, clientId, writer);
     }
 
     public void BroadcastLobbyMessage(string lobbyJson)
@@ -134,13 +165,22 @@ public class NetworkBridge : NetworkBehaviour
 
         foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
         {
-            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("LobbyMessage", clientId, writer);
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.LobbyMessage, clientId, writer);
         }
+    }
+
+    public void SendLobbyMessageToClient(ulong clientId, string lobbyJson)
+    {
+        var msg = new LobbyS2CMessage(lobbyJson);
+        using var writer = new FastBufferWriter(512, Allocator.Temp);
+        writer.WriteValueSafe(msg);
+
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.LobbyMessage, clientId, writer);
     }
 
     // ========== 客户端发送 ==========
 
-    public void SendPlayerAction(string jsonAction)
+    public void SendPlayerActionToServer(string jsonAction)
     {
         var msg = new ActionC2SMessage
         {
@@ -151,15 +191,64 @@ public class NetworkBridge : NetworkBehaviour
         using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
-        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("PlayerAction", 0, writer);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.PlayerAction, 0, writer);
     }
 
-    public void SendLobbyMessage(string lobbyJson)
+    public void SendLobbyMessageToServer(string lobbyJson)
     {
         var msg = new LobbyC2SMessage(lobbyJson);
         using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
-        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage("LobbyMessage", 0, writer);
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.LobbyMessage, 0, writer);
     }
+
+
+    public void SyncTimerToServer(float timerLeft)
+    {
+        var msg = new SyncTimerMessage(
+            SyncTimerMessage.Direction.Client2Server,
+            timerLeft);
+        using var writer = new FastBufferWriter(128, Allocator.Temp);
+        writer.WriteValueSafe(msg);
+
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.SyncTimer, 0, writer);
+    }
+
+    public void SyncTimerToClient(ulong clientId, float timerLeft)
+    {
+        var msg = new SyncTimerMessage(
+            SyncTimerMessage.Direction.Server2Client,
+            timerLeft);
+        using var writer = new FastBufferWriter(128, Allocator.Temp);
+        writer.WriteValueSafe(msg);
+
+
+        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.SyncTimer, clientId, writer);
+    }
+
+    public void SendHeartbeat(long timestamp = 0)
+    {
+        var msg = new HeartbeatMessage(timestamp);
+        using var writer = new FastBufferWriter(64, Allocator.Temp);
+        writer.WriteValueSafe(msg);
+
+        if (IsServer)
+        {
+            foreach (var clientId in NetworkManager.Singleton.ConnectedClientsIds)
+            {
+                NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.Heartbeat,
+                clientId,
+                writer);
+            }
+        }
+        else
+        {
+            NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.Heartbeat,
+            0,
+            writer);
+        }
+    }
+
+
 }

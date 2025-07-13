@@ -155,5 +155,16 @@ public class ServerGameCore
     }
 
 
+    public void OnSyncTimerReceived(ulong clientId, float timerLeft)
+    {
+        Debug.Log($"[SyncTimer] 剩余时间: {timerLeft}, 来自: {clientId}");
+        // TODO: 更新UI计时器显示
+    }
 
+    public void OnHeartbeatReceived(ulong clientId, long timestamp)
+    {
+        Debug.Log($"[Heartbeat] 时间戳: {timestamp}, 来自: {clientId}");
+        // TODO: 处理心跳逻辑
+    }
 }
+
