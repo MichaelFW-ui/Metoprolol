@@ -15,5 +15,7 @@ public abstract class Mentsu
         return Tiles.First().To34Index();
     }
 
+    public Tile Head() => Tiles[0];
+
     public abstract override string ToString();
 }
