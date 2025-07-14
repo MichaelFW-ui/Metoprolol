@@ -20,38 +20,38 @@ public class Tehai
         tiles.Add(tile);
     }
 
-public Tehai(string tilesStr)
-{
-    tiles = new List<Tile>();
-
-    if (string.IsNullOrWhiteSpace(tilesStr)) return;
-
-    // 替换所有分隔符为“”，统一当成一个连续字符串
-    string compact = tilesStr.Replace(",", "").Replace(" ", "").Trim();
-
-    // 用正则按“若干数字 + 一个花色字母”形式提取分段
-    var matches = Regex.Matches(compact, @"(\d+)([mpsz])");
-
-    foreach (Match match in matches)
+    public Tehai(string tilesStr)
     {
-        string digits = match.Groups[1].Value;
-        char type = match.Groups[2].Value[0];
+        tiles = new List<Tile>();
 
-        foreach (char d in digits)
+        if (string.IsNullOrWhiteSpace(tilesStr)) return;
+
+        // 替换所有分隔符为“”，统一当成一个连续字符串
+        string compact = tilesStr.Replace(",", "").Replace(" ", "").Trim();
+
+        // 用正则按“若干数字 + 一个花色字母”形式提取分段
+        var matches = Regex.Matches(compact, @"(\d+)([mpsz])");
+
+        foreach (Match match in matches)
         {
-            if (char.IsDigit(d))
+            string digits = match.Groups[1].Value;
+            char type = match.Groups[2].Value[0];
+
+            foreach (char d in digits)
             {
-                tiles.Add(new Tile($"{d}{type}"));
-            }
-            else
-            {
-                Debug.LogWarning($"⚠️ 非法字符 '{d}' in token \"{match.Value}\"");
+                if (char.IsDigit(d))
+                {
+                    tiles.Add(new Tile($"{d}{type}"));
+                }
+                else
+                {
+                    Debug.LogWarning($"⚠️ 非法字符 '{d}' in token \"{match.Value}\"");
+                }
             }
         }
-    }
 
-    tiles.Sort();
-}
+        tiles.Sort();
+    }
 
 
 
@@ -74,6 +74,12 @@ public Tehai(string tilesStr)
     public List<Tile> GetTiles() => tiles;
 
     public override string ToString() => string.Join("", tiles);
+
+    public Tehai_136 To136Index() => new Tehai_136(tiles);
+
+    public Tehai_34 To34Index() => new Tehai_34(tiles);
+    
+    public int[] To34Counts() => To34Index().Counts;
 }
 
 public class Tehai_136
@@ -161,6 +167,51 @@ public class Tehai_34
 
         return string.Join(" ", result);
     }
+    // 允许 int 索引访问
+    public int this[int index]
+    {
+        get => Counts[index];
+        set => Counts[index] = value;
+    }
+
+    // 允许 byte 索引访问
+    public int this[byte index]
+    {
+        get => Counts[index];
+        set => Counts[index] = value;
+    }
+
+    // 操作符重载：加 Tile
+    public static Tehai_34 operator +(Tehai_34 tehai, Tile tile)
+    {
+        var result = tehai.Clone();
+        result.Counts[tile.To34Index()]++;
+        return result;
+    }
+
+    // 操作符重载：减 Tile
+    public static Tehai_34 operator -(Tehai_34 tehai, Tile tile)
+    {
+        var result = tehai.Clone();
+        result.Counts[tile.To34Index()]--;
+        return result;
+    }
+
+    // 允许 Tile 类型索引访问
+    public int this[Tile tile]
+    {
+        get => Counts[tile.To34Index()];
+        set => Counts[tile.To34Index()] = value;
+    }
+
+    // 克隆
+    public Tehai_34 Clone()
+    {
+        var copy = new Tehai_34(Enumerable.Empty<Tile>());
+        Array.Copy(this.Counts, copy.Counts, 34);
+        return copy;
+    }
+
 
     public List<Tile> ToTiles()
     {

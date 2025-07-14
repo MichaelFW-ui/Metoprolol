@@ -55,6 +55,20 @@ public class Tile : IComparable<Tile>
     public Tile Deaka() => new Tile(_type, _number, false);
     public bool IsAka() => _isRed;
 
+    public bool IsYaokyuu() => Type == 'z' || Number == 1 || Number == 9;
+    
+    public bool IsShuupai() => Type != 'z';
+    public bool IsDragon() => Type == 'z' && Number >= 5;
+    public bool IsWind() => Type == 'z' && Number <= 4;
+    
+    public static Tile FromString(string tileStr)
+    {
+        if (tileStr.Length != 2)
+            throw new ArgumentException("Tile string must be 2 characters");
+            
+        return new Tile(tileStr);
+    }
+
     public static Tile[] FromArray(params string[] codes)
     {
         return codes.Select(code => (Tile)code).ToArray();

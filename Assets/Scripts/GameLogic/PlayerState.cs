@@ -386,12 +386,18 @@ public class PlayerState
             }
             else
             {
-                // var agariCalc = new AgariCalculator(
-                //     tehai, isMenzen, chis, pons, minkans, ankans,
-                //     bakaze.AsInt(), jikaze.AsInt(), pai.To34Index(), false
-                // );
-                // lastCans.canTsumoAgari = agariCalc.HasYaku();
-                //TODO
+                var agariCalc = new AgariCalculator(
+    tehai,                 // 手牌
+    pai.To34Index(),       // 胡牌牌
+    false,                 // 是否荣和
+    bakaze.To34Index(),    // 场风
+    jikaze.To34Index(),    // 自风
+    isMenzen,              // 是否门清
+    pons, chis, ankans, minkans
+);
+                lastCans.canTsumoAgari = agariCalc.HasYaku();
+
+                lastCans.canTsumoAgari = agariCalc.HasYaku();
             }
         }
 
@@ -404,12 +410,11 @@ public class PlayerState
         {
             if (kansOnBoard < 4)
             {
-                // lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(tehai, tehaiLenDiv3, pai, false);
-                // if (lastCans.canAnkan)
-                // {
-                //     ankanCandidates.Add(pai.Deaka());
-                // }
-                //TODO
+                lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(tehai, pai, false);
+                if (lastCans.canAnkan)
+                {
+                    ankanCandidates.Add(pai.Deaka());
+                }
             }
             return;
         }
@@ -516,12 +521,11 @@ public class PlayerState
                 int t = pai.To34Index();
                 int[] temp = (int[])tehai.Clone();
                 temp[t]++;
-                // var agariCalc = new AgariCalculator(
-                //     temp, isMenzen, chis, pons, minkans, ankans,
-                //     bakaze.AsInt(), jikaze.AsInt(), t, true
-                // );
-                // lastCans.canRonAgari = agariCalc.HasYaku();
-                //TODO
+                var agariCalc = new AgariCalculator(
+                    temp, isMenzen, chis, pons, minkans, ankans,
+                    bakaze.To34Index(), jikaze.To34Index(), t, true
+                );
+                lastCans.canRonAgari = agariCalc.HasYaku();
             }
 
             if (lastCans.canRonAgari)
@@ -906,11 +910,11 @@ public class PlayerState
     {
         int tid = tile.To34Index();
         Dictionary<char, int> typeMap = new()
-{
-    ['m'] = 0,
-    ['p'] = 1,
-    ['z'] = 2,
-};
+        {
+            ['m'] = 0,
+            ['p'] = 1,
+            ['z'] = 2,
+        };
         switch (moveType)
         {
             case MoveType.Tsumo:
@@ -974,16 +978,15 @@ public class PlayerState
     {
         Array.Fill(waits, false);
         atFuriten = false;
-        // var waitsList = AgariCalculator.CalculateWaits(tehai, chis, pons, minkans, ankans);
-        // foreach (int tid in waitsList)
-        // {
-        //     waits[tid] = true;
-        // }
-        // if (lastKawaTile != null && waits[lastKawaTile.To34Index()])
-        // {
-        //     atFuriten = true;
-        // }
-        //TODO
+        var waitsList = AgariCalculator.CalculateWaits(tehai, chis, pons, minkans, ankans);
+        foreach (int tid in waitsList)
+        {
+            waits[tid] = true;
+        }
+        if (lastKawaTile != null && waits[lastKawaTile.To34Index()])
+        {
+            atFuriten = true;
+        }
     } // end of UpdateWaitsAndFuriten
 
     public void PadKawaAtStart()
