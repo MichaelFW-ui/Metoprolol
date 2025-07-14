@@ -4,6 +4,10 @@ using System.Linq;
 
 public class Shanten
 {
+    public static int CalcKokushi(int[] tiles34)
+    {
+        return new Shanten().CalculateShantenKokushi(tiles34);
+    }
     public const int AGARI_STATE = -1;
 
     private int[] tiles = new int[34];

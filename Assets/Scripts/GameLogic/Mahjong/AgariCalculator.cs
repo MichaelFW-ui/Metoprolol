@@ -1,0 +1,749 @@
+// AgariCalculator.cs
+//
+// C# port of EndlessCheng's Go port of 山岡忠夫's Java implementation of his
+// agari algorithm.
+//
+// Source:
+// * Go: https://github.com/EndlessCheng/mahjong-helper/blob/master/util/agari.go
+// * Java: http://hp.vector.co.jp/authors/VA046927/mjscore/AgariIndex.java
+// * Algorithm: http://hp.vector.co.jp/authors/VA046927/mjscore/mjalgorism.html
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+
+// 用于提前返回的异常类
+internal class ReturnEarlyException : Exception
+{
+    public Agari Result { get; }
+    public ReturnEarlyException(Agari result) => Result = result;
+}
+
+
+public class Div
+{
+    public byte PairIndex;
+    public List<byte> KotsuIndices = new();
+    public List<byte> ShuntsuIndices = new();
+    public bool HasChitoi;
+    public bool HasChuuren;
+    public bool HasIttsuu;
+    public bool HasRyanpeikou;
+    public bool HasIpeikou;
+
+    public static Div FromUInt32(uint v)
+    {
+        var div = new Div();
+        div.PairIndex = (byte)((v >> 6) & 0b1111);
+
+        int kotsuCount = (int)(v & 0b111);
+        for (int i = 0; i < kotsuCount; i++)
+            div.KotsuIndices.Add((byte)((v >> (10 + i * 4)) & 0b1111));
+
+        int shuntsuCount = (int)((v >> 3) & 0b111);
+        for (int i = kotsuCount; i < kotsuCount + shuntsuCount; i++)
+            div.ShuntsuIndices.Add((byte)((v >> (10 + i * 4)) & 0b1111));
+
+        div.HasChitoi = ((v >> 26) & 0b1) == 1;
+        div.HasChuuren = ((v >> 27) & 0b1) == 1;
+        div.HasIttsuu = ((v >> 28) & 0b1) == 1;
+        div.HasRyanpeikou = ((v >> 29) & 0b1) == 1;
+        div.HasIpeikou = ((v >> 30) & 0b1) == 1;
+
+        return div;
+    }
+}
+
+
+public class AgariCalculator
+{
+    public Tehai Tehai { get; set; } = new();
+    public Tile WinningTile { get; set; }
+    public bool IsRon { get; set; }
+    public Tile Bakaze { get; set; }
+    public Tile Jikaze { get; set; }
+    public bool IsMenzen { get; set; } = true;
+    public List<FuuroPon> Pons { get; set; } = new();
+    public List<FuuroChi> Chis { get; set; } = new();
+    public List<FuuroAnkan> Ankans { get; set; } = new();
+    public List<FuuroKan> Minkans { get; set; } = new();
+
+    public AgariCalculator(Tehai tehai, Tile winningTile, bool isRon)
+    {
+        this.Tehai = tehai;
+        this.WinningTile = winningTile;
+        IsRon = isRon;
+    }
+
+    public AgariCalculator(Tehai tehai, Tile winningTile, bool isRon,
+    Tile bakaze, Tile jikaze, bool isMenzen,
+    List<FuuroPon> pons, List<FuuroChi> chis, List<FuuroAnkan> ankans, List<FuuroKan> minkans)
+    {
+        this.Tehai = tehai;
+        this.WinningTile = winningTile;
+        IsRon = isRon;
+        Bakaze = bakaze;
+        Jikaze = jikaze;
+        IsMenzen = isMenzen;
+        Pons = pons;
+        Chis = chis;
+        Ankans = ankans;
+        Minkans = minkans;
+    }
+public static bool CheckAnkanAfterRiichi(Tehai tehai, Tile tile, bool strict)
+{
+    var tehai_34 = tehai.To34Index();
+    int tile34 = tile.To34Index();
+    if (tehai_34[tile34] != 4) return false;
+    if (tile.IsJihai()) return true;
+
+    var beforeTsumo = tehai_34.Clone();
+    beforeTsumo[tile34] -= 1;
+
+    List<int> waits = new();
+    for (int i = 0; i < 34; i++)
+    {
+        if (beforeTsumo[i] == 4) continue;
+        var tmp = beforeTsumo.Clone();
+        tmp[i] += 1;
+        if (CalculateWaits(new Tehai(tmp.ToTiles())).Contains(Tile.From34Index(i)))
+            waits.Add(i);
+    }
+
+    foreach (var waitIdx in waits)
+    {
+        if (waitIdx == tile34) return false;
+
+        var newTehai = new Tehai(tehai.GetTiles());
+        newTehai = newTehai - tile + Tile.From34Index(waitIdx);
+        var newCalc = new AgariCalculator(newTehai, Tile.From34Index(waitIdx), false);
+        if (newCalc.SearchYakus() == null)
+            return false;
+
+        if (strict)
+        {
+            var beforeTehai = new Tehai(beforeTsumo.ToTiles()) + Tile.From34Index(waitIdx);
+            var afterTehai = new Tehai(tehai.GetTiles()) - tile + Tile.From34Index(waitIdx);
+            
+            var beforeCalc = new AgariCalculator(beforeTehai, Tile.From34Index(waitIdx), false);
+            var afterCalc = new AgariCalculator(afterTehai, Tile.From34Index(waitIdx), false);
+
+            var beforeResult = beforeCalc.SearchYakus();
+            var afterResult = afterCalc.SearchYakus();
+            if ((beforeResult == null) != (afterResult == null))
+                return false;
+        }
+    }
+
+    return true;
+}
+
+public bool HasYaku()
+{
+    return SearchYakusImpl(true) != null;
+}
+
+private Agari SearchYakusImpl(bool returnIfAny)
+{
+    // 国士无双特殊处理
+    if (IsMenzen && Shanten.CalcKokushi(Tehai.To34Counts()) == -1)
+    {
+        return Agari.Yakuman(1);
+    }
+
+    var (tile14, key) = GetTile14AndKey();
+    if (!AgariTableLoader.AgariTable.TryGetValue(key, out var divs))
+        return null;
+
+    if (returnIfAny)
+    {
+        return divs
+            .Select(div => new DivWorker(this, tile14, div))
+            .Select(worker => worker.SearchYakus(true))
+            .FirstOrDefault(result => result != null);
+    }
+
+    return divs
+        .Select(div => new DivWorker(this, tile14, div))
+        .Select(worker => worker.SearchYakus(false))
+        .Where(result => result != null)
+        .DefaultIfEmpty()
+        .Max();
+}
+public static List<Tile> CalculateWaits(Tehai tehai)
+{
+    var waits = new List<Tile>();
+    var tehai34 = tehai.To34Index();
+    for (int t = 0; t < 34; t++)
+    {
+        if (tehai34[t] == 4) continue;
+        
+        var tmp = new Tehai_34(tehai.GetTiles());
+        tmp[t]++;
+        var tile = Tile.From34Index(t);
+        var calc = new AgariCalculator(new Tehai(tmp.ToTiles()), tile, false);
+        if (calc.SearchYakus() != null)
+            waits.Add(tile);
+    }
+    return waits;
+}
+
+
+    public Agari SearchYakus()
+    {
+        return SearchYakusImpl(false);
+    }
+
+    public Agari CalculateAgari(int additionalHans, int doras)
+    {
+        var agari = SearchYakus();
+        if (agari != null)
+        {
+            return agari.Type == AgariType.Normal
+                ? Agari.Normal(agari.Fu, agari.Han + additionalHans + doras)
+                : agari;
+        }
+
+        if (additionalHans == 0) return null;
+        
+        if (additionalHans + doras >= 5)
+            return Agari.Normal(0, additionalHans + doras);
+
+        var (tile14, key) = GetTile14AndKey();
+        if (!AgariTableLoader.AgariTable.TryGetValue(key, out var divs))
+            return null;
+
+        int fu = divs
+            .Select(div => new DivWorker(this, tile14, div))
+            .Select(worker => worker.CalcFu(false))
+            .Max();
+
+        return Agari.Normal(fu, additionalHans + doras);
+    }
+
+    private (int[] tile14, uint key) GetTile14AndKey()
+    {
+        var tile14 = new int[14];
+        var counts = Tehai.To34Counts();
+        int tile14Idx = 0;
+        uint key = 0;
+        int bitIdx = -1;
+        bool prevInHand = false;
+
+        // 处理数牌
+        for (int kind = 0; kind < 3; kind++)
+        {
+            for (int num = 0; num < 9; num++)
+            {
+                int tileId = kind * 9 + num;
+                int count = counts[tileId];
+                if (count > 0)
+                {
+                    prevInHand = true;
+                    tile14[tile14Idx++] = tileId;
+                    bitIdx++;
+
+                    switch (count)
+                    {
+                        case 2:
+                            key |= 0b11U << bitIdx;
+                            bitIdx += 2;
+                            break;
+                        case 3:
+                            key |= 0b1111U << bitIdx;
+                            bitIdx += 4;
+                            break;
+                        case 4:
+                            key |= 0b11_1111U << bitIdx;
+                            bitIdx += 6;
+                            break;
+                    }
+                }
+                else if (prevInHand)
+                {
+                    prevInHand = false;
+                    key |= 0b1U << bitIdx;
+                    bitIdx++;
+                }
+            }
+            if (prevInHand)
+            {
+                prevInHand = false;
+                key |= 0b1U << bitIdx;
+                bitIdx++;
+            }
+        }
+
+        // 处理字牌
+        for (int tileId = 27; tileId < 34; tileId++)
+        {
+            int count = counts[tileId];
+            if (count > 0)
+            {
+                tile14[tile14Idx++] = tileId;
+                bitIdx++;
+
+                switch (count)
+                {
+                    case 2:
+                        key |= 0b11U << bitIdx;
+                        bitIdx += 2;
+                        break;
+                    case 3:
+                        key |= 0b1111U << bitIdx;
+                        bitIdx += 4;
+                        break;
+                    case 4:
+                        key |= 0b11_1111U << bitIdx;
+                        bitIdx += 6;
+                        break;
+                }
+                key |= 0b1U << bitIdx;
+                bitIdx++;
+            }
+        }
+
+        // 确保和牌牌在tile14中
+        int winningTileId = WinningTile.To34Index();
+        if (!tile14.Contains(winningTileId))
+        {
+            tile14[13] = winningTileId;
+        }
+
+        Array.Sort(tile14);
+        return (tile14, key);
+    }
+
+    private Agari CalcKokushi()
+    {
+        var counts = Tehai.To34Counts();
+        counts[WinningTile.To34Index()]++;
+
+        int yaokyuuCount = 0;
+        bool hasPair = false;
+        for (int i = 0; i < 34; i++)
+        {
+            var tile = Tile.From34Index(i);
+            if (!tile.IsYaokyuu()) continue;
+            
+            if (counts[i] >= 1) yaokyuuCount++;
+            if (counts[i] >= 2) hasPair = true;
+        }
+        
+        // 用于提前返回的异常类
+        
+        return yaokyuuCount == 13 && hasPair ? Agari.Yakuman(1) : null;
+    }
+}  
+
+public class DivWorker
+{
+    private readonly AgariCalculator calc;
+    private readonly int[] tile14;
+    private readonly Div div;
+    private readonly Tile pairTile;
+    private readonly List<Menzen> menzenKotsu;
+    private readonly List<Menzen> menzenShuntsu;
+    private readonly bool winningTileMakesMinkou;
+
+    public DivWorker(AgariCalculator calc, int[] tile14, Div div)
+    {
+        this.calc = calc;
+        this.tile14 = tile14;
+        this.div = div;
+        this.pairTile = Tile.From34Index(tile14[div.PairIndex]);
+        this.menzenKotsu = div.KotsuIndices.Select(i => Menzen.FromKotsu(Tile.From34Index(i))).ToList();
+        this.menzenShuntsu = div.ShuntsuIndices.Select(i => Menzen.FromKotsu(Tile.From34Index(i))).ToList();
+        this.winningTileMakesMinkou = CalcWinningTileMakesMinkou();
+    }
+
+    private bool CalcWinningTileMakesMinkou()
+    {
+        if (!calc.IsRon) return false;
+        if (!menzenKotsu.Any(k => k.Tiles.First().To34Index() == calc.WinningTile.To34Index())) return false;
+        
+        int tile34 = calc.WinningTile.To34Index();
+        if (tile34 >= 27) return true; // 字牌
+
+        int kind = tile34 / 9;
+        int num = tile34 % 9;
+        int low = kind * 9 + Math.Max(0, num - 2);
+        int high = kind * 9 + Math.Min(6, num);
+
+        for (int t = low; t <= high; t++)
+        {
+            if (menzenShuntsu.Any(s => s.Tiles.Any(f => f.To34Index() == tile34)))
+                return false;
+        }
+        return true;
+    }
+
+    public int CalcFu(bool hasPinfu)
+    {
+        if (div.HasChitoi) return 25;
+
+        int fu = 20;
+
+        foreach (var t in menzenKotsu)
+        {
+            int t34 = t[0].To34Index();
+            bool isMinkou = winningTileMakesMinkou && t34 == calc.WinningTile.To34Index();
+            bool isYao = t[0].IsYaokyuu();
+            fu += (isMinkou, isYao) switch
+            {
+                (false, true) => 8,
+                (false, false) or (true, true) => 4,
+                (true, false) => 2,
+                // _ => 0
+            };
+        }
+
+        foreach (var t in calc.Pons)
+            fu += t.IsYaokyuu() ? 4 : 2;
+
+        foreach (var t in calc.Ankans)
+            fu += t.IsYaokyuu() ? 32 : 16;
+
+        foreach (var t in calc.Minkans)
+            fu += t.IsYaokyuu() ? 16 : 8;
+
+        if (IsDragonOrWind(pairTile))
+            fu += 2;
+
+        if (fu == 20)
+        {
+            if (!calc.IsMenzen) return 30;
+            if (hasPinfu)
+            {
+                if (calc.IsRon) return 30;
+                return 20;
+            }
+            return calc.IsRon ? 40 : 30;
+        }
+
+        if (!calc.IsRon) fu += 2;
+        else if (calc.IsMenzen) fu += 10;
+
+        if (!winningTileMakesMinkou)
+        {
+            if (pairTile.Equals(calc.WinningTile))
+                fu += 2;
+            else if (IsKanchanOrPenchan(calc.WinningTile))
+                fu += 2;
+        }
+
+        return ((fu + 9) / 10) * 10;
+    }
+
+    private bool IsDragonOrWind(Tile tile)
+    {
+        return tile.Equals(calc.Bakaze) || tile.Equals(calc.Jikaze) || (tile.To34Index() >= 27 && tile.To34Index() <= 33);
+    }
+
+    private bool IsKanchanOrPenchan(Tile tile)
+    {
+        foreach (var s in menzenShuntsu)
+        {
+            int s34 = s[0].To34Index();
+            int tile34 = tile.To34Index();
+            if (s34 + 1 == tile34) return true; // kanchan
+            if (s34 % 9 == 0 && s34 + 2 == tile34) return true; // penchan low
+            if (s34 % 9 == 6 && s34 == tile34) return true; // penchan high
+        }
+        return false;
+    }
+
+    public Agari SearchYakus(bool returnIfAny)
+    {
+        int han = 0;
+        int yakuman = 0;
+
+        bool hasPinfu = menzenShuntsu.Count == 4
+            && !IsDragonOrWind(pairTile)
+            && menzenShuntsu.Any(s =>
+            {
+                int s34 = s[0].To34Index();
+                int num = s34 % 9 + 1;
+                int win34 = calc.WinningTile.To34Index();
+                return (num <= 6 && s34 == win34) || (num >= 2 && s34 + 2 == win34);
+            });
+
+        void CheckEarlyReturn()
+        {
+            if (returnIfAny && (han > 0 || yakuman > 0))
+            {
+                if (yakuman > 0)
+                    throw new ReturnEarlyException(Agari.Yakuman(yakuman));
+                else
+                    throw new ReturnEarlyException(Agari.Normal(0, han));
+            }
+        }
+
+        try
+        {
+            if (hasPinfu) { han += 1; CheckEarlyReturn(); }
+            if (div.HasChitoi) { han += 2; CheckEarlyReturn(); }
+            if (div.HasRyanpeikou) { han += 3; CheckEarlyReturn(); }
+            if (div.HasChuuren) { yakuman += 1; CheckEarlyReturn(); }
+
+            // 断幺九判断
+            bool hasTanyao = div.HasChitoi
+                ? tile14.Take(7).All(t =>
+                {
+                    var tile = Tile.From34Index(t);
+                    return tile.IsShuupai() && !tile.IsYaokyuu();
+                })
+                : (menzenShuntsu.Select(x => x.Tiles[0]).Union(calc.Chis.Select(x => x.Tiles[0])).All(t =>
+                {
+                    int num = t.To34Index() % 9;
+                    return num > 0 && num < 6;
+                }) && menzenKotsu
+                    .Select(x => x.Tiles[0])
+                    .Union(calc.Pons.Select(x => x.Tiles[0]))
+                    .Union(calc.Minkans.Select(x => x.Tiles[0]))
+                    .Union(calc.Ankans.Select(x => x.Tiles[0]))
+                    .Append(pairTile)
+                    .All(t => t.IsShuupai() && !t.IsYaokyuu()));
+
+            if (hasTanyao) { han += 1; CheckEarlyReturn(); }
+
+            // 对々和判断
+            bool hasToitoi = !div.HasChitoi && menzenShuntsu.Count == 0 && calc.Chis.Count == 0;
+            if (hasToitoi) { han += 2; CheckEarlyReturn(); }
+
+            // 清一色/混一色判断
+            char? isouType = null;
+            bool hasJihai = false;
+            bool isChinitsuOrHonitsu = true;
+            
+            var tilesToCheck = div.HasChitoi
+                ? tile14.Take(7).Select(t => Tile.From34Index(t))
+                : menzenKotsu.Select(x => x.Tiles[0])
+                    .Union(calc.Pons.Select(x => x.Tiles[0]))
+                    .Union(calc.Minkans.Select(x => x.Tiles[0]))
+                    .Union(calc.Ankans.Select(x => x.Tiles[0]))
+                    .Union(menzenShuntsu.Select(x => x.Tiles[0]))
+                    .Union(calc.Chis.Select(x => x.Tiles[0]))
+                    .Append(pairTile);
+
+            foreach (var tile in tilesToCheck)
+            {
+                if (tile.IsJihai())
+                {
+                    hasJihai = true;
+                    continue;
+                }
+
+                if (isouType == null)
+                {
+                    isouType = tile.Type;
+                }
+                else if (isouType != tile.Type)
+                {
+                    isChinitsuOrHonitsu = false;
+                    break;
+                }
+            }
+
+            if (isouType == null) { yakuman += 1; CheckEarlyReturn(); } // 字一色
+            else if (isChinitsuOrHonitsu)
+            {
+                han += hasJihai ? 2 : 5;
+                if (calc.IsMenzen) han += 1;
+                CheckEarlyReturn();
+            }
+
+            if (!div.HasChitoi)
+            {
+                // 一盃口判断
+                if (div.HasIpeikou) { han += 1; CheckEarlyReturn(); }
+                else if (calc.Ankans.Count > 0 && calc.IsMenzen && menzenShuntsu.Count >= 2)
+                {
+                    var shuntsuMarks = new int[3];
+                    bool hasIpeikou = menzenShuntsu.Any(t =>
+                    {
+                        int kind = t.To34Index() / 9;
+                        int num = t.To34Index() % 9;
+                        ref int mark = ref shuntsuMarks[kind];
+                        if ((mark & (1 << num)) != 0) return true;
+                        mark |= 1 << num;
+                        return false;
+                    });
+                    if (hasIpeikou) { han += 1; CheckEarlyReturn(); }
+                }
+
+                // 一気通貫判断
+                if (calc.IsMenzen && div.HasIttsuu) { han += 2; CheckEarlyReturn(); }
+                else if (calc.Chis.Count == 0 && div.HasIttsuu) { han += 1; CheckEarlyReturn(); }
+                else if (menzenShuntsu.Count + calc.Chis.Count >= 3)
+                {
+                    var kinds = new int[3];
+                    foreach (var s in menzenShuntsu.SelectMany(x => x.Tiles).Concat(calc.Chis.SelectMany(x => x.Tiles)))
+                    {
+                        int kind = s.To34Index() / 9;
+                        int num = s.To34Index() % 9;
+                        switch (num)
+                        {
+                            case 0: kinds[kind] |= 0b001; break;
+                            case 3: kinds[kind] |= 0b010; break;
+                            case 6: kinds[kind] |= 0b100; break;
+                        }
+                    }
+                    if (kinds.Any(k => k == 0b111)) { han += 1; CheckEarlyReturn(); }
+                }
+
+                // 三色同顺/三色同刻判断
+                var sCounter = new int[9];
+                foreach (var s in menzenShuntsu.SelectMany(x => x.Tiles).Concat(calc.Chis.SelectMany(x => x.Tiles)))
+                {
+                    int kind = s.To34Index() / 9;
+                    int num = s.To34Index() % 9;
+                    sCounter[num] |= 1 << kind;
+                }
+                if (sCounter.Any(sc => (sc & 0b111) == 0b111))
+                {
+                    han += calc.IsMenzen ? 2 : 1;
+                    CheckEarlyReturn();
+                }
+                else
+                {
+                    var kCounter = new int[9];
+                    foreach (var k in menzenKotsu.SelectMany(x => x.Tiles)
+                        .Concat(calc.Pons.SelectMany(x => x.Tiles))
+                        .Concat(calc.Minkans.SelectMany(x => x.Tiles))
+                        .Concat(calc.Ankans.SelectMany(x => x.Tiles)))
+                    {
+                        int kind = k.To34Index() / 9;
+                        if (kind < 3)
+                        {
+                            int num = k.To34Index() % 9;
+                            kCounter[num] |= 1 << kind;
+                        }
+                    }
+                    if (kCounter.Any(kc => (kc & 0b111) == 0b111)) { han += 2; CheckEarlyReturn(); }
+                }
+
+                // 三暗刻/四暗刻判断
+                int ankousCount = calc.Ankans.Count + menzenKotsu.Count - (winningTileMakesMinkou ? 1 : 0);
+                switch (ankousCount)
+                {
+                    case 4: yakuman += 1; CheckEarlyReturn(); break;
+                    case 3: han += 2; CheckEarlyReturn(); break;
+                }
+
+                // 三槓子/四槓子判断
+                int kansCount = calc.Ankans.Count + calc.Minkans.Count;
+                switch (kansCount)
+                {
+                    case 4: yakuman += 1; CheckEarlyReturn(); break;
+                    case 3: han += 2; CheckEarlyReturn(); break;
+                }
+
+                // 緑一色判断
+                bool hasRyuisou = menzenKotsu.SelectMany(x => x.Tiles)
+                    .Concat(calc.Pons.SelectMany(x => x.Tiles))
+                    .Concat(calc.Minkans.SelectMany(x => x.Tiles))
+                    .Concat(calc.Ankans.SelectMany(x => x.Tiles))
+                    .Append(pairTile)
+                    .All(k => k.IsShuupai() && k.Type == 's' && (k.To34Index() % 9 == 1 || k.To34Index() % 9 == 2 || k.To34Index() % 9 == 3 || k.To34Index() % 9 == 4 || k.To34Index() % 9 == 5))
+                    && menzenShuntsu.SelectMany(x => x.Tiles)
+                        .Concat(calc.Chis.SelectMany(x => x.Tiles))
+                        .All(t => t.To34Index() == Tile.FromString("2s").To34Index());
+                if (hasRyuisou) { yakuman += 1; CheckEarlyReturn(); }
+
+                if (!hasTanyao)
+                {
+                    // 役牌判断
+                    var hasJihaiFlags = new bool[7];
+                    foreach (var k in menzenKotsu.SelectMany(x => x.Tiles)
+                        .Concat(calc.Pons.SelectMany(x => x.Tiles))
+                        .Concat(calc.Minkans.SelectMany(x => x.Tiles))
+                        .Concat(calc.Ankans.SelectMany(x => x.Tiles)))
+                    {
+                        if (k.IsJihai())
+                            hasJihaiFlags[k.To34Index() - 27] = true;
+                    }
+
+                    // 场风/自风判断
+                    if (hasJihaiFlags[calc.Bakaze.To34Index() - 27]) { han += 1; CheckEarlyReturn(); }
+                    if (hasJihaiFlags[calc.Jikaze.To34Index() - 27]) { han += 1; CheckEarlyReturn(); }
+
+                    // 三元牌判断
+                    int saneins = Enumerable.Range(4, 3).Count(i => hasJihaiFlags[i]);
+                    if (saneins > 0)
+                    {
+                        han += saneins;
+                        if (saneins == 3) { yakuman += 1; CheckEarlyReturn(); }
+                        else if (saneins == 2 && pairTile.IsDragon()) { han += 2; CheckEarlyReturn(); }
+                    }
+
+                    // 四喜判断
+                    int winds = Enumerable.Range(0, 4).Count(i => hasJihaiFlags[i]);
+                    if (winds == 4) { yakuman += 1; CheckEarlyReturn(); }
+                    else if (winds == 3 && pairTile.IsWind()) { yakuman += 1; CheckEarlyReturn(); }
+                }
+            }
+
+            if (!hasTanyao)
+            {
+                // 混老頭/清老頭/純全帯幺九/混全帯幺九判断
+                bool hasJihaiFlag = false;
+                bool isJunchanOrChantaOrChinroutouOrHonroutou = div.HasChitoi
+                    ? tile14.Take(7).All(t => Tile.From34Index(t).IsYaokyuu())
+                    : menzenKotsu.SelectMany(x => x.Tiles)
+                        .Concat(calc.Pons.SelectMany(x => x.Tiles))
+                        .Concat(calc.Minkans.SelectMany(x => x.Tiles))
+                        .Concat(calc.Ankans.SelectMany(x => x.Tiles))
+                        .Append(pairTile)
+                        .All(k =>
+                        {
+                            if (k.IsJihai())
+                            {
+                                hasJihai = true;
+                                return true;
+                            }
+                            int num = k.To34Index() % 9;
+                            return num == 0 || num == 8;
+                        });
+
+                if (isJunchanOrChantaOrChinroutouOrHonroutou)
+                {
+                    if (div.HasChitoi || hasToitoi)
+                    {
+                        if (hasJihai) { han += 2; CheckEarlyReturn(); } // 混老頭
+                        else { yakuman += 1; CheckEarlyReturn(); } // 清老頭
+                    }
+                    else
+                    {
+                        bool isJunchanOrChanta = menzenShuntsu.SelectMany(x => x.Tiles)
+                            .Concat(calc.Chis.SelectMany(x => x.Tiles))
+                            .All(t =>
+                        {
+                            int num = t.To34Index() % 9;
+                            return num == 0 || num == 6;
+                        });
+                        if (isJunchanOrChanta)
+                        {
+                            han += hasJihai ? 1 : 2;
+                            if (calc.IsMenzen) han += 1;
+                            CheckEarlyReturn();
+                        }
+                    }
+                }
+            }
+        }
+        catch (ReturnEarlyException ex)
+        {
+            return ex.Result;
+        }
+
+        if (yakuman > 0)
+            return Agari.Yakuman(yakuman);
+        else if (han > 0)
+            return Agari.Normal(returnIfAny || han >= 5 ? 0 : CalcFu(hasPinfu), han);
+        else
+            return null;
+    }
+}
