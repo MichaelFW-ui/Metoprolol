@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
@@ -54,10 +55,10 @@ public class PlayerState
     public bool[] akasInHand = new bool[3];
     public int[] dorasOwned = new int[4];
 
-    public List<byte> chis = new();
-    public List<byte> pons = new();
-    public List<byte> minkans = new();
-    public List<byte> ankans = new();
+    public List<FuuroChi> chis = new();
+    public List<FuuroPon> pons = new();
+    public List<FuuroKan> minkans = new();
+    public List<FuuroAnkan> ankans = new();
 
     public int dorasSeen = 0;
     public int shanten = 0;
@@ -270,7 +271,7 @@ public class PlayerState
         this.jikaze = Tile.From34Index((int)((int)TileDefs._1z.To34Index() + (4 - this.oya) % 4));
         this.kyoku = (byte)(kyoku - 1);
 
-        var test = _1z == _2z;
+        var test = TileDefs._1z == TileDefs._2z;
         var test2 = TileDefs._1z == TileDefs._2z;
 
         this.isAllLast = bakaze switch
@@ -386,15 +387,17 @@ public class PlayerState
             }
             else
             {
+                var tehaiInt = tehai.Select(b => (int)b).ToArray();
+                var tehai34 = new Tehai_34(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]);
                 var agariCalc = new AgariCalculator(
-    tehai,                 // 手牌
-    pai.To34Index(),       // 胡牌牌
-    false,                 // 是否荣和
-    bakaze.To34Index(),    // 场风
-    jikaze.To34Index(),    // 自风
-    isMenzen,              // 是否门清
-    pons, chis, ankans, minkans
-);
+                    new Tehai(tehai34.ToTiles()),
+                    Tile.From34Index(pai.To34Index()),
+                    false,
+                    bakaze,
+                    jikaze,
+                    isMenzen,
+                    pons, chis, ankans, minkans
+                );
                 lastCans.canTsumoAgari = agariCalc.HasYaku();
 
                 lastCans.canTsumoAgari = agariCalc.HasYaku();
@@ -410,7 +413,11 @@ public class PlayerState
         {
             if (kansOnBoard < 4)
             {
-                lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(tehai, pai, false);
+                var tehaiInt = tehai.Select(b => (int)b).ToArray();
+                lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(
+                    Tehai.From34Index(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]),
+                    pai,
+                    false);
                 if (lastCans.canAnkan)
                 {
                     ankanCandidates.Add(pai.Deaka());
@@ -432,7 +439,7 @@ public class PlayerState
                     lastCans.canAnkan = true;
                     ankanCandidates.Add(tile);
                 }
-                else if (pons.Contains((byte)tid))
+                else if (pons.Any(p => p.Tiles[0].To34Index() == tid))
                 {
                     lastCans.canKakan = true;
                     kakanCandidates.Add(tile);
@@ -521,9 +528,18 @@ public class PlayerState
                 int t = pai.To34Index();
                 int[] temp = (int[])tehai.Clone();
                 temp[t]++;
+                var temp34 = new Tehai_34(temp, false, false, false);
+                var tenh = Tehai.From34Index(tehai);
+                tenh += pai;
                 var agariCalc = new AgariCalculator(
-                    temp, isMenzen, chis, pons, minkans, ankans,
-                    bakaze.To34Index(), jikaze.To34Index(), t, true
+                    // new Tehai(temp34.ToTiles()),
+                    tenh,
+                    Tile.From34Index(t),
+                    true,
+                    bakaze,
+                    jikaze,
+                    isMenzen,
+                    pons, chis, ankans, minkans
                 );
                 lastCans.canRonAgari = agariCalc.HasYaku();
             }
@@ -603,7 +619,7 @@ public class PlayerState
         int min = Math.Min(a, b);
         int max = Math.Max(a, b);
         int deakaTileId = pai.To34Index();
-        chis.Add((byte)Math.Min(min, deakaTileId));
+        chis.Add(new FuuroChi(pai, consumed[0], consumed[0]));
 
         if (tehai[deakaTileId] > 0)
         {
@@ -680,7 +696,7 @@ public class PlayerState
         {
             MoveTile(t, MoveType.FuuroConsume);
         }
-        pons.Add((byte)pai.To34Index());
+        pons.Add(new FuuroPon(pai, target));
 
         if (tehai[pai.To34Index()] > 0)
         {
@@ -734,7 +750,7 @@ public class PlayerState
         {
             MoveTile(t, MoveType.FuuroConsume);
         }
-        minkans.Add((byte)pai.To34Index());
+        minkans.Add(new FuuroKan(pai, target));
 
         UpdateShanten();
         UpdateWaitsAndFuriten();
@@ -781,8 +797,11 @@ public class PlayerState
 
         atRinshan = true;
         MoveTile(pai, MoveType.FuuroConsume);
-        pons.RemoveAll(t => t == pai.To34Index());
-        minkans.Add((byte)pai.To34Index());
+        var pon = pons.FirstOrDefault(t => t.Tiles[0].To34Index() == pai.To34Index());
+                if (pon != null) {
+                    minkans.Add(pon.Kakan());
+                    pons.Remove(pon);
+                }
 
         if (nextShantenDiscards[pai.To34Index()])
         {
@@ -827,7 +846,7 @@ public class PlayerState
         {
             MoveTile(t, MoveType.FuuroConsume);
         }
-        ankans.Add((byte)tile.To34Index());
+        ankans.Add(new FuuroAnkan(tile));
 
         if (!riichiAccepted[0])
         {
@@ -971,17 +990,20 @@ public class PlayerState
 
     public void UpdateShanten()
     {
-        // shanten = ShantenCalculator.CalculateShanten(tehai, chis, pons, minkans, ankans);
+        var shantenCalculator = new Shanten();
+        shanten = shantenCalculator.CalculateShanten(Tehai.From34Index(tehai, akasInHand[0], akasInHand[1], akasInHand[2]));
     } // end of UpdateShanten
 
     public void UpdateWaitsAndFuriten()
     {
         Array.Fill(waits, false);
         atFuriten = false;
-        var waitsList = AgariCalculator.CalculateWaits(tehai, chis, pons, minkans, ankans);
-        foreach (int tid in waitsList)
+        var tehaiInt = tehai.Select(b => (int)b).ToArray();
+        var tehai34 = new Tehai_34(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]);
+        var waitsList = AgariCalculator.CalculateWaits(new Tehai(tehai34.ToTiles()));
+        foreach (Tile tid in waitsList)
         {
-            waits[tid] = true;
+            waits[tid.To34Index()] = true;
         }
         if (lastKawaTile != null && waits[lastKawaTile.To34Index()])
         {

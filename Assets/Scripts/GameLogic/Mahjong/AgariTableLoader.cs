@@ -1,25 +1,31 @@
-
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using UnityEngine;
+
 public static class AgariTableLoader
 {
-    private static readonly Lazy<Dictionary<uint, List<Div>>> _agariTable = new(() =>
-    {
-        var table = new Dictionary<uint, List<Div>>();
-        Load("Assets/Data/agari.bin.gz", table);
-        return table;
-    });
-    
-    public static Dictionary<uint, List<Div>> AgariTable => _agariTable.Value;
     private const int AGARI_TABLE_SIZE = 9362;
 
-    public static void Load(string gzFilePath, Dictionary<uint, List<Div>> table)
+    private static readonly Lazy<Dictionary<uint, List<Div>>> _agariTable = new(() =>
     {
-        using var fs = new FileStream(gzFilePath, FileMode.Open);
-        using var gz = new GZipStream(fs, CompressionMode.Decompress);
+        TextAsset bin = Resources.Load<TextAsset>("agari"); // 不要加后缀
+        if (bin == null)
+            throw new FileNotFoundException("找不到 Resources/agari.bytes");
+
+        var table = new Dictionary<uint, List<Div>>();
+        LoadFromBytes(bin.bytes, table);
+        return table;
+    });
+
+    public static Dictionary<uint, List<Div>> AgariTable => _agariTable.Value;
+
+    private static void LoadFromBytes(byte[] bytes, Dictionary<uint, List<Div>> table)
+    {
+        using var ms = new MemoryStream(bytes);
+        using var gz = new GZipStream(ms, CompressionMode.Decompress);
         using var reader = new BinaryReader(gz);
 
         for (int i = 0; i < AGARI_TABLE_SIZE; i++)
@@ -32,26 +38,24 @@ public static class AgariTableLoader
             table[key] = list;
         }
 
-        // 测试模式下验证数据完整性
-        if (System.Diagnostics.Debugger.IsAttached)
+#if UNITY_EDITOR
+        if (UnityEditor.EditorApplication.isPlaying)
         {
-            // 确保没有重复的key
             var keys = table.Keys.ToList();
             keys.Sort();
-            var distinctKeys = keys.Distinct().ToList();
-            if (distinctKeys.Count != keys.Count)
+            if (keys.Distinct().Count() != keys.Count)
                 throw new InvalidDataException("Agari table contains duplicate keys");
 
-            // 确保没有剩余数据
             try { reader.ReadByte(); }
             catch (EndOfStreamException) { return; }
             throw new InvalidDataException("Extra data found in agari table");
         }
+#endif
     }
-    
+
     public static void EnsureInit()
     {
-        _ = AgariTable; // 触发初始化
+        _ = AgariTable;
         if (AgariTable.Count != AGARI_TABLE_SIZE)
             throw new InvalidDataException("Agari table not loaded correctly");
     }
