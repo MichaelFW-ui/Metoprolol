@@ -80,6 +80,18 @@ public class Tehai
     public Tehai_34 To34Index() => new Tehai_34(tiles);
     
     public int[] To34Counts() => To34Index().Counts;
+
+    public static Tehai From34Index(int[] counts, bool isManAka = false, bool isPinAka = false, bool isSouAka = false)
+    {
+        var tehai34 = new Tehai_34(counts, isManAka, isPinAka, isSouAka);
+        return new Tehai(tehai34.ToTiles());
+    }
+
+    public static Tehai From34Index(byte[] counts, bool isManAka = false, bool isPinAka = false, bool isSouAka = false)
+    {
+        var intCounts = counts.Select(b => (int)b).ToArray();
+        return From34Index(intCounts, isManAka, isPinAka, isSouAka);
+    }
 }
 
 public class Tehai_136
@@ -118,6 +130,13 @@ public class Tehai_34
     private Dictionary<char, int> redCount = new();
 
     public Tehai_34() { }
+    public Tehai_34(int[] counts, bool isManAka, bool isSouAka, bool isPinAka)
+    {
+        this.Counts = counts;
+        this.isManAka = isManAka;
+        this.isSouAka = isSouAka;
+        this.isPinAka = isPinAka;
+    }
 
     public Tehai_34(IEnumerable<Tile> tiles)
     {
