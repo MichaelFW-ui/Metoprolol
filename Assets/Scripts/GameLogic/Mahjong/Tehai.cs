@@ -78,7 +78,7 @@ public class Tehai
     public Tehai_136 To136Index() => new Tehai_136(tiles);
 
     public Tehai_34 To34Index() => new Tehai_34(tiles);
-    
+
     public int[] To34Counts() => To34Index().Counts;
 
     public static Tehai From34Index(int[] counts, bool isManAka = false, bool isPinAka = false, bool isSouAka = false)
