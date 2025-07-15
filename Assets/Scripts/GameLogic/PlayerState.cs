@@ -798,10 +798,11 @@ public class PlayerState
         atRinshan = true;
         MoveTile(pai, MoveType.FuuroConsume);
         var pon = pons.FirstOrDefault(t => t.Tiles[0].To34Index() == pai.To34Index());
-                if (pon != null) {
-                    minkans.Add(pon.Kakan());
-                    pons.Remove(pon);
-                }
+        if (pon != null)
+        {
+            minkans.Add(pon.Kakan());
+            pons.Remove(pon);
+        }
 
         if (nextShantenDiscards[pai.To34Index()])
         {
