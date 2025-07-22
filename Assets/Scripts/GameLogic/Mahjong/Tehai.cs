@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using System.Text.RegularExpressions;
+using UnityEditor.UI;
 public class Tehai
 {
     private List<Tile> tiles = new();
@@ -73,6 +74,7 @@ public class Tehai
 
     public List<Tile> GetTiles() => tiles;
 
+    public Tehai Clone() => new Tehai(ToString());
     public override string ToString() => string.Join("", tiles);
 
     public Tehai_136 To136Index() => new Tehai_136(tiles);

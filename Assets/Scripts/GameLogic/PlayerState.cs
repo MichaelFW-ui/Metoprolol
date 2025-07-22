@@ -20,7 +20,8 @@ public class PlayerState
 {
     public byte playerId;
 
-    public byte[] tehai = new byte[34];
+    // public byte[] tehai = new byte[34];
+    public Tehai tehai = new();
     public bool[] waits = new bool[34];
     public byte[] doraFactor = new byte[34];
     public byte[] tilesSeen = new byte[34];
@@ -254,7 +255,7 @@ public class PlayerState
         var scoresArray = ev.scores;
         var tehais = ev.tehais;
 
-        Array.Fill<byte>(tehai, 0);
+        // Array.Fill<byte>(tehai, 0);
         Array.Fill(waits, false);
         Array.Fill<byte>(doraFactor, 0);
         Array.Fill<byte>(tilesSeen, 0);
@@ -270,9 +271,6 @@ public class PlayerState
         this.oya = (byte)Rel(oya);
         this.jikaze = Tile.From34Index((int)((int)TileDefs._1z.To34Index() + (4 - this.oya) % 4));
         this.kyoku = (byte)(kyoku - 1);
-
-        var test = TileDefs._1z == TileDefs._2z;
-        var test2 = TileDefs._1z == TileDefs._2z;
 
         this.isAllLast = bakaze switch
         {
@@ -387,8 +385,7 @@ public class PlayerState
             }
             else
             {
-                var tehaiInt = tehai.Select(b => (int)b).ToArray();
-                var tehai34 = new Tehai_34(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]);
+                var tehai34 = tehai.To34Index();
                 var agariCalc = new AgariCalculator(
                     new Tehai(tehai34.ToTiles()),
                     Tile.From34Index(pai.To34Index()),
@@ -400,7 +397,6 @@ public class PlayerState
                 );
                 lastCans.canTsumoAgari = agariCalc.HasYaku();
 
-                lastCans.canTsumoAgari = agariCalc.HasYaku();
             }
         }
 
@@ -413,9 +409,8 @@ public class PlayerState
         {
             if (kansOnBoard < 4)
             {
-                var tehaiInt = tehai.Select(b => (int)b).ToArray();
                 lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(
-                    Tehai.From34Index(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]),
+                    tehai,
                     pai,
                     false);
                 if (lastCans.canAnkan)
@@ -428,9 +423,10 @@ public class PlayerState
 
         if (kansOnBoard < 4)
         {
-            for (int tid = 0; tid < tehai.Length; tid++)
+            var tehai_34 = tehai.To34Counts();
+            for (int tid = 0; tid < tehai_34.Length; tid++)
             {
-                int count = tehai[tid];
+                int count = tehai_34[tid];
                 if (count == 0) continue;
                 Tile tile = Tile.From34Index(tid);
 
@@ -525,16 +521,10 @@ public class PlayerState
             }
             else
             {
-                int t = pai.To34Index();
-                int[] temp = (int[])tehai.Clone();
-                temp[t]++;
-                var temp34 = new Tehai_34(temp, false, false, false);
-                var tenh = Tehai.From34Index(tehai);
-                tenh += pai;
                 var agariCalc = new AgariCalculator(
                     // new Tehai(temp34.ToTiles()),
-                    tenh,
-                    Tile.From34Index(t),
+                    tehai + pai,
+                    pai,
                     true,
                     bakaze,
                     jikaze,
@@ -564,8 +554,8 @@ public class PlayerState
             // SetCanChiFromTile(pai);
             //TODO 
         }
-        lastCans.canPon = tehai[pai.To34Index()] >= 2;
-        lastCans.canDaiminkan = kansOnBoard < 4 && tehai[pai.To34Index()] == 3;
+        lastCans.canPon = tehai.To34Counts()[pai.To34Index()] >= 2;
+        lastCans.canDaiminkan = kansOnBoard < 4 && tehai.To34Counts()[pai.To34Index()] == 3;
     } // end of Dahai
 
     public void Chi(MjaiEvent e)
@@ -621,14 +611,14 @@ public class PlayerState
         int deakaTileId = pai.To34Index();
         chis.Add(new FuuroChi(pai, consumed[0], consumed[0]));
 
-        if (tehai[deakaTileId] > 0)
+        if (tehai.To34Counts()[deakaTileId] > 0)
         {
             forbiddenTiles[deakaTileId] = true;
         }
         if (deakaTileId < min && max % 9 < 8)
         {
             int bigger = max + 1;
-            if (tehai[bigger] > 0)
+            if (tehai.To34Counts()[bigger] > 0)
             {
                 forbiddenTiles[bigger] = true;
             }
@@ -636,7 +626,7 @@ public class PlayerState
         else if (deakaTileId > max && min % 9 > 0)
         {
             int smaller = min - 1;
-            if (tehai[smaller] > 0)
+            if (tehai.To34Counts()[smaller] > 0)
             {
                 forbiddenTiles[smaller] = true;
             }
@@ -698,7 +688,7 @@ public class PlayerState
         }
         pons.Add(new FuuroPon(pai, target));
 
-        if (tehai[pai.To34Index()] > 0)
+        if (tehai.To34Counts()[pai.To34Index()] > 0)
         {
             forbiddenTiles[pai.To34Index()] = true;
         }
@@ -938,7 +928,7 @@ public class PlayerState
         switch (moveType)
         {
             case MoveType.Tsumo:
-                tehai[tid]++;
+                tehai.To34Counts()[tid]++;
                 if (tile.IsAka())
                 {
                     akasInHand[typeMap[tile.Type]] = true;
@@ -953,21 +943,21 @@ public class PlayerState
                 }
                 else
                 {
-                    if (tehai[tid] <= 0)
+                    if (tehai.To34Counts()[tid] <= 0)
                     {
                         throw new Exception($"rule violation: no {tile} in tehai to discard");
                     }
                 }
-                tehai[tid]--;
+                tehai.To34Counts()[tid]--;
                 tehaiLenDiv3--;
                 break;
 
             case MoveType.FuuroConsume:
-                if (tehai[tid] <= 0)
+                if (tehai.To34Counts()[tid] <= 0)
                 {
                     throw new Exception($"rule violation: no {tile} in tehai to consume");
                 }
-                tehai[tid]--;
+                tehai.To34Counts()[tid]--;
                 break;
         }
     } // end of MoveTile
@@ -992,16 +982,15 @@ public class PlayerState
     public void UpdateShanten()
     {
         var shantenCalculator = new Shanten();
-        shanten = shantenCalculator.CalculateShanten(Tehai.From34Index(tehai, akasInHand[0], akasInHand[1], akasInHand[2]));
+        shanten = shantenCalculator.CalculateShanten(tehai);
     } // end of UpdateShanten
 
     public void UpdateWaitsAndFuriten()
     {
         Array.Fill(waits, false);
         atFuriten = false;
-        var tehaiInt = tehai.Select(b => (int)b).ToArray();
-        var tehai34 = new Tehai_34(tehaiInt, akasInHand[0], akasInHand[1], akasInHand[2]);
-        var waitsList = AgariCalculator.CalculateWaits(new Tehai(tehai34.ToTiles()));
+    
+        var waitsList = AgariCalculator.CalculateWaits(tehai);
         foreach (Tile tid in waitsList)
         {
             waits[tid.To34Index()] = true;
