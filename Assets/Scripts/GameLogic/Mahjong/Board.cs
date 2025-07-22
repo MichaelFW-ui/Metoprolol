@@ -16,8 +16,8 @@ public class Board
     public List<Tile>[] haipai = new List<Tile>[4]; // 每人13张牌
     public List<Tile> yama = new();                 // 牌山（剩余摸牌）
     public List<Tile> rinshan = new();              // 岭上牌
-    public List<Tile> doraIndicators = new();       // 明示宝牌指示牌
-    public List<Tile> uraIndicators = new();        // 暗杠时额外翻开的指示牌
+    public List<Tile> doraIndicators = new();       // 宝牌指示牌
+    public List<Tile> uraIndicators = new();        // 立直时额外翻开的指示牌
 
     public Board()
     {

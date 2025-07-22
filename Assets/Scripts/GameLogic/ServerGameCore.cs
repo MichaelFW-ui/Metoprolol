@@ -5,7 +5,7 @@ using UnityEngine;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-public class ServerGameCore
+public class ServerGameCore  : MonoBehaviour
 {
     private Dictionary<int, List<string>> playerHands = new();
     private Queue<string> tileWall = new();
