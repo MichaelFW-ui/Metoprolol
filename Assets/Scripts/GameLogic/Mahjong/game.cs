@@ -1,0 +1,126 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public class GameResult
+{
+    public string[] Names;
+    public int[] Scores;
+    public (ulong, ulong) Seed;
+    public List<List<MjaiEvent>> GameLog;
+}
+
+public class Game
+{
+    public int Length;
+    public (ulong, ulong) Seed;
+    public int Kyoku;
+    public int Honba;
+    public int Kyotaku;
+    public int[] Scores;
+    public List<List<MjaiEvent>> GameLog = new List<List<MjaiEvent>>();
+    public bool KyokuStarted;
+    public bool Ended;
+    public bool InRenchan;
+    public BoardState Board;
+    public MjaiEvent[] LastReactions = new MjaiEvent[4];
+
+    public void Poll(MjaiEvent[] reactions)
+    {
+        if (Ended) return;
+
+        if (!KyokuStarted)
+        {
+            if (Kyoku >= Length + 4 || 
+                (Kyoku >= Length && !InRenchan && Scores.Any(s => s >= 30000)))
+            {
+                Ended = true;
+                return;
+            }
+
+            var nextBoard = new Board();
+            nextBoard.InitFromSeed(Seed.Item1, Seed.Item2);
+            Board = nextBoard.IntoState();
+            KyokuStarted = true;
+        }
+
+        var pollResult = Board.Poll(reactions);
+        switch (pollResult)
+        {
+            case BoardState.PollResult.InGame:
+                // 游戏进行中，不需要特殊处理
+                break;
+                
+            case BoardState.PollResult.End:
+                KyokuStarted = false;
+                InRenchan = false;
+
+                var kyokuResult = Board.EndResult();
+                Kyotaku = kyokuResult.kyotakuLeft;
+                Scores = kyokuResult.scores;
+                GameLog.Add(Board.TakeLog());
+
+                if (Scores.Any(s => s < 0))
+                {
+                    Ended = true;
+                    return;
+                }
+
+                if (kyokuResult.hasAbortiveRyukyoku)
+                {
+                    Honba++;
+                    return;
+                }
+
+                if (!kyokuResult.canRenchan)
+                {
+                    Kyoku++;
+                    if (kyokuResult.hasHora)
+                        Honba = 0;
+                    else
+                        Honba++;
+                    return;
+                }
+
+                int oya = kyokuResult.kyoku % 4;
+                if (kyokuResult.kyoku >= Length - 1 && Scores[oya] >= 30000)
+                {
+                    int top = Scores.Select((s, i) => (s, i))
+                        .OrderByDescending(x => x.s)
+                        .First().i;
+                    if (top == oya)
+                    {
+                        Ended = true;
+                        return;
+                    }
+                }
+
+                InRenchan = true;
+                Honba++;
+                break;
+        }
+    }
+
+    public GameResult? Commit()
+    {
+        if (Ended)
+        {
+            if (Kyotaku > 0)
+            {
+                int minScoreIndex = Scores.Select((s, i) => (s, i))
+                    .OrderByDescending(x => x.s)
+                    .First().i;
+                Scores[minScoreIndex] += Kyotaku * 1000;
+            }
+
+            return new GameResult
+            {
+                Names = new string[4],
+                Scores = Scores,
+                Seed = Seed,
+                GameLog = GameLog
+            };
+        }
+        return null;
+    }
+}

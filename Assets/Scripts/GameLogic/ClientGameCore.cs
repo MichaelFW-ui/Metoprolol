@@ -2,10 +2,9 @@ using Unity.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class ClientGameCore
+public class ClientGameCore  : MonoBehaviour
 {
-    private List<string> hand = new();
-    private List<string> river = new();
+
 
     public ClientGameCore()
     {

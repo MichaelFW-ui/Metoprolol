@@ -229,6 +229,11 @@ public class PlayerState
         return (actor + 4 - playerId) % 4;
     }
 
+    public bool ValidateReaction(MjaiEvent ev)
+    {
+        return false;
+    }
+
     public void UpdateRank()
     {
         rank = (byte)GetRank(scores);
@@ -989,7 +994,7 @@ public class PlayerState
     {
         Array.Fill(waits, false);
         atFuriten = false;
-    
+
         var waitsList = AgariCalculator.CalculateWaits(tehai);
         foreach (Tile tid in waitsList)
         {
@@ -1017,5 +1022,10 @@ public class PlayerState
     static void UpdateDorasOwned(int actorRel, Tile t)
     {
         //TODO
+    }
+
+    internal int KansCount()
+    {
+        throw new NotImplementedException();
     }
 }
