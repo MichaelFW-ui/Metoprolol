@@ -6,5 +6,5 @@ public class PlayerLoginInfo : LobbyMessage
     public string IPAddress;
     public string Password;
 
-    public PlayerLoginInfo() => Type = LobbyMessage.MessageTypes.Login;
+    public PlayerLoginInfo() => Type = LobbyMessage.ClientToServer.Login;
 }

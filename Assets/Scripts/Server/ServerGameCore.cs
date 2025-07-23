@@ -132,16 +132,19 @@ public class ServerGameCore  : MonoBehaviour
         clientIdToPlayerId[clientId] = login.PlayerId;
         playerIdToClientId[login.PlayerId] = clientId;
 
-        // 可广播给其他人
-        var joinedMsg = new PlayerJoinedInfo
+        // 广播玩家状态更新
+        var statusUpdate = new PlayerStatusUpdate
         {
             PlayerId = login.PlayerId,
             Nickname = login.Nickname,
             AvatarId = login.AvatarId,
-            IPAddress = login.IPAddress
+            IsOnline = true,
+            RoomId = null,
+            IsReady = false,
+            LastActiveTime = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         };
 
-        var json = JsonConvert.SerializeObject(joinedMsg);
+        var json = JsonConvert.SerializeObject(statusUpdate);
         NetworkBridge.Instance.BroadcastLobbyMessage(json);
 
     }
@@ -164,21 +167,21 @@ public class ServerGameCore  : MonoBehaviour
 
         switch (message.Type)
         {
-            case LobbyMessage.MessageTypes.Login:
+            case LobbyMessage.ClientToServer.Login:
                 HandleLogin(clientId, (PlayerLoginInfo)message);
                 break;
 
-            case LobbyMessage.MessageTypes.Ready:
+            case LobbyMessage.ClientToServer.Ready:
                 var ready = (PlayerReadyInfo)message;
                 // HandleReady(ready);
                 break;
 
-            case LobbyMessage.MessageTypes.Joined:
-                var joined = (PlayerJoinedInfo)message;
+            case LobbyMessage.ServerToClient.RoomJoined:
+                var joined = (RoomJoinedInfo)message;
                 // HandlePlayerJoined(joined);
                 break;
             
-            case LobbyMessage.MessageTypes.Register:
+            case LobbyMessage.ClientToServer.Register:
                 var register = (PlayerRegisterInfo)message;
                 HandlePlayerRegister(register);
                 break;

@@ -1,4 +1,4 @@
-public class PlayerJoinedInfo : LobbyMessage
+public class RoomJoinedInfo : LobbyMessage
 {
     public string PlayerId;
     public string Nickname;
@@ -7,5 +7,5 @@ public class PlayerJoinedInfo : LobbyMessage
 
     public string roomId;
 
-    public PlayerJoinedInfo() => Type = LobbyMessage.MessageTypes.Joined;
+    public RoomJoinedInfo() => Type = LobbyMessage.ServerToClient.RoomJoined;
 }

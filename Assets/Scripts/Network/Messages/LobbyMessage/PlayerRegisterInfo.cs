@@ -4,5 +4,5 @@ public class PlayerRegisterInfo : LobbyMessage
     public string Nickname;
     public string Password;
 
-    public PlayerRegisterInfo() => Type = LobbyMessage.MessageTypes.Register;
+    public PlayerRegisterInfo() => Type = LobbyMessage.ClientToServer.Register;
 }

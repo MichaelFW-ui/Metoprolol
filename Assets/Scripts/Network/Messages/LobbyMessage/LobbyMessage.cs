@@ -3,27 +3,48 @@ using Newtonsoft.Json.Linq;
 
 public abstract class LobbyMessage
 {
-    // 字符串常量类（替代原始字符串）
-    public static class MessageTypes
+    // Client to Server 消息类型
+    public static class ClientToServer
     {
-        public const string Login = "login";
-        public const string Joined = "joined";
-        public const string Ready = "ready";
         public const string Register = "register";
+        public const string Login = "login";
+        public const string CreateRoom = "create_room";
+        public const string JoinRoom = "join_room";
+        public const string Ready = "ready";
+        public const string StartGame = "start_game";
+    }
+
+    // Server to Client 消息类型
+    public static class ServerToClient
+    {
+        public const string OperationSuccess = "operation_success";
+        public const string OperationFailed = "operation_failed";
+        public const string RoomCreated = "room_created";
+        public const string RoomJoined = "room_joined";
+        public const string GameStarted = "game_started";
+        public const string PlayerStatusUpdate = "player_status_update";
     }
 
     [JsonProperty("type")]
-    public string Type { get; set; } // 保持原始字符串类型
+    public string Type { get; set; }
 
     public static LobbyMessage Parse(string json)
     {
         var type = JObject.Parse(json)["type"]?.ToString();
         return type switch
         {
-            MessageTypes.Login => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
-            MessageTypes.Joined => JsonConvert.DeserializeObject<PlayerJoinedInfo>(json),
-            MessageTypes.Ready => JsonConvert.DeserializeObject<PlayerReadyInfo>(json),
-            MessageTypes.Register => JsonConvert.DeserializeObject<PlayerRegisterInfo>(json),
+            ClientToServer.Register => JsonConvert.DeserializeObject<PlayerRegisterInfo>(json),
+            ClientToServer.Login => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
+            ClientToServer.CreateRoom => JsonConvert.DeserializeObject<CreateRoomRequest>(json),
+            ClientToServer.JoinRoom => JsonConvert.DeserializeObject<JoinRoomRequest>(json),
+            ClientToServer.Ready => JsonConvert.DeserializeObject<PlayerReadyInfo>(json),
+            ClientToServer.StartGame => JsonConvert.DeserializeObject<StartGameRequest>(json),
+            ServerToClient.OperationSuccess => JsonConvert.DeserializeObject<OperationResult>(json),
+            ServerToClient.OperationFailed => JsonConvert.DeserializeObject<OperationResult>(json),
+            ServerToClient.RoomCreated => JsonConvert.DeserializeObject<RoomCreatedInfo>(json),
+            ServerToClient.RoomJoined => JsonConvert.DeserializeObject<RoomJoinedInfo>(json),
+            ServerToClient.GameStarted => JsonConvert.DeserializeObject<GameStartedInfo>(json),
+            ServerToClient.PlayerStatusUpdate => JsonConvert.DeserializeObject<PlayerStatusUpdate>(json),
             _ => throw new JsonException($"Unknown lobby message type: {type}")
         };
     }
