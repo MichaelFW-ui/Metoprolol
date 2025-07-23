@@ -38,7 +38,7 @@ public class ServerGameCore  : MonoBehaviour
         Debug.Log($"[Register] 注册成功：{info.PlayerId}（{info.Nickname}）");
     }
 
-    private void HandleReady(ReadyInfo info)
+    private void HandleReady(PlayerReadyInfo info)
     {
         if (readyPlayers.Contains(info.PlayerId))
         {
@@ -133,7 +133,7 @@ public class ServerGameCore  : MonoBehaviour
                 break;
 
             case LobbyMessage.MessageTypes.Ready:
-                var ready = (ReadyInfo)message;
+                var ready = (PlayerReadyInfo)message;
                 // HandleReady(ready);
                 break;
 

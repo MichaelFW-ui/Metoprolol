@@ -261,6 +261,7 @@ public class PlayerState
         var tehais = ev.tehais;
 
         // Array.Fill<byte>(tehai, 0);
+        tehai = new Tehai();
         Array.Fill(waits, false);
         Array.Fill<byte>(doraFactor, 0);
         Array.Fill<byte>(tilesSeen, 0);
