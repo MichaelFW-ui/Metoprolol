@@ -7,8 +7,7 @@ using Newtonsoft.Json.Linq;
 
 public class ServerGameCore  : MonoBehaviour
 {
-    private Dictionary<int, List<string>> playerHands = new();
-    private Queue<string> tileWall = new();
+    private Game game;
 
     private ServerStoredInfo storedInfo = new();
 
