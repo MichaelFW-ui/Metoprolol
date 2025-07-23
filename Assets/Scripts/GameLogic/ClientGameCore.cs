@@ -5,7 +5,7 @@ using UnityEngine;
 public class ClientGameCore  : MonoBehaviour
 {
 
-
+    private PlayerState player;
     public ClientGameCore()
     {
 
