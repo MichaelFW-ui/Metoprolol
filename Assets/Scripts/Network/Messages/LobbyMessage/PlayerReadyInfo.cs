@@ -1,4 +1,4 @@
-public class ReadyInfo : LobbyMessage
+public class PlayerReadyInfo : LobbyMessage
 {
     public string PlayerId;
     public string Nickname;
@@ -6,5 +6,5 @@ public class ReadyInfo : LobbyMessage
     public string IP;
     public string Password;
 
-    public ReadyInfo() => Type = LobbyMessage.MessageTypes.Ready;
+    public PlayerReadyInfo() => Type = LobbyMessage.MessageTypes.Ready;
 }

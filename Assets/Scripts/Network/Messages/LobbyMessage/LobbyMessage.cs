@@ -22,7 +22,7 @@ public abstract class LobbyMessage
         {
             MessageTypes.Login => JsonConvert.DeserializeObject<PlayerLoginInfo>(json),
             MessageTypes.Joined => JsonConvert.DeserializeObject<PlayerJoinedInfo>(json),
-            MessageTypes.Ready => JsonConvert.DeserializeObject<ReadyInfo>(json),
+            MessageTypes.Ready => JsonConvert.DeserializeObject<PlayerReadyInfo>(json),
             MessageTypes.Register => JsonConvert.DeserializeObject<PlayerRegisterInfo>(json),
             _ => throw new JsonException($"Unknown lobby message type: {type}")
         };
