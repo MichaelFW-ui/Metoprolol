@@ -78,7 +78,47 @@ public class BoardState
 
     public bool Haipai()
     {
-        return true;
+        try
+        {
+            // 计算场风 (1z=东, 2z=南, 3z=西, 4z=北)
+            var bakaze = new Tile('z', (int)(1 + this.board.kyoku / 4));
+            
+            var startKyoku = new StartKyokuEvent
+            {
+                bakaze = bakaze.ToString(),
+                dora_marker = this.board.doraIndicators.Last().ToString(),
+                kyoku = (byte)(this.oya + 1),
+                honba = this.board.honba,
+                kyotaku = this.board.kyotaku,
+                oya = this.oya,
+                scores = (int[])this.board.scores.Clone(),
+                tehais = this.board.haipai
+                    .Select(tiles => tiles.Select(t => t.ToString()).ToList())
+                    .ToList()
+            };
+            
+            this.Broadcast(startKyoku);
+            this.AddLog(startKyoku);
+
+            var tile = this.board.yama.Last();
+            this.board.yama.RemoveAt(this.board.yama.Count - 1);
+            this.tilesLeft--;
+
+            var firstTsumo = new TsumoEvent
+            {
+                actor = this.oya,
+                pai = tile.ToString()
+            };
+            this.Broadcast(firstTsumo);
+            this.AddLog(firstTsumo);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"Haipai failed: {ex.Message}");
+            return false;
+        }
     }
 
     public bool AbortiveRyukyoku()
@@ -279,30 +319,289 @@ public class BoardState
 
     public bool CheckFourWind(Tile pai)
     {
-        return false;
+        try
+        {
+            // 检查是否是风牌(1z-4z)
+            if (!(pai.Type == 'z' && pai.Number >= 1 && pai.Number <= 4))
+            {
+                this.canFourWind = false;
+                return false;
+            }
+
+            if (this.playerStates[this.tsumoActor].canWRiichi)
+            {
+                if (this.fourWindTile != null)
+                {
+                    this.canFourWind = this.fourWindTile.Equals(pai);
+                    return false;
+                }
+                else
+                {
+                    this.fourWindTile = pai;
+                    return false;
+                }
+            }
+            else if (this.fourWindTile != null)
+            {
+                if (this.fourWindTile.Equals(pai))
+                {
+                    return true;
+                }
+                this.canFourWind = false;
+                return false;
+            }
+            else
+            {
+                throw new InvalidOperationException("Unexpected state when checking four wind");
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"CheckFourWind failed: {ex.Message}");
+            return false;
+        }
     }
     public bool HandleHora(MjaiEvent ev)
     {
-        return false;
+        try
+        {
+            var hora = (HoraEvent)ev;
+            this.hasHora = true;
+
+            bool isRon = hora.actor != hora.target;
+            int honbaLeft = this.board.honba;
+            int kyotakuPoint = this.board.kyotaku * 1000;
+            this.board.kyotaku = 0;
+
+            // 获取里宝牌指示牌
+            var uraIndicators = this.board.uraIndicators
+                .Take(5 - this.board.doraIndicators.Count)
+                .Select(t => t.ToString())
+                .ToList();
+
+            // 获取和牌
+            Tile? winningTile = this.playerStates[hora.actor].lastSelfTsumo;
+            if (isRon)
+            {
+                winningTile = this.playerStates[hora.target].lastKawaTile;
+            }
+            if (winningTile == null)
+            {
+                throw new InvalidOperationException("No winning tile found");
+            }
+
+            // 计算得分
+            var point = this.playerStates[hora.actor].GetAgariPoints(
+                isRon,
+                this.board.uraIndicators
+                    .Take(5 - this.board.doraIndicators.Count)
+                    .ToList()
+            );
+
+            // 处理得分
+            if (isRon)
+            {
+                // 处理荣和
+                var deltas = new int[4];
+                deltas[hora.target] = -point.Ron - honbaLeft * 300;
+                deltas[hora.actor] = point.Ron + kyotakuPoint + honbaLeft * 300;
+
+                for (int i = 0; i < 4; i++)
+                    this.kyokuDeltas[i] += deltas[i];
+
+                var horaEv = new HoraEvent {
+                    actor = hora.actor,
+                    target = hora.target,
+                    deltas = deltas,
+                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>()
+                };
+                this.AddLog(horaEv);
+            }
+            else
+            {
+                // 处理自摸
+                var deltas = new int[4];
+                if (hora.actor == this.oya)
+                {
+                    Array.Fill(deltas, -point.TsumoOya - honbaLeft * 100);
+                }
+                else
+                {
+                    Array.Fill(deltas, -point.TsumoKo - honbaLeft * 100);
+                    deltas[this.oya] = -point.TsumoOya - honbaLeft * 100;
+                }
+                deltas[hora.actor] = point.TsumoTotal(hora.actor == this.oya) + kyotakuPoint + honbaLeft * 300;
+
+                for (int i = 0; i < 4; i++)
+                    this.kyokuDeltas[i] += deltas[i];
+
+                var horaEv = new HoraEvent {
+                    actor = hora.actor,
+                    target = hora.target,
+                    deltas = deltas,
+                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>()
+                };
+                this.AddLog(horaEv);
+            }
+
+            this.canRenchan = hora.actor == this.oya;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"HandleHora failed: {ex.Message}");
+            return false;
+        }
     }
 
     public bool AddNewDora()
     {
-        return false;
+        try
+        {
+            if (this.board.doraIndicators.Count == 0)
+            {
+                throw new InvalidOperationException("Illegal kan: already 4 kans and this is the 5th");
+            }
+
+            var dora = this.board.doraIndicators.Last();
+            this.board.doraIndicators.RemoveAt(this.board.doraIndicators.Count - 1);
+            var doraEv = new DoraEvent
+            {
+                dora_marker = dora.ToString()
+            };
+            this.Broadcast(doraEv);
+            this.AddLog(doraEv);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"AddNewDora failed: {ex.Message}");
+            return false;
+        }
     }
 
     public bool UpdateNagashiManganAndFourWind(MjaiEvent ev)
     {
-        return false;
+        try
+        {
+            switch (ev.Type)
+            {
+                case MjaiEvent.EventTypes.Dahai:
+                    var dahai = (DahaiEvent)ev;
+                    if (!new Tile(dahai.pai).IsYaokyuu())
+                    {
+                        this.canNagashiMangan[dahai.actor] = false;
+                    }
+                    break;
+
+                case MjaiEvent.EventTypes.Chi:
+                    var chi = (ChiEvent)ev;
+                    this.canNagashiMangan[chi.target] = false;
+                    this.canFourWind = false;
+                    break;
+
+                case MjaiEvent.EventTypes.Pon:
+                    var pon = (PonEvent)ev;
+                    this.canNagashiMangan[pon.target] = false;
+                    this.canFourWind = false;
+                    break;
+
+                case MjaiEvent.EventTypes.Daiminkan:
+                    var daiminkan = (DaiminkanEvent)ev;
+                    this.canNagashiMangan[daiminkan.target] = false;
+                    this.canFourWind = false;
+                    break;
+
+                case MjaiEvent.EventTypes.Ankan:
+                    this.canFourWind = false;
+                    break;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"UpdateNagashiManganAndFourWind failed: {ex.Message}");
+            return false;
+        }
     }
 
     public bool CheckRiichiAccepted()
     {
-        return false;
+        try
+        {
+            if (this.riichiToBeAccepted.HasValue)
+            {
+                var actor = (byte)this.riichiToBeAccepted.Value;
+                var riichiAccepted = new ReachAcceptedEvent { actor = actor };
+                this.Broadcast(riichiAccepted);
+                this.AddLog(riichiAccepted);
+                this.board.scores[actor] -= 1000;
+                this.board.kyotaku += 1;
+                this.acceptedRiichis += 1;
+                this.riichiToBeAccepted = null;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"CheckRiichiAccepted failed: {ex.Message}");
+            return false;
+        }
     }
     public bool UpdatePaos(MjaiEvent ev)
     {
-        return false;
+        try
+        {
+            switch (ev.Type)
+            {
+                case MjaiEvent.EventTypes.Pon:
+                    var pon = (PonEvent)ev;
+                    ProcessPao(pon.actor, pon.target, new Tile(pon.pai));
+                    break;
+
+                case MjaiEvent.EventTypes.Daiminkan:
+                    var daiminkan = (DaiminkanEvent)ev;
+                    ProcessPao(daiminkan.actor, daiminkan.target, new Tile(daiminkan.pai));
+                    break;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"UpdatePaos failed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private void ProcessPao(byte actor, byte target, Tile pai)
+    {
+        if (!pai.IsJihai()) return;
+
+        var jihais = 0u;
+        var state = playerStates[actor];
+
+        // 检查所有碰和明杠中的字牌
+        foreach (var p in state.pons)
+        {
+            var tile = p.Tiles[0];
+            if (tile.IsJihai())
+                jihais |= 1u << (tile.Number - 1); // 字牌Number对应1-7
+        }
+        foreach (var m in state.minkans)
+        {
+            var tile = m.Tiles[0];
+            if (tile.IsJihai())
+                jihais |= 1u << (tile.Number - 1);
+        }
+
+        bool daisanein = (jihais & 0b1110000) == 0b1110000; // 大三元(5-7)
+        bool daisuushi = (jihais & 0b0001111) == 0b0001111; // 大四喜(1-4)
+
+        if ((daisanein && pai.Number >= 5 && pai.Number <= 7) ||
+            (daisuushi && pai.Number >= 1 && pai.Number <= 4))
+        {
+            this.paos[actor] = (int)target;
+        }
     }
 
     public void AddLog(MjaiEvent ev)
@@ -312,7 +611,88 @@ public class BoardState
 
     public bool ExhaustiveRyukyoku()
     {
-        return false;
+        try
+        {
+            int[] deltas = new int[4];
+            this.canRenchan = this.playerStates[this.oya].shanten == 0;
+
+            bool hasNagashiMangan = false;
+            for (int i = 0; i < 4; i++)
+            {
+                if (this.canNagashiMangan[i])
+                {
+                    hasNagashiMangan = true;
+                    if (i == this.oya)
+                    {
+                        int[] dod = new int[4] { -4000, -4000, -4000, -4000 };
+                        dod[i] = 12000;
+                        for (int j = 0; j < 4; j++) deltas[j] += dod[j];
+                    }
+                    else
+                    {
+                        int[] dod = new int[4] { -2000, -2000, -2000, -2000 };
+                        dod[i] = 8000;
+                        dod[this.oya] = -4000;
+                        for (int j = 0; j < 4; j++) deltas[j] += dod[j];
+                    }
+                }
+            }
+
+            if (!hasNagashiMangan)
+            {
+                var tenpaiActors = new List<int>();
+                for (int i = 0; i < 4; i++)
+                {
+                    if (this.playerStates[i].shanten == 0)
+                        tenpaiActors.Add(i);
+                }
+
+                int plus, minus;
+                switch (tenpaiActors.Count)
+                {
+                    case 1:
+                        plus = 3000;
+                        minus = -1000;
+                        break;
+                    case 2:
+                        plus = 1500;
+                        minus = -1500;
+                        break;
+                    case 3:
+                        plus = 1000;
+                        minus = -3000;
+                        break;
+                    default: // 0 or 4
+                        plus = 0;
+                        minus = 0;
+                        break;
+                }
+
+                if (plus > 0)
+                {
+                    int[] dod = new int[4];
+                    Array.Fill(dod, minus);
+                    foreach (int i in tenpaiActors)
+                        dod[i] = plus;
+                    for (int j = 0; j < 4; j++) deltas[j] += dod[j];
+                }
+            }
+
+            for (int i = 0; i < 4; i++)
+                this.kyokuDeltas[i] += deltas[i];
+
+            var ryukyoku = new RyukyokuEvent
+            {
+                deltas = deltas
+            };
+            this.AddLog(ryukyoku);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"ExhaustiveRyukyoku failed: {ex.Message}");
+            return false;
+        }
     }
 
     public void Broadcast(MjaiEvent ev)

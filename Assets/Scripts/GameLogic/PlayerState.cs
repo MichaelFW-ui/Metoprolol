@@ -261,7 +261,7 @@ public class PlayerState
         var tehais = ev.tehais;
 
         // Array.Fill<byte>(tehai, 0);
-        tehai = new Tehai();
+        // tehai = new Tehai();
         Array.Fill(waits, false);
         Array.Fill<byte>(doraFactor, 0);
         Array.Fill<byte>(tilesSeen, 0);
@@ -271,6 +271,7 @@ public class PlayerState
         Array.Fill(forbiddenTiles, false);
         Array.Fill(discardedTiles, false);
 
+        tehai = new Tehai(string.Join("", tehais[playerId]));
         this.bakaze = new Tile(bakaze);
         this.honba = honba;
         this.kyotaku = kyotaku;
@@ -1007,6 +1008,78 @@ public class PlayerState
         }
     } // end of UpdateWaitsAndFuriten
 
+    public AgariPoint GetAgariPoints(bool isRon, List<Tile> uraIndicators)
+    {
+        try
+        {
+            if ((isRon && !lastCans.canRonAgari) || (!isRon && !lastCans.canTsumoAgari))
+            {
+                throw new InvalidOperationException("Cannot agari in current state");
+            }
+
+            // 获取和牌
+            Tile winningTile = isRon ? lastKawaTile : lastSelfTsumo;
+            if (winningTile == null)
+            {
+                throw new InvalidOperationException("No winning tile found");
+            }
+
+            // 计算基本点数
+            var agariCalc = new AgariCalculator(
+                tehai,
+                winningTile,
+                isRon,
+                bakaze,
+                jikaze,
+                isMenzen,
+                pons, chis, ankans, minkans
+            );
+
+            // 计算附加番
+            int additionalHans = 0;
+            if (isRon)
+            {
+                if (riichiAccepted[0]) additionalHans++; // 立直
+                if (isWRiichi) additionalHans++; // 两立直
+                if (atIppatsu) additionalHans++; // 一发
+                if (tilesLeft == 0) additionalHans++; // 河底捞鱼
+                if (chankanChance != null) additionalHans++; // 抢杠
+            }
+            else
+            {
+                if (riichiAccepted[0]) additionalHans++; // 立直
+                if (isWRiichi) additionalHans++; // 两立直
+                if (atIppatsu) additionalHans++; // 一发
+                if (isMenzen) additionalHans++; // 门前清自摸和
+                if (tilesLeft == 0 && !atRinshan) additionalHans++; // 海底摸月
+                if (atRinshan) additionalHans++; // 岭上开花
+            }
+
+            // 计算里宝牌
+            int uraDoraCount = 0;
+            if (riichiAccepted[0])
+            {
+                foreach (var ura in uraIndicators)
+                {
+                    var nextDora = ura.NextDora();
+                    uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
+                }
+            }
+
+            return agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(oya == 0);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"GetAgariPoints failed: {ex.Message}");
+            return new AgariPoint(); // 返回默认值
+        }
+    }
+
+    public int KansCount()
+    {
+        return minkans.Count + ankans.Count;
+    }
+
     public void PadKawaAtStart()
     {
         for (int i = 0; i < 4; i++)
@@ -1020,13 +1093,35 @@ public class PlayerState
     } // end of PadKawaAtStart
 
 
-    static void UpdateDorasOwned(int actorRel, Tile t)
+    public void UpdateDorasOwned(int actorRel, Tile t)
     {
-        //TODO
+        try
+        {
+            // 计算当前牌是否是宝牌
+            bool isDora = false;
+            foreach (var indicator in this.doraIndicators)
+            {
+                if (t.Equals(indicator.NextDora()))
+                {
+                    isDora = true;
+                    break;
+                }
+            }
+
+            // 更新该玩家拥有的宝牌数
+            if (isDora)
+            {
+                this.dorasOwned[actorRel]++;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"UpdateDorasOwned failed: {ex.Message}");
+        }
     }
 
-    internal int KansCount()
+    public int CountKans()
     {
-        throw new NotImplementedException();
+        return minkans.Count + ankans.Count;
     }
 }
