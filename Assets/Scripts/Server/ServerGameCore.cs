@@ -176,10 +176,10 @@ public class ServerGameCore  : MonoBehaviour
                 // HandleReady(ready);
                 break;
 
-            case LobbyMessage.ServerToClient.RoomJoined:
-                var joined = (RoomJoinedInfo)message;
-                // HandlePlayerJoined(joined);
-                break;
+            // case LobbyMessage.ServerToClient.RoomJoined:
+            //     var joined = (RoomJoinedInfo)message;
+            //     // HandlePlayerJoined(joined);
+            //     break;
             
             case LobbyMessage.ClientToServer.Register:
                 var register = (PlayerRegisterInfo)message;

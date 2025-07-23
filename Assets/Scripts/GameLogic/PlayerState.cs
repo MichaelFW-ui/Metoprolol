@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 using static TileDefs;
-
+#nullable enable
 
 
 public enum MoveType
@@ -31,8 +31,8 @@ public class PlayerState
     public bool[] forbiddenTiles = new bool[34];
     public bool[] discardedTiles = new bool[34];
 
-    public Tile bakaze;
-    public Tile jikaze;
+    public Tile? bakaze;
+    public Tile? jikaze;
     public byte kyoku;
     public byte honba;
     public byte kyotaku;
@@ -74,7 +74,7 @@ public class PlayerState
     public bool atIppatsu;
     public bool atFuriten;
     public bool atRinshan;
-    public bool? toMarkSameCycleFuriten;
+    public bool toMarkSameCycleFuriten;
 
     public Tile? lastSelfTsumo = null;
     public Tile? lastKawaTile = null;
@@ -171,10 +171,10 @@ public class PlayerState
             kakanCandidates.Clear();
         }
 
-        if (toMarkSameCycleFuriten.HasValue)
+        if (toMarkSameCycleFuriten)
         {
             atFuriten = true;
-            toMarkSameCycleFuriten = null;
+            toMarkSameCycleFuriten = false;
         }
         if (chankanChance != null)
         {
@@ -302,7 +302,7 @@ public class PlayerState
         atIppatsu = false;
         atRinshan = false;
         atFuriten = false;
-        toMarkSameCycleFuriten = null;
+        toMarkSameCycleFuriten = false;
 
         isMenzen = true;
         canWRiichi = true;
@@ -351,7 +351,7 @@ public class PlayerState
     {
         var ev = (TsumoEvent)e;
 
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         Tile pai = ev.pai;
 
         if (tilesLeft <= 0)
@@ -454,7 +454,7 @@ public class PlayerState
     public void Dahai(MjaiEvent e)
     {
         var ev = (DahaiEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         Tile pai = ev.pai;
         bool tsumogiri = ev.tsumogiri;
 
@@ -567,7 +567,7 @@ public class PlayerState
     public void Chi(MjaiEvent e)
     {
         var ev = (ChiEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         Tile pai = ev.pai;
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
 
@@ -646,7 +646,7 @@ public class PlayerState
     public void Pon(MjaiEvent e)
     {
         var ev = (PonEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         byte target = ev.target;
         Tile pai = ev.pai;
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
@@ -707,7 +707,7 @@ public class PlayerState
     public void Daiminkan(MjaiEvent e)
     {
         var ev = (DaiminkanEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         byte target = ev.target;
         Tile pai = ev.pai;
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
@@ -755,7 +755,7 @@ public class PlayerState
     public void Kakan(MjaiEvent e)
     {
         var ev = (KakanEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         Tile pai = ev.pai;
 
         int actorRel = Rel(actor);
@@ -814,7 +814,7 @@ public class PlayerState
     public void Ankan(MjaiEvent e)
     {
         var ev = (AnkanEvent)e;
-        byte actor = (byte)ev.Actor();
+        byte actor = (byte)ev.Actor()!;
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
         Tile tile = new(consumed[0].Type, consumed[0].Number, false);
         int actorRel = Rel(actor);
@@ -855,7 +855,7 @@ public class PlayerState
     public void Reach(MjaiEvent e)
     {
         var ev = (ReachEvent)e;
-        int actorRel = Rel((byte)ev.Actor());
+        int actorRel = Rel((byte)ev.Actor()!);
         riichiDeclared[actorRel] = true;
         if (actorRel == 0)
         {
@@ -867,7 +867,7 @@ public class PlayerState
     public void ReachAccepted(MjaiEvent e)
     {
         var ev = (ReachAcceptedEvent)e;
-        int actorRel = Rel((byte)ev.Actor());
+        int actorRel = Rel((byte)ev.Actor()!);
         riichiAccepted[actorRel] = true;
         scores[actorRel] -= 1000;
         kyotaku++;
