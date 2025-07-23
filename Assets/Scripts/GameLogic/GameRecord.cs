@@ -14,10 +14,6 @@ public class GameRecord
         Rounds = new List<RoundRecord>();
     }
     // 添加一个回合
-    public void AddRound(RoundRecord roundRecord)
-    {
-        Rounds.Add(roundRecord);
-    }
 
     public void AddLog(MjaiEvent ev)
     {
@@ -26,7 +22,7 @@ public class GameRecord
         if (ev.Type == MjaiEvent.EventTypes.StartGame || ev.Type == MjaiEvent.EventTypes.StartKyoku)
         {
             var roundRecord = new RoundRecord(Rounds.Count + 1, (StartKyokuEvent)ev);
-            this.AddRound(roundRecord);  // 将新回合添加到游戏记录中
+            Rounds.Add(roundRecord);
         }
         else
         {

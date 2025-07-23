@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 public enum GameRoomState
 {
@@ -10,17 +11,20 @@ public enum GameRoomState
 
 public class GameRoom
 {
-    public int GameId { get; private set; }
+    private Game game;
+    public int RoomId { get; private set; }  // 房间唯一标识符
+    public string GameId { get; set; }       // 游戏实例ID (预留UUID支持)
     public HashSet<string> Players { get; private set; }
     public HashSet<string> ReadyPlayers { get; private set; }
     public GameRoomState State { get; private set; }
 
-    public GameRoom(int gameId)
+    public GameRoom(int roomId)
     {
-        GameId = gameId;
+        RoomId = roomId;
+        GameId = string.Empty; // 初始为空，游戏开始时分配
         Players = new HashSet<string>();
         ReadyPlayers = new HashSet<string>();
-        State = GameRoomState.WaitingForPlayers;  // 默认状态为等待玩家加入
+        State = GameRoomState.WaitingForPlayers;
     }
 
     public void SetState(GameRoomState state)
@@ -29,4 +33,67 @@ public class GameRoom
     }
 
     public bool IsFull() => Players.Count == 4;
+
+    public bool AddPlayer(string playerId)
+    {
+        if (IsFull()) return false;
+        
+        Players.Add(playerId);
+        return true;
+    }
+
+    public bool SetPlayerReady(string playerId, bool isReady)
+    {
+        if (!Players.Contains(playerId)) return false;
+        
+        if (isReady)
+            ReadyPlayers.Add(playerId);
+        else
+            ReadyPlayers.Remove(playerId);
+            
+        return true;
+    }
+
+    public List<string> GetReadyPlayers() => new List<string>(ReadyPlayers);
+
+    public bool RemovePlayer(string playerId)
+    {
+        if (!Players.Contains(playerId)) return false;
+        
+        Players.Remove(playerId);
+        ReadyPlayers.Remove(playerId);
+        playerIdToInGameId.Remove(playerId);
+        
+        // 从inGameIdToPlayerId中移除
+        var inGameId = playerIdToInGameId.GetValueOrDefault(playerId, -1);
+        if (inGameId != -1)
+        {
+            inGameIdToPlayerId.Remove(inGameId);
+        }
+        
+        return true;
+    }
+
+    public void AssignInGameIds()
+    {
+        int inGameId = 0; // 玩家在游戏中的编号(0-3)
+        var random = new System.Random();
+        var shuffledPlayers = ReadyPlayers.ToList().OrderBy(x => random.Next()).ToList();
+        
+        foreach (var playerId in shuffledPlayers)
+        {
+            if (inGameId >= 4) break;
+            
+            playerIdToInGameId[playerId] = inGameId;
+            inGameIdToPlayerId[inGameId] = playerId;
+            inGameId++;
+        }
+    }
+
+    // ID转换方法
+    public int GetInGameId(string playerId) => playerIdToInGameId.TryGetValue(playerId, out var gid) ? gid : -1;
+    public string GetPlayerId(int inGameId) => inGameIdToPlayerId.TryGetValue(inGameId, out var pid) ? pid : null;
+
+    private Dictionary<string, int> playerIdToInGameId = new();
+    private Dictionary<int, string> inGameIdToPlayerId = new();
 }
