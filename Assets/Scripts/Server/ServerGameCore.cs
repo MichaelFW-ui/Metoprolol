@@ -7,23 +7,73 @@ using Newtonsoft.Json.Linq;
 
 public class ServerGameCore  : MonoBehaviour
 {
-    private Game game;
+    // private Game game;
 
     private ServerStoredInfo storedInfo = new();
 
     // ID映射关系
     private Dictionary<ulong, string> clientIdToPlayerId = new();  // clientId → playerId
     private Dictionary<string, ulong> playerIdToClientId = new();  // playerId → clientId
-    private Dictionary<string, int> playerIdToGameId = new();      // playerId → gameId
-    private Dictionary<int, string> gameIdToPlayerId = new();      // gameId → playerId
-    private Dictionary<ulong, int> clientIdToGameId = new();       // clientId → gameId
-    private Dictionary<int, ulong> gameIdToClientId = new();       // gameId → clientId
-    
-    private HashSet<string> readyPlayers = new();
+
+    private ServerLobby lobby;
+    private Dictionary<int, GameRoom> rooms = new();
+    private Dictionary<string, int> playerIdToRoomId = new();  // playerId → roomId
+
+    private OnlinePlayer[] onlinePlayers;
+
 
 
     public ServerGameCore()
     {
+        // 初始化一个默认房间
+        var defaultRoom = new GameRoom(1);
+        rooms.Add(1, defaultRoom);
+    }
+
+    // 房间管理方法
+    public bool CreateRoom(int roomId)
+    {
+        if (rooms.ContainsKey(roomId))
+            return false;
+            
+        rooms.Add(roomId, new GameRoom(roomId));
+        return true;
+    }
+
+    public bool RemoveRoom(int roomId)
+    {
+        if (!rooms.ContainsKey(roomId))
+            return false;
+            
+        // 移除房间前清除所有玩家的映射
+        foreach (var playerId in rooms[roomId].Players)
+        {
+            playerIdToRoomId.Remove(playerId);
+        }
+        
+        return rooms.Remove(roomId);
+    }
+
+    public bool AddPlayerToRoom(string playerId, int roomId)
+    {
+        if (!rooms.TryGetValue(roomId, out var room) || !room.AddPlayer(playerId))
+            return false;
+            
+        playerIdToRoomId[playerId] = roomId;
+        return true;
+    }
+
+    public bool RemovePlayerFromRoom(string playerId)
+    {
+        if (!playerIdToRoomId.TryGetValue(playerId, out var roomId))
+            return false;
+            
+        if (rooms.TryGetValue(roomId, out var room))
+        {
+            room.RemovePlayer(playerId);
+        }
+        
+        return playerIdToRoomId.Remove(playerId);
     }
 
 
@@ -40,20 +90,28 @@ public class ServerGameCore  : MonoBehaviour
 
     private void HandleReady(PlayerReadyInfo info)
     {
-        if (readyPlayers.Contains(info.PlayerId))
+        // 确保玩家已加入房间
+        if (!playerIdToRoomId.TryGetValue(info.PlayerId, out var roomId) ||
+            !rooms.TryGetValue(roomId, out var room) ||
+            !room.AddPlayer(info.PlayerId))
         {
-            Debug.LogWarning($"[Ready] 玩家 {info.PlayerId} 已经准备");
+            Debug.LogWarning($"[Ready] 无法将玩家 {info.PlayerId} 加入房间");
             return;
         }
 
-        readyPlayers.Add(info.PlayerId);
+        if (!rooms[roomId].SetPlayerReady(info.PlayerId, true))
+        {
+            Debug.LogWarning($"[Ready] 玩家 {info.PlayerId} 准备状态设置失败");
+            return;
+        }
+
         Debug.Log($"[Ready] 玩家准备完毕：{info.PlayerId}（{info.Nickname}）");
 
-        // 若达到房间人数要求可以开始游戏
-        if (readyPlayers.Count >= 4)
+        // 检查房间是否已满
+        if (rooms[roomId].IsFull() && rooms[roomId].ReadyPlayers.Count >= 4)
         {
             Debug.Log("[Ready] 房间已满，准备开始对局...");
-            AssignGameIds();
+            rooms[roomId].AssignInGameIds();
             // TODO: 启动游戏逻辑，进入 start_kyoku 等流程
         }
     }
@@ -90,31 +148,9 @@ public class ServerGameCore  : MonoBehaviour
 
 
     // 分配gameId (0-3)
-    private void AssignGameIds()
-    {
-        var players = readyPlayers.ToList();
-        
-        for (int i = 0; i < players.Count && i < 4; i++)
-        {
-            string playerId = players[i];
-            int gameId = i; // 按顺序分配0-3
-            
-            playerIdToGameId[playerId] = gameId;
-            gameIdToPlayerId[gameId] = playerId;
-            
-            ulong clientId = playerIdToClientId[playerId];
-            clientIdToGameId[clientId] = gameId;
-            gameIdToClientId[gameId] = clientId;
-        }
-    }
-
     // ID转换方法
     public string GetPlayerId(ulong clientId) => clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
     public ulong GetClientId(string playerId) => playerIdToClientId.TryGetValue(playerId, out var cid) ? cid : 0;
-    public int GetGameId(string playerId) => playerIdToGameId.TryGetValue(playerId, out var gid) ? gid : -1;
-    public string GetPlayerId(int gameId) => gameIdToPlayerId.TryGetValue(gameId, out var pid) ? pid : null;
-    public ulong GetClientId(int gameId) => gameIdToClientId.TryGetValue(gameId, out var cid) ? cid : 0;
-    public int GetGameId(ulong clientId) => clientIdToGameId.TryGetValue(clientId, out var gid) ? gid : -1;
 
     public void OnPlayerAction(int playerId, string json)
     {
