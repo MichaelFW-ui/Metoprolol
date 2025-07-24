@@ -5,7 +5,7 @@ using UnityEngine;
 
 public static class ShantenEditorTest
 {
-    [MenuItem("Tools/测试 Shanten 向听计算")]
+    [MenuItem("Tools/Mahjong/测试 Shanten 向听计算")]
     public static void RunShantenTests()
     {
         TestShantenRegular();
