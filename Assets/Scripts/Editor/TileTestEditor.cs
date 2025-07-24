@@ -1,26 +1,13 @@
+
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 using System.Collections.Generic;
 
-public class TileTestEditor : EditorWindow
+public static class TileTestEditor
 {
-    [MenuItem("Tools/麻将Tile测试")]
-    public static void ShowWindow()
-    {
-        GetWindow<TileTestEditor>("Tile 测试器");
-    }
-
-    private void OnGUI()
-    {
-        GUILayout.Label("点击按钮执行测试", EditorStyles.boldLabel);
-
-        if (GUILayout.Button("测试 Tile 排序与编码转换"))
-        {
-            RunTileTests();
-        }
-    }
-
-    private void RunTileTests()
+    [MenuItem("Tools/Mahjong/麻将Tile测试")]
+    public static void RunTileTests()
     {
         Debug.Log("=== Tile 排序测试 ===");
         List<Tile> hand = new()
@@ -53,3 +40,5 @@ public class TileTestEditor : EditorWindow
         Debug.Log("还原自34: " + string.Join(", ", restored34));
     }
 }
+
+#endif

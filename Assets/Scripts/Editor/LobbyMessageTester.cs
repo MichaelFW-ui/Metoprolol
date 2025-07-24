@@ -6,7 +6,7 @@ using Newtonsoft.Json;
 
 public static class LobbyMessageTester
 {
-    [MenuItem("Tools/测试 LobbyMessage 解析")]
+    [MenuItem("Tools/Network/测试 LobbyMessage 解析")]
     public static void TestLobbyMessage()
     {
         // 模拟传入 JSON 字符串
