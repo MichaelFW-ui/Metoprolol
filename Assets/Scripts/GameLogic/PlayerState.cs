@@ -7,7 +7,7 @@ using static TileDefs;
 #nullable enable
 
 
-public enum MoveType
+public enum TehaiChangeType
 {
     Tsumo,
     Discard,
@@ -33,12 +33,12 @@ public class PlayerState
 
     public Tile? bakaze;
     public Tile? jikaze;
-    public byte kyoku;
+    public byte kyoku;  // starting 0, ending 3
     public byte honba;
     public byte kyotaku;
-    public int[] scores = new int[4];
+    public int[] scores = new int[4]; // [0] is current player
     public byte rank;
-    public byte oya;
+    public byte relOya;
     public bool isAllLast;
     public List<Tile> doraIndicators = new List<Tile>();
 
@@ -82,7 +82,7 @@ public class PlayerState
     public ChiPon? intermediateChiPon = null;
     public List<Tile> ankanCandidates = new();
     public List<Tile> kakanCandidates = new();
-    public object? chankanChance = null;
+    public bool chankanChance = false;
 
 
 
@@ -121,7 +121,7 @@ public class PlayerState
         }
 
         return $"player (abs): {playerId}\n" +
-               $"oya (rel): {oya}\n" +
+               $"oya (rel): {relOya}\n" +
                $"kyoku: {bakaze}{kyoku + 1}-{honba}\n" +
                $"turn: {atTurn}\n" +
                $"jikaze: {jikaze}\n" +
@@ -176,10 +176,10 @@ public class PlayerState
             atFuriten = true;
             toMarkSameCycleFuriten = false;
         }
-        if (chankanChance != null)
+        if (chankanChance)
         {
             atIppatsu = false;
-            chankanChance = null;
+            chankanChance = false;
         }
 
         switch (mjaiEvent.Type)
@@ -231,7 +231,83 @@ public class PlayerState
 
     public bool ValidateReaction(MjaiEvent ev)
     {
-        return false;
+        try
+        {
+            if (ev.Actor() != null && ev.Actor() != playerId)
+            {
+                Debug.LogError($"Actor is {ev.Actor()}, not self ({playerId})");
+                return false;
+            }
+
+            switch (ev.Type)
+            {
+                case MjaiEvent.EventTypes.Ryukyoku:
+                    return lastCans.canRyukyoku;
+
+                case MjaiEvent.EventTypes.Dahai:
+                    var dahai = (DahaiEvent)ev;
+                    if (!lastCans.canDiscard) return false;
+                    var dahaiTile = new Tile(dahai.pai);
+                    if (dahai.tsumogiri && lastSelfTsumo != dahaiTile) return false;
+                    return tehai.To34Counts()[dahaiTile.To34Index()] > 0;
+
+                case MjaiEvent.EventTypes.Reach:
+                    return lastCans.canRiichi;
+
+                case MjaiEvent.EventTypes.Chi:
+                    var chi = (ChiEvent)ev;
+                    if ((chi.target + 1) % 4 != chi.actor) return false;
+                    var chiTile = new Tile(chi.pai);
+                    if (lastKawaTile != chiTile) return false;
+                    return chi.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0) &&
+                           (lastCans.canChiLow || lastCans.canChiMid || lastCans.canChiHigh);
+
+                case MjaiEvent.EventTypes.Pon:
+                    var pon = (PonEvent)ev;
+                    if (pon.target == pon.actor) return false;
+                    var ponTile = new Tile(pon.pai);
+                    if (lastKawaTile != ponTile) return false;
+                    if (!lastCans.canPon) return false;
+                    return pon.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
+
+                case MjaiEvent.EventTypes.Daiminkan:
+                    var daiminkan = (DaiminkanEvent)ev;
+                    if (daiminkan.target == daiminkan.actor) return false;
+                    var daiminkanTile = new Tile(daiminkan.pai);
+                    if (lastKawaTile != daiminkanTile) return false;
+                    if (!lastCans.canDaiminkan) return false;
+                    return daiminkan.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
+
+                case MjaiEvent.EventTypes.Kakan:
+                    var kakan = (KakanEvent)ev;
+                    if (!lastCans.canKakan) return false;
+                    var kakanTile = new Tile(kakan.pai);
+                    if (!kakanCandidates.Contains(kakanTile.Deaka())) return false;
+                    return tehai.To34Counts()[kakanTile.To34Index()] > 0;
+
+                case MjaiEvent.EventTypes.Ankan:
+                    var ankan = (AnkanEvent)ev;
+                    if (!lastCans.canAnkan) return false;
+                    var ankanTile = new Tile(ankan.consumed[0]).Deaka();
+                    if (!ankanCandidates.Contains(ankanTile)) return false;
+                    return ankan.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
+
+                case MjaiEvent.EventTypes.Hora:
+                    var hora = (HoraEvent)ev;
+                    if (hora.target == playerId)
+                        return lastCans.canTsumoAgari;
+                    else
+                        return lastCans.canRonAgari;
+
+                default:
+                    return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"ValidateReaction failed: {ex.Message}");
+            return false;
+        }
     }
 
     public void UpdateRank()
@@ -275,8 +351,8 @@ public class PlayerState
         this.bakaze = new Tile(bakaze);
         this.honba = honba;
         this.kyotaku = kyotaku;
-        this.oya = (byte)Rel(oya);
-        this.jikaze = Tile.From34Index((int)((int)TileDefs._1z.To34Index() + (4 - this.oya) % 4));
+        this.relOya = (byte)Rel(oya);
+        this.jikaze = Tile.From34Index((int)((int)TileDefs._1z.To34Index() + (4 - this.relOya) % 4));
         this.kyoku = (byte)(kyoku - 1);
 
         this.isAllLast = bakaze switch
@@ -287,8 +363,6 @@ public class PlayerState
         };
 
         this.scores = scoresArray;
-
-
         ArrayUtils.RotateLeftInPlace(scores, playerId);
 
         doraIndicators.Clear();
@@ -298,7 +372,7 @@ public class PlayerState
 
         ankanCandidates.Clear();
         kakanCandidates.Clear();
-        chankanChance = null;
+        chankanChance = false;
 
         atIppatsu = false;
         atRinshan = false;
@@ -340,12 +414,12 @@ public class PlayerState
         foreach (var t in tehais[playerId])
         {
             WitnessTile(t);
-            MoveTile(t, MoveType.Tsumo);
+            MoveTile(t, TehaiChangeType.Tsumo);
         }
 
         UpdateShanten();
         UpdateWaitsAndFuriten();
-        PadKawaAtStart();
+        // PadKawaAtStart();
     }
 
     public void Tsumo(MjaiEvent e)
@@ -370,12 +444,11 @@ public class PlayerState
         lastCans.canDiscard = true;
         lastSelfTsumo = pai;
         WitnessTile(pai);
-        MoveTile(pai, MoveType.Tsumo);
+        MoveTile(pai, TehaiChangeType.Tsumo);
 
         if (canWRiichi)
         {
-            // lastCans.canRyukyoku = YaokyuuKindCount() >= 9;
-            //TODO
+            lastCans.canRyukyoku = YaokyuuKindCount() >= 9;
         }
 
         if (!riichiAccepted[0])
@@ -419,6 +492,7 @@ public class PlayerState
                 lastCans.canAnkan = AgariCalculator.CheckAnkanAfterRiichi(
                     tehai,
                     pai,
+                    (byte)tehaiLenDiv3,
                     false);
                 if (lastCans.canAnkan)
                 {
@@ -462,7 +536,7 @@ public class PlayerState
         int actorRel = Rel(actor);
         if (actorRel == 0)
         {
-            MoveTile(pai, MoveType.Discard);
+            MoveTile(pai, TehaiChangeType.Discard);
         }
         else
         {
@@ -558,8 +632,7 @@ public class PlayerState
 
         if (actorRel == 3 && !pai.IsJihai() && tehaiLenDiv3 > 0)
         {
-            // SetCanChiFromTile(pai);
-            //TODO 
+            SetCanChiFromTile(pai);
         }
         lastCans.canPon = tehai.To34Counts()[pai.To34Index()] >= 2;
         lastCans.canDaiminkan = kansOnBoard < 4 && tehai.To34Counts()[pai.To34Index()] == 3;
@@ -608,7 +681,7 @@ public class PlayerState
         //TODO
         foreach (var t in consumed)
         {
-            MoveTile(t, MoveType.FuuroConsume);
+            MoveTile(t, TehaiChangeType.FuuroConsume);
         }
 
         int a = consumed[0].To34Index();
@@ -640,8 +713,7 @@ public class PlayerState
         }
 
         UpdateShanten();
-        // UpdateShantenDiscards();
-        //TODO
+        UpdateShantenDiscards();
     } // end of Chi
 
     public void Pon(MjaiEvent e)
@@ -691,7 +763,7 @@ public class PlayerState
         //TODO
         foreach (var t in consumed)
         {
-            MoveTile(t, MoveType.FuuroConsume);
+            MoveTile(t, TehaiChangeType.FuuroConsume);
         }
         pons.Add(new FuuroPon(pai, target));
 
@@ -745,7 +817,7 @@ public class PlayerState
         UpdateDorasOwned(0, pai);
         foreach (var t in consumed)
         {
-            MoveTile(t, MoveType.FuuroConsume);
+            MoveTile(t, TehaiChangeType.FuuroConsume);
         }
         minkans.Add(new FuuroKan(pai, target));
 
@@ -782,7 +854,7 @@ public class PlayerState
             {
                 lastCans.canRonAgari = true;
                 toMarkSameCycleFuriten = true;
-                chankanChance = new object();
+                chankanChance = true;
             }
             else
             {
@@ -793,7 +865,7 @@ public class PlayerState
         }
 
         atRinshan = true;
-        MoveTile(pai, MoveType.FuuroConsume);
+        MoveTile(pai, TehaiChangeType.FuuroConsume);
         var pon = pons.FirstOrDefault(t => t.Tiles[0].To34Index() == pai.To34Index());
         if (pon != null)
         {
@@ -842,7 +914,7 @@ public class PlayerState
 
         foreach (var t in consumed)
         {
-            MoveTile(t, MoveType.FuuroConsume);
+            MoveTile(t, TehaiChangeType.FuuroConsume);
         }
         ankans.Add(new FuuroAnkan(tile));
 
@@ -919,11 +991,11 @@ public class PlayerState
         }
     } // end of WitnessTile
 
-    public void MoveTile(string tile, MoveType moveType)
+    public void MoveTile(string tile, TehaiChangeType moveType)
     {
         MoveTile(new Tile(tile), moveType);
     }
-    public void MoveTile(Tile tile, MoveType moveType)
+    public void MoveTile(Tile tile, TehaiChangeType moveType)
     {
         int tid = tile.To34Index();
         Dictionary<char, int> typeMap = new()
@@ -934,7 +1006,7 @@ public class PlayerState
         };
         switch (moveType)
         {
-            case MoveType.Tsumo:
+            case TehaiChangeType.Tsumo:
                 tehai.To34Counts()[tid]++;
                 if (tile.IsAka())
                 {
@@ -943,7 +1015,7 @@ public class PlayerState
                 tehaiLenDiv3++;
                 break;
 
-            case MoveType.Discard:
+            case TehaiChangeType.Discard:
                 if (tile.IsAka() && akasInHand[typeMap[tile.Type]])
                 {
                     akasInHand[typeMap[tile.Type]] = false;
@@ -959,7 +1031,7 @@ public class PlayerState
                 tehaiLenDiv3--;
                 break;
 
-            case MoveType.FuuroConsume:
+            case TehaiChangeType.FuuroConsume:
                 if (tehai.To34Counts()[tid] <= 0)
                 {
                     throw new Exception($"rule violation: no {tile} in tehai to consume");
@@ -1043,7 +1115,7 @@ public class PlayerState
                 if (isWRiichi) additionalHans++; // 两立直
                 if (atIppatsu) additionalHans++; // 一发
                 if (tilesLeft == 0) additionalHans++; // 河底捞鱼
-                if (chankanChance != null) additionalHans++; // 抢杠
+                if (chankanChance) additionalHans++; // 抢杠
             }
             else
             {
@@ -1066,7 +1138,7 @@ public class PlayerState
                 }
             }
 
-            return agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(oya == 0);
+            return agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(relOya == 0);
         }
         catch (Exception ex)
         {
@@ -1079,18 +1151,113 @@ public class PlayerState
     {
         return minkans.Count + ankans.Count;
     }
-
-    public void PadKawaAtStart()
+public int YaokyuuKindCount()
+{
+    int kindCount = 0;
+    var counts = tehai.To34Counts();
+    for (int i = 0; i < counts.Length; i++)
     {
-        for (int i = 0; i < 4; i++)
+        if (counts[i] > 0) kindCount++;
+    }
+    return kindCount;
+}
+
+private List<Tile> CountsToTiles(int[] counts)
+{
+    var tiles = new List<Tile>();
+    for (int i = 0; i < counts.Length; i++)
+    {
+        for (int j = 0; j < counts[i]; j++)
         {
-            if (kawa[i].Count == 0)
-            {
-                kawa[i].AddRange(new Tile[0]);
-                kawaOverview[i].AddRange(new Tile[0]);
-            }
+            tiles.Add(Tile.From34Index(i));
         }
-    } // end of PadKawaAtStart
+    }
+    return tiles;
+}
+
+public void UpdateShantenDiscards()
+{
+    Array.Fill(nextShantenDiscards, false);
+    Array.Fill(keepShantenDiscards, false);
+    hasNextShantenDiscard = false;
+
+    var tehaiCopy = tehai.To34Counts().ToArray();
+    for (int tid = 0; tid < tehaiCopy.Length; tid++)
+    {
+        if (tehaiCopy[tid] == 0) continue;
+        
+        tehaiCopy[tid]--;
+        var tiles = CountsToTiles(tehaiCopy);
+        var shantenAfter = new Shanten().CalculateShanten(new Tehai(tiles));
+        tehaiCopy[tid]++;
+
+        if (shantenAfter < shanten)
+        {
+            nextShantenDiscards[tid] = true;
+            hasNextShantenDiscard = true;
+        }
+        else if (shantenAfter == shanten)
+        {
+            keepShantenDiscards[tid] = true;
+        }
+    }
+}
+
+public void SetCanChiFromTile(Tile tile)
+{
+    lastCans.canChiLow = false;
+    lastCans.canChiMid = false;
+    lastCans.canChiHigh = false;
+
+    int tileId = tile.To34Index();
+    int literalNum = tileId % 9 + 1;
+    var tehai34 = tehai.To34Counts();
+
+    // 检查低吃
+    if (literalNum <= 7 && tehai34[tileId + 1] > 0 && tehai34[tileId + 2] > 0)
+    {
+        var tehaiAfter = tehai34.ToArray();
+        tehaiAfter[tileId] = 0;
+        tehaiAfter[tileId + 1]--;
+        tehaiAfter[tileId + 2]--;
+        if (literalNum < 7) tehaiAfter[tileId + 3] = 0;
+        lastCans.canChiLow = tehaiAfter.Any(t => t > 0);
+    }
+
+    // 检查中吃
+    if (literalNum >= 2 && literalNum <= 8 && tehai34[tileId - 1] > 0 && tehai34[tileId + 1] > 0)
+    {
+        var tehaiAfter = tehai34.ToArray();
+        tehaiAfter[tileId] = 0;
+        tehaiAfter[tileId - 1]--;
+        tehaiAfter[tileId + 1]--;
+        lastCans.canChiMid = tehaiAfter.Any(t => t > 0);
+    }
+
+    // 检查高吃
+    if (literalNum >= 3 && tehai34[tileId - 2] > 0 && tehai34[tileId - 1] > 0)
+    {
+        var tehaiAfter = tehai34.ToArray();
+        tehaiAfter[tileId] = 0;
+        tehaiAfter[tileId - 2]--;
+        tehaiAfter[tileId - 1]--;
+        if (literalNum > 3) tehaiAfter[tileId - 3] = 0;
+        lastCans.canChiHigh = tehaiAfter.Any(t => t > 0);
+    }
+}
+
+public void PadKawaAtStart()
+{
+    for (int i = 0; i < 4; i++)
+    {
+        if (kawa[i].Count == 0)
+        {
+            kawa[i].AddRange(new Tile[0]);
+            kawaOverview[i].AddRange(new Tile[0]);
+        }
+    }
+} // end of PadKawaAtStart
+
 
 
     public void UpdateDorasOwned(int actorRel, Tile t)

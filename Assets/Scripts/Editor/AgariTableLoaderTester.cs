@@ -44,7 +44,10 @@ public static class AgariTableLoaderTester
 
         try
         {
-            var (tile14, key) = GetTile14AndKey(tiles);
+            // var (tile14, key) = GetTile14AndKey(tiles);
+            var (tile14, key) = AgariCalculator.GetTile14AndKey(new Tehai(tiles));
+
+
             Debug.Log($"计算AgariKey: {key} (0x{key:X8})");
             Debug.Log(string.Join(", ", tile14));
 
@@ -184,12 +187,12 @@ public static class AgariTableLoaderTester
             }
         }
 
-        // 确保和牌牌在tile14中
-        int winningTileId = tiles.Last().To34Index();
-        if (!tile14.Contains(winningTileId))
-        {
-            tile14[13] = winningTileId;
-        }
+        // // 确保和牌牌在tile14中
+        // int winningTileId = tiles.Last().To34Index();
+        // if (!tile14.Contains(winningTileId))
+        // {
+        //     tile14[13] = winningTileId;
+        // }
 
         return (tile14, key);
     }

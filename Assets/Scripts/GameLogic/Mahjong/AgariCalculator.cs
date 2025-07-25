@@ -10,9 +10,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using UnityEngine.InputSystem.Interactions;
+using UnityEngine;
 
 // 用于提前返回的异常类
 internal class ReturnEarlyException : Exception
@@ -92,47 +95,56 @@ public class AgariCalculator
         Ankans = ankans;
         Minkans = minkans;
     }
-    public static bool CheckAnkanAfterRiichi(Tehai tehai, Tile tile, bool strict)
+    public static bool CheckAnkanAfterRiichi(Tehai tehai, Tile tile, byte len_div3, bool strict = false)
     {
+        // UnityEngine.Debug.Log(tehai);
         var tehai_34 = tehai.To34Index();
         int tile34 = tile.To34Index();
         if (tehai_34[tile34] != 4) return false;
         if (tile.IsJihai()) return true;
+        // UnityEngine.Debug.Log($"{tile}, {tile.IsJihai()}");
 
         var beforeTsumo = tehai_34.Clone();
         beforeTsumo[tile34] -= 1;
 
-        List<int> waits = new();
-        for (int i = 0; i < 34; i++)
+        for (int t = 0; t < 34; t++)
         {
-            if (beforeTsumo[i] == 4) continue;
+            if (beforeTsumo[t] == 4) continue;
+            
+            // 检查原始手牌的所有待牌
             var tmp = beforeTsumo.Clone();
-            tmp[i] += 1;
-            if (CalculateWaits(new Tehai(tmp.ToTiles())).Contains(Tile.From34Index(i)))
-                waits.Add(i);
-        }
+            tmp[t] += 1;
+            var shanten = new Shanten();
+            if (shanten.CalculateShanten(tmp.ToTehai()) != Shanten.AGARI_STATE)
+                continue;
+            // UnityEngine.Debug.Log($"Matches {Tile.From34Index(t)}");
+            // 不能暗杠待牌
+            if (t == tile34)
+                return false;
 
-        foreach (var waitIdx in waits)
-        {
-            if (waitIdx == tile34) return false;
-
-            var newTehai = new Tehai(tehai.GetTiles());
-            newTehai = newTehai - tile + Tile.From34Index(waitIdx);
-            var newCalc = new AgariCalculator(newTehai, Tile.From34Index(waitIdx), false);
-            if (newCalc.SearchYakus() == null)
+            // 检查暗杠后的手牌是否能和同样的牌
+            var tehaiAfter = tehai_34.Clone();
+            tehaiAfter[tile34] = 0;
+            tehaiAfter[t] += 1;
+            if (shanten.CalculateShanten(tehaiAfter.ToTehai()) != Shanten.AGARI_STATE)
                 return false;
 
             if (strict)
             {
-                var beforeTehai = new Tehai(beforeTsumo.ToTiles()) + Tile.From34Index(waitIdx);
-                var afterTehai = new Tehai(tehai.GetTiles()) - tile + Tile.From34Index(waitIdx);
+                // 严格模式：检查和牌形状是否改变
+                var beforeTehai = beforeTsumo.Clone();
+                beforeTehai[t] += 1;
+                var afterTehai = tehai_34.Clone();
+                afterTehai[tile34] = 0;
+                afterTehai[t] += 1;
 
-                var beforeCalc = new AgariCalculator(beforeTehai, Tile.From34Index(waitIdx), false);
-                var afterCalc = new AgariCalculator(afterTehai, Tile.From34Index(waitIdx), false);
+                var (_, beforeKey) = GetTile14AndKey(new Tehai(beforeTehai.ToTiles()));
+                var (_, afterKey) = GetTile14AndKey(new Tehai(afterTehai.ToTiles()));
 
-                var beforeResult = beforeCalc.SearchYakus();
-                var afterResult = afterCalc.SearchYakus();
-                if ((beforeResult == null) != (afterResult == null))
+                var beforeDivs = AgariTableLoader.AgariTable.GetValueOrDefault(beforeKey);
+                var afterDivs = AgariTableLoader.AgariTable.GetValueOrDefault(afterKey);
+                
+                if (beforeDivs == null || afterDivs == null || beforeDivs.Count != afterDivs.Count)
                     return false;
             }
         }
@@ -223,10 +235,10 @@ public class AgariCalculator
         return Agari.Normal(fu, additionalHans + doras);
     }
 
-    private (int[] tile14, uint key) GetTile14AndKey()
+    public static (int[] tile14, uint key) GetTile14AndKey(Tehai tehai)
     {
         var tile14 = new int[14];
-        var counts = Tehai.To34Counts();
+        var counts = tehai.To34Counts();
         int tile14Idx = 0;
         uint key = 0;
         int bitIdx = -1;
@@ -304,15 +316,11 @@ public class AgariCalculator
                 bitIdx++;
             }
         }
-
-        // 确保和牌牌在tile14中
-        int winningTileId = WinningTile.To34Index();
-        if (!tile14.Contains(winningTileId))
-        {
-            tile14[13] = winningTileId;
-        }
-
         return (tile14, key);
+    }
+    private (int[] tile14, uint key) GetTile14AndKey()
+    {
+        return GetTile14AndKey(this.Tehai);
     }
 
     private Agari CalcKokushi()

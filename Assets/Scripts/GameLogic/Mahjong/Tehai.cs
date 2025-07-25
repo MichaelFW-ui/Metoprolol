@@ -232,7 +232,7 @@ public class Tehai_34
         Array.Copy(this.Counts, copy.Counts, 34);
         return copy;
     }
-
+    public Tehai ToTehai() => new Tehai(ToTiles());
 
     public List<Tile> ToTiles()
     {
