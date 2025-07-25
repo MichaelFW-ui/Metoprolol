@@ -140,7 +140,17 @@ public class AgariCalculator
 
                 var (_, beforeKey) = GetTile14AndKey(new Tehai(beforeTehai.ToTiles()));
                 var (_, afterKey) = GetTile14AndKey(new Tehai(afterTehai.ToTiles()));
-
+                // UnityEngine.Debug.Log($"BEFORE {beforeKey}");
+                // UnityEngine.Debug.Log($"AFTER {afterKey}"); 
+                // UnityEngine.Debug.Log($"BEFORE {Tehai.From34Index(beforeTehai.Counts)}");
+                // UnityEngine.Debug.Log($"AFTER {Tehai.From34Index(afterTehai.Counts)}");
+                // Compare if the number of hand divisions are equal before and
+                // after ankan, which indicates the shapes of tenpai and agari
+                // will not change after ankan. This is implemented by inserting
+                // the waited tile to both of them.
+                // 补充解释：改变牌形是指固定了刻子为刻子，导致部分拆分刻子形成的div被删除。
+                // 比如 2223555s，听134s，和4s有多种拆法：22+234+555,222+345+55，杠了之后只有：22+234+5555。
+                // 这里也提示了：AgariTable有完整的所有情况，不仅仅是14手牌，3N+2全包含了。
                 var beforeDivs = AgariTableLoader.AgariTable.GetValueOrDefault(beforeKey);
                 var afterDivs = AgariTableLoader.AgariTable.GetValueOrDefault(afterKey);
                 
