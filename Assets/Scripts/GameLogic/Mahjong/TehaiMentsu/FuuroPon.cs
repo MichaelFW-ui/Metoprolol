@@ -1,20 +1,58 @@
-public class FuuroPon : Fuuro
+using System;
+using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
+
+public class FuuroPon : Fuuro, IEnumerable<Tile>
 {
     public int FromPlayerId { get; private set; }
+    public Tile CalledTile { get; private set; }
 
-    public FuuroPon(Tile tile, int fromPlayerId) : base(new[] { tile, tile, tile })
+    private readonly List<Tile> _orderedTiles = new();
+
+    public Tile this[int index]
     {
-        FromPlayerId = fromPlayerId;
+        get
+        {
+            if (index < 0 || index >= _orderedTiles.Count)
+                throw new IndexOutOfRangeException();
+            return _orderedTiles[index];
+        }
     }
 
-    public FuuroKan Kakan()
+    public FuuroPon(Tile calledTile, Tile tile1, Tile tile2, int fromPlayerId)
+        : base(new[] { calledTile, tile1, tile2 })
     {
-        return new FuuroKan(Tiles[0], FromPlayerId);
+        FromPlayerId = fromPlayerId;
+        CalledTile = calledTile;
+
+        _orderedTiles.Add(CalledTile);
+        _orderedTiles.AddRange(
+            Tiles.Where(t => !ReferenceEquals(t, CalledTile))
+                 .OrderBy(t => t.To34Index())
+        );
+    }
+
+    /// <summary>
+    /// 从碰升级为加杠
+    /// </summary>
+    public FuuroKan Kakan(Tile addedTile)
+    {
+        return new FuuroKan(
+            calledTile: this.CalledTile,
+            otherTiles: _orderedTiles.Skip(1).Append(addedTile).ToList(), // 原来的两张+新加杠的牌
+            fromPlayerId: this.FromPlayerId,
+            isKakan: true
+        );
     }
 
     public override string ToString()
     {
-        return $"Pon {string.Join("", Tiles)} ← Player{FromPlayerId}";
+        return $"Pon {string.Join("", _orderedTiles)} ← Player{FromPlayerId}";
     }
+
     public bool IsYaokyuu() => Tiles[0].IsYaokyuu();
+
+    public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

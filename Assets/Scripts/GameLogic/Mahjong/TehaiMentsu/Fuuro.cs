@@ -1,11 +1,19 @@
-using System.Linq;
+using System.Collections;
 using System.Collections.Generic;
-public abstract class Fuuro : Mentsu
-{
-    public Fuuro(IEnumerable<Tile> tiles) : base(tiles)
-    {
+using System.Linq;
+using UnityEngine;
 
+public class Fuuro : IEnumerable<Tile>
+{
+    public List<Tile> Tiles { get; protected set; }
+
+    public Tile Head() => Tiles[0];
+
+    public Fuuro(IEnumerable<Tile> tiles)
+    {
+        Tiles = tiles.ToList();
     }
 
-    public abstract override string ToString();
+    virtual public IEnumerator<Tile> GetEnumerator() => Tiles.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

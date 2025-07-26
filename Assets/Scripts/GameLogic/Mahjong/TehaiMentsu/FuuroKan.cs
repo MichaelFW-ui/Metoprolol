@@ -1,16 +1,68 @@
-public class FuuroKan : Fuuro
+using System;
+using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
+
+public class FuuroKan : Fuuro, IEnumerable<Tile>
 {
     public int FromPlayerId { get; private set; }
+    public Tile CalledTile { get; private set; }
+    public bool IsKakan { get; private set; } // true=加杠, false=大明杠
 
-    public FuuroKan(Tile tile, int fromPlayerId) : base(new[] { tile, tile, tile, tile })
+    private readonly List<Tile> _orderedTiles = new();
+
+    public Tile this[int index]
+    {
+        get
+        {
+            if (index < 0 || index >= _orderedTiles.Count)
+                throw new IndexOutOfRangeException();
+            return _orderedTiles[index];
+        }
+    }
+
+    /// <summary>
+    /// 大明杠（直接由4张牌构成）
+    /// </summary>
+    public FuuroKan(Tile calledTile, Tile tile1, Tile tile2, Tile tile3, int fromPlayerId)
+        : base(new[] { calledTile, tile1, tile2, tile3 })
     {
         FromPlayerId = fromPlayerId;
+        CalledTile = calledTile;
+        IsKakan = false;
+
+        _orderedTiles.Add(CalledTile);
+        _orderedTiles.AddRange(
+            Tiles.Where(t => !ReferenceEquals(t, CalledTile))
+                 .OrderBy(t => t.To34Index())
+        );
+    }
+
+    /// <summary>
+    /// 加杠（由Pon升级）
+    /// </summary>
+    public FuuroKan(Tile calledTile, List<Tile> otherTiles, int fromPlayerId, bool isKakan)
+        : base(new[] { calledTile }.Concat(otherTiles).ToArray())
+    {
+        FromPlayerId = fromPlayerId;
+        CalledTile = calledTile;
+        IsKakan = isKakan;
+
+        _orderedTiles.Add(CalledTile);
+        _orderedTiles.AddRange(
+            Tiles.Where(t => !ReferenceEquals(t, CalledTile))
+                 .OrderBy(t => t.To34Index())
+        );
     }
 
     public override string ToString()
     {
-        return $"Kan {string.Join("", Tiles)} ← Player{FromPlayerId}";
+        string type = IsKakan ? "Kakan(加杠)" : "Minkan(大明杠)";
+        return $"{type} {string.Join("", _orderedTiles)} ← Player{FromPlayerId}";
     }
 
     public bool IsYaokyuu() => Tiles[0].IsYaokyuu();
+
+    public IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
