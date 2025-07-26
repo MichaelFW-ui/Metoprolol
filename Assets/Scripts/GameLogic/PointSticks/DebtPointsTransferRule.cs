@@ -27,8 +27,7 @@ public class DebtPointsTransferRule : IPointsTransferRule
 
     public void SettleRyukyoku(List<PlayerPoints> players, List<PlayerPoints> tenpaiPlayers, KyoutakuManager kyoutaku)
     {
-        // 荒牌流局沿用普通规则，支付前自动借债由 TablePointsTransferWithDebt 内部处理
-        new NormalPointsTransferRule().SettleRyukyoku(players, tenpaiPlayers, kyoutaku);
+        TablePointsTransferWithDebt.SafeSettleRyukyoku(players, tenpaiPlayers, kyoutaku);
     }
 
     public void ShowDetails(List<PlayerPoints> players, KyoutakuManager kyoutaku)

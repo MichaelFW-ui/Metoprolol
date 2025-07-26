@@ -82,4 +82,33 @@ public static class TablePointsTransferWithDebt
             Debug.Log($"{p.Name} 债务：{debt} 点，最终结算：{GetNetPoints(p)}");
         }
     }
+
+    /// <summary>
+    /// 荒牌流局（自动借债）
+    /// </summary>
+    public static void SafeSettleRyukyoku(List<PlayerPoints> players, List<PlayerPoints> tenpaiPlayers, KyoutakuManager kyoutaku)
+    {
+        int tenpaiCount = tenpaiPlayers.Count;
+        int notenCount = players.Count - tenpaiCount;
+        if (notenCount == 0 || tenpaiCount == 0) return;
+
+        int totalPoints = 3000;
+        int payEach = totalPoints / notenCount;
+        int receiveEach = totalPoints / tenpaiCount;
+
+        // ✅ 非听牌者支付前，若不足则自动借债
+        foreach (var p in players)
+        {
+            if (!tenpaiPlayers.Contains(p))
+            {
+                BorrowIfNeeded(p, payEach);
+            }
+        }
+
+        // ✅ 使用正常结算逻辑（此时 TablePointsTransfer 不会再因点数不足报错）
+        new NormalPointsTransferRule().SettleRyukyoku(players, tenpaiPlayers, kyoutaku);
+
+        Debug.Log($"[流局结算] 听牌者{tenpaiCount}人，每人+{receiveEach}；未听牌者{notenCount}人，每人-{payEach}");
+    }
+
 }
