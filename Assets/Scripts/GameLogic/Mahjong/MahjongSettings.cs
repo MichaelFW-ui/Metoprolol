@@ -4,6 +4,16 @@ using System.Reflection;
 using System.Text;
 public static class MahjongSettings
 {
+    /// <summary>
+    /// 立直后暗杠规则
+    /// </summary>
+    public enum RiichiAnkanRule
+    {
+        NoChangeTenpai,    // 仅限不改变听牌
+        NoChangeShape,     // 仅限不改变牌形
+        AnyButFuriten      // 任意暗杠，但会立直振听
+    }
+
     // --- 基本点数 ---
     public static int StartingPoint = 25000;
     public static int TopRequiredPoint = 30000;
@@ -22,6 +32,11 @@ public static class MahjongSettings
     public static bool OpenHandsAll = false; // 全部公开手牌
 
     public static bool CanRiichiWithoutTsumo = false; // 允许剩余3张及以下的立直
+
+    // --- 立直后暗杠规则 ---
+    public static RiichiAnkanRule RiichiAnkan = RiichiAnkanRule.NoChangeTenpai;
+
+
 
     // --- 特殊役满与流局 ---
     public static bool Has四风连打 = true;
