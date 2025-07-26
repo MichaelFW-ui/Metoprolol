@@ -45,10 +45,12 @@ public class PlayerState
 
 
     public ActionCandidate lastCans = new();
-    public List<Tile>[] kawa = new List<Tile>[4] { new(), new(), new(), new() };
+    public List<KawaItem>[] kawa = new List<KawaItem>[4] { new(), new(), new(), new() };
     public List<Tile>[] kawaOverview = new List<Tile>[4] { new(), new(), new(), new() };
-    public List<List<Tile>>[] fuuroOverview = new List<List<Tile>>[4] { new(), new(), new(), new() };
-    public List<Tile>[] ankanOverview = new List<Tile>[4] { new(), new(), new(), new() };
+    public List<Fuuro>[] fuuroOverview = new List<Fuuro>[4] { new(), new(), new(), new() };
+    public List<FuuroAnkan>[] ankanOverview = new List<FuuroAnkan>[4] { new(), new(), new(), new() };
+    // public List<List<Tile>>[] fuuroOverview = new List<List<Tile>>[4] { new(), new(), new(), new() };
+    // public List<Tile>[] ankanOverview = new List<Tile>[4] { new(), new(), new(), new() };
     public Tile?[] lastTedashis = new Tile?[4];
     public Tile?[] riichiSutehais = new Tile?[4];
     public bool[] riichiDeclared = new bool[4];
@@ -395,7 +397,7 @@ public class PlayerState
 
         foreach (var k in kawa) k.Clear();
         Array.Fill(lastTedashis, null);
-        foreach (var k in kawaOverview) k.Clear();
+        // foreach (var k in kawaOverview) k.Clear();
         foreach (var k in fuuroOverview) k.Clear();
         foreach (var k in ankanOverview) k.Clear();
         intermediateKan.Clear();
@@ -504,6 +506,7 @@ public class PlayerState
 
         if (kansOnBoard < 4)
         {
+            // 手牌中任何牌都可能杠，并不非要是自摸的牌。
             var tehai_34 = tehai.To34Counts();
             for (int tid = 0; tid < tehai_34.Length; tid++)
             {
@@ -554,7 +557,7 @@ public class PlayerState
         intermediateKan.Clear();
         intermediateChiPon = null;
 
-        kawa[actorRel].Add(pai);
+        kawa[actorRel].Add(kawaItem);
         kawaOverview[actorRel].Add(pai);
         lastKawaTile = pai;
 
@@ -646,9 +649,10 @@ public class PlayerState
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
 
         int actorRel = Rel(actor);
-        var fullSet = new List<Tile>(consumed);
-        fullSet.Add(pai);
-        fuuroOverview[actorRel].Add(fullSet);
+        // var fullSet = new List<Tile>(consumed);
+        // fullSet.Add(pai);
+        FuuroChi chi = new(pai, consumed[0], consumed[1]);
+        fuuroOverview[actorRel].Add(chi);
 
         intermediateChiPon = new ChiPon
         {
@@ -662,11 +666,8 @@ public class PlayerState
             {
                 WitnessTile(t);
             }
-            foreach (var t in fullSet)
-            {
-                // UpdateDorasOwned(actorRel, t);
-                //TODO
-            }
+            UpdateDorasOwned(actorRel);
+            //TODO
             canWRiichi = false;
             atIppatsu = false;
             return;
@@ -689,7 +690,7 @@ public class PlayerState
         int min = Math.Min(a, b);
         int max = Math.Max(a, b);
         int deakaTileId = pai.To34Index();
-        chis.Add(new FuuroChi(pai, consumed[0], consumed[0]));
+        chis.Add(chi);
 
         if (tehai.To34Counts()[deakaTileId] > 0)
         {
@@ -725,9 +726,10 @@ public class PlayerState
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
 
         int actorRel = Rel(actor);
-        var fullSet = new List<Tile>(consumed);
-        fullSet.Add(pai);
-        fuuroOverview[actorRel].Add(fullSet);
+        // var fullSet = new List<Tile>(consumed);
+        // fullSet.Add(pai);
+        FuuroPon pon = new(pai, consumed[0], consumed[1], target);
+        fuuroOverview[actorRel].Add(pon);
 
         intermediateChiPon = new ChiPon
         {
@@ -744,15 +746,13 @@ public class PlayerState
             {
                 WitnessTile(t);
             }
-            foreach (var t in fullSet)
-            {
-                // UpdateDorasOwned(actorRel, t);
-                //TODO
-            }
+            UpdateDorasOwned(actorRel);
             canWRiichi = false;
             atIppatsu = false;
             return;
         }
+
+        // actorRel == 0, then
 
         lastCans.canDiscard = true;
         isMenzen = false;
@@ -765,7 +765,7 @@ public class PlayerState
         {
             MoveTile(t, TehaiChangeType.FuuroConsume);
         }
-        pons.Add(new FuuroPon(pai, target));
+        pons.Add(pon);
 
         if (tehai.To34Counts()[pai.To34Index()] > 0)
         {
@@ -773,7 +773,7 @@ public class PlayerState
         }
 
         UpdateShanten();
-        // UpdateShantenDiscards();
+        UpdateShantenDiscards();
         //TODO
     } // end of Pon
 
@@ -786,9 +786,8 @@ public class PlayerState
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
 
         int actorRel = Rel(actor);
-        var fullSet = new List<Tile>(consumed);
-        fullSet.Add(pai);
-        fuuroOverview[actorRel].Add(fullSet);
+        FuuroKan kan = new(pai, consumed[0], consumed[1], consumed[2], target);
+        fuuroOverview[actorRel].Add(kan);
 
         intermediateKan.Add(pai);
         // PadKawaForPonOrDaiminkan(actor, target);
@@ -801,10 +800,7 @@ public class PlayerState
             {
                 WitnessTile(t);
             }
-            foreach (var t in fullSet)
-            {
-                UpdateDorasOwned(actorRel, t);
-            }
+            UpdateDorasOwned(actorRel);
             canWRiichi = false;
             atIppatsu = false;
             return;
@@ -814,12 +810,12 @@ public class PlayerState
         isMenzen = false;
         tehaiLenDiv3--;
 
-        UpdateDorasOwned(0, pai);
+        UpdateDorasOwned(0);
         foreach (var t in consumed)
         {
             MoveTile(t, TehaiChangeType.FuuroConsume);
         }
-        minkans.Add(new FuuroKan(pai, target));
+        minkans.Add(kan);
 
         UpdateShanten();
         UpdateWaitsAndFuriten();
@@ -832,14 +828,21 @@ public class PlayerState
         Tile pai = ev.pai;
 
         int actorRel = Rel(actor);
-        foreach (var fuuro in fuuroOverview[actorRel])
+        for (int i = 0; i < fuuroOverview[actorRel].Count; i++)
         {
-            if (fuuro.Count > 0 && fuuro[0].Deaka().Equals(pai.Deaka()))
+            var fuuro = fuuroOverview[actorRel][i];
+
+            if (fuuro is FuuroPon pon_ && pon_[0].Deaka().Equals(pai.Deaka()))
             {
-                fuuro.Add(pai);
+                // ✅ 用 Pon 的 Kakan 方法生成加杠
+                var kakan = pon_.Kakan(pai);
+
+                // ✅ 替换原来的 Pon
+                fuuroOverview[actorRel][i] = kakan;
                 break;
             }
         }
+
 
         intermediateKan.Add(pai);
         kansOnBoard++;
@@ -847,7 +850,7 @@ public class PlayerState
         if (actorRel != 0)
         {
             WitnessTile(pai);
-            UpdateDorasOwned(actorRel, pai);
+            UpdateDorasOwned(actorRel);
             lastKawaTile = pai;
 
             if (!atFuriten && waits[pai.To34Index()])
@@ -866,12 +869,19 @@ public class PlayerState
 
         atRinshan = true;
         MoveTile(pai, TehaiChangeType.FuuroConsume);
-        var pon = pons.FirstOrDefault(t => t.Tiles[0].To34Index() == pai.To34Index());
-        if (pon != null)
+        // 找到与这张加杠牌对应的 Pon（根据 CalledTile 判断）
+        var targetPon = pons.FirstOrDefault(t => t.CalledTile.Deaka().Equals(pai.Deaka()));
+
+        if (targetPon != null)
         {
-            minkans.Add(pon.Kakan());
-            pons.Remove(pon);
+            // 用 Kakan 升级为加杠，传入这次加杠摸到的牌
+            var kakan = targetPon.Kakan(pai);
+            minkans.Add(kakan);
+
+            // 从 Pon 列表中移除
+            pons.Remove(targetPon);
         }
+
 
         if (nextShantenDiscards[pai.To34Index()])
         {
@@ -892,20 +902,18 @@ public class PlayerState
         Tile tile = new(consumed[0].Type, consumed[0].Number, false);
         int actorRel = Rel(actor);
 
-        ankanOverview[actorRel].Add(tile);
+        FuuroAnkan ankan = new(consumed[0], consumed[1], consumed[2], consumed[0]);
+        ankanOverview[actorRel].Add(ankan);
         intermediateKan.Add(tile);
         kansOnBoard++;
 
         canWRiichi = false;
         atIppatsu = false;
 
+
         if (actorRel != 0)
         {
-            foreach (var t in consumed)
-            {
-                WitnessTile(t);
-                UpdateDorasOwned(actorRel, t);
-            }
+            UpdateDorasOwned(actorRel);
             return;
         }
 
@@ -916,7 +924,7 @@ public class PlayerState
         {
             MoveTile(t, TehaiChangeType.FuuroConsume);
         }
-        ankans.Add(new FuuroAnkan(tile));
+        ankans.Add(ankan);
 
         if (!riichiAccepted[0])
         {
@@ -1151,135 +1159,169 @@ public class PlayerState
     {
         return minkans.Count + ankans.Count;
     }
-public int YaokyuuKindCount()
-{
-    int kindCount = 0;
-    var counts = tehai.To34Counts();
-    for (int i = 0; i < counts.Length; i++)
+    public int YaokyuuKindCount()
     {
-        if (counts[i] > 0) kindCount++;
-    }
-    return kindCount;
-}
-
-private List<Tile> CountsToTiles(int[] counts)
-{
-    var tiles = new List<Tile>();
-    for (int i = 0; i < counts.Length; i++)
-    {
-        for (int j = 0; j < counts[i]; j++)
+        int kindCount = 0;
+        var counts = tehai.To34Counts();
+        for (int i = 0; i < counts.Length; i++)
         {
-            tiles.Add(Tile.From34Index(i));
+            if (counts[i] > 0) kindCount++;
+        }
+        return kindCount;
+    }
+
+    private List<Tile> CountsToTiles(int[] counts)
+    {
+        var tiles = new List<Tile>();
+        for (int i = 0; i < counts.Length; i++)
+        {
+            for (int j = 0; j < counts[i]; j++)
+            {
+                tiles.Add(Tile.From34Index(i));
+            }
+        }
+        return tiles;
+    }
+
+    public void UpdateShantenDiscards()
+    {
+        Array.Fill(nextShantenDiscards, false);
+        Array.Fill(keepShantenDiscards, false);
+        hasNextShantenDiscard = false;
+
+        var tehaiCopy = tehai.To34Counts().ToArray();
+        for (int tid = 0; tid < tehaiCopy.Length; tid++)
+        {
+            if (tehaiCopy[tid] == 0) continue;
+
+            tehaiCopy[tid]--;
+            var tiles = CountsToTiles(tehaiCopy);
+            var shantenAfter = new Shanten().CalculateShanten(new Tehai(tiles));
+            tehaiCopy[tid]++;
+
+            if (shantenAfter < shanten)
+            {
+                nextShantenDiscards[tid] = true;
+                hasNextShantenDiscard = true;
+            }
+            else if (shantenAfter == shanten)
+            {
+                keepShantenDiscards[tid] = true;
+            }
         }
     }
-    return tiles;
-}
 
-public void UpdateShantenDiscards()
-{
-    Array.Fill(nextShantenDiscards, false);
-    Array.Fill(keepShantenDiscards, false);
-    hasNextShantenDiscard = false;
-
-    var tehaiCopy = tehai.To34Counts().ToArray();
-    for (int tid = 0; tid < tehaiCopy.Length; tid++)
+    public void SetCanChiFromTile(Tile tile)
     {
-        if (tehaiCopy[tid] == 0) continue;
-        
-        tehaiCopy[tid]--;
-        var tiles = CountsToTiles(tehaiCopy);
-        var shantenAfter = new Shanten().CalculateShanten(new Tehai(tiles));
-        tehaiCopy[tid]++;
+        lastCans.canChiLow = false;
+        lastCans.canChiMid = false;
+        lastCans.canChiHigh = false;
 
-        if (shantenAfter < shanten)
+        int tileId = tile.To34Index();
+        int literalNum = tileId % 9 + 1;
+        var tehai34 = tehai.To34Counts();
+
+        // 检查低吃
+        if (literalNum <= 7 && tehai34[tileId + 1] > 0 && tehai34[tileId + 2] > 0)
         {
-            nextShantenDiscards[tid] = true;
-            hasNextShantenDiscard = true;
+            var tehaiAfter = tehai34.ToArray();
+            tehaiAfter[tileId] = 0;
+            tehaiAfter[tileId + 1]--;
+            tehaiAfter[tileId + 2]--;
+            if (literalNum < 7) tehaiAfter[tileId + 3] = 0;
+            lastCans.canChiLow = tehaiAfter.Any(t => t > 0);
         }
-        else if (shantenAfter == shanten)
+
+        // 检查中吃
+        if (literalNum >= 2 && literalNum <= 8 && tehai34[tileId - 1] > 0 && tehai34[tileId + 1] > 0)
         {
-            keepShantenDiscards[tid] = true;
+            var tehaiAfter = tehai34.ToArray();
+            tehaiAfter[tileId] = 0;
+            tehaiAfter[tileId - 1]--;
+            tehaiAfter[tileId + 1]--;
+            lastCans.canChiMid = tehaiAfter.Any(t => t > 0);
         }
-    }
-}
 
-public void SetCanChiFromTile(Tile tile)
-{
-    lastCans.canChiLow = false;
-    lastCans.canChiMid = false;
-    lastCans.canChiHigh = false;
-
-    int tileId = tile.To34Index();
-    int literalNum = tileId % 9 + 1;
-    var tehai34 = tehai.To34Counts();
-
-    // 检查低吃
-    if (literalNum <= 7 && tehai34[tileId + 1] > 0 && tehai34[tileId + 2] > 0)
-    {
-        var tehaiAfter = tehai34.ToArray();
-        tehaiAfter[tileId] = 0;
-        tehaiAfter[tileId + 1]--;
-        tehaiAfter[tileId + 2]--;
-        if (literalNum < 7) tehaiAfter[tileId + 3] = 0;
-        lastCans.canChiLow = tehaiAfter.Any(t => t > 0);
-    }
-
-    // 检查中吃
-    if (literalNum >= 2 && literalNum <= 8 && tehai34[tileId - 1] > 0 && tehai34[tileId + 1] > 0)
-    {
-        var tehaiAfter = tehai34.ToArray();
-        tehaiAfter[tileId] = 0;
-        tehaiAfter[tileId - 1]--;
-        tehaiAfter[tileId + 1]--;
-        lastCans.canChiMid = tehaiAfter.Any(t => t > 0);
-    }
-
-    // 检查高吃
-    if (literalNum >= 3 && tehai34[tileId - 2] > 0 && tehai34[tileId - 1] > 0)
-    {
-        var tehaiAfter = tehai34.ToArray();
-        tehaiAfter[tileId] = 0;
-        tehaiAfter[tileId - 2]--;
-        tehaiAfter[tileId - 1]--;
-        if (literalNum > 3) tehaiAfter[tileId - 3] = 0;
-        lastCans.canChiHigh = tehaiAfter.Any(t => t > 0);
-    }
-}
-
-public void PadKawaAtStart()
-{
-    for (int i = 0; i < 4; i++)
-    {
-        if (kawa[i].Count == 0)
+        // 检查高吃
+        if (literalNum >= 3 && tehai34[tileId - 2] > 0 && tehai34[tileId - 1] > 0)
         {
-            kawa[i].AddRange(new Tile[0]);
-            kawaOverview[i].AddRange(new Tile[0]);
+            var tehaiAfter = tehai34.ToArray();
+            tehaiAfter[tileId] = 0;
+            tehaiAfter[tileId - 2]--;
+            tehaiAfter[tileId - 1]--;
+            if (literalNum > 3) tehaiAfter[tileId - 3] = 0;
+            lastCans.canChiHigh = tehaiAfter.Any(t => t > 0);
         }
     }
-} // end of PadKawaAtStart
+
+    public void PadKawaAtStart()
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            if (kawa[i].Count == 0)
+            {
+                kawa[i].AddRange(new Tile[0]);
+                kawaOverview[i].AddRange(new Tile[0]);
+            }
+        }
+    } // end of PadKawaAtStart
 
 
-
-    public void UpdateDorasOwned(int actorRel, Tile t)
+    public void UpdateDorasOwned(int actorRel)
     {
         try
         {
-            // 计算当前牌是否是宝牌
-            bool isDora = false;
-            foreach (var indicator in this.doraIndicators)
+            int doraCount = 0;
+
+            // ✅ 1. 统计副露中的所有牌
+            for (int i = 0; i < fuuroOverview[actorRel].Count; i++)
             {
-                if (t.Equals(indicator.NextDora()))
+                var fuuro = fuuroOverview[actorRel][i];
+                foreach (var tile in fuuro)
                 {
-                    isDora = true;
-                    break;
+                    // 红宝
+                    if (tile.IsRed)
+                    {
+                        doraCount++;
+                    }
+
+                    // 普通宝牌（可以叠加红宝）
+                    foreach (var indicator in this.doraIndicators)
+                    {
+                        if (tile.Equals(indicator.NextDora()))
+                        {
+                            doraCount++;
+                            break; // 一个牌只对一个指示牌加一次
+                        }
+                    }
                 }
             }
 
-            // 更新该玩家拥有的宝牌数
-            if (isDora)
+            // ✅ 2. 如果是自己（actorRel=0），还统计手牌 tehai
+            if (actorRel == 0 && tehai != null)
             {
-                this.dorasOwned[actorRel]++;
+                foreach (var tile in tehai)
+                {
+                    // 红宝
+                    if (tile.IsRed)
+                    {
+                        doraCount++;
+                    }
+
+                    // 普通宝牌
+                    foreach (var indicator in this.doraIndicators)
+                    {
+                        if (tile.Equals(indicator.NextDora()))
+                        {
+                            doraCount++;
+                            break;
+                        }
+                    }
+                }
             }
+
+            // ✅ 3. 更新宝牌数
+            this.dorasOwned[actorRel] = doraCount;
         }
         catch (Exception ex)
         {

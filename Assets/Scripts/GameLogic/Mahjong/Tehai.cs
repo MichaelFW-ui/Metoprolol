@@ -4,7 +4,8 @@ using System.Linq;
 using UnityEngine;
 using System.Text.RegularExpressions;
 using UnityEditor.UI;
-public class Tehai
+using System.Collections;
+public class Tehai : IEnumerable<Tile>
 {
     private List<Tile> tiles = new();
 
@@ -94,6 +95,8 @@ public class Tehai
         var intCounts = counts.Select(b => (int)b).ToArray();
         return From34Index(intCounts, isManAka, isPinAka, isSouAka);
     }
+    public IEnumerator<Tile> GetEnumerator() => tiles.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 
 public class Tehai_136
@@ -256,4 +259,5 @@ public class Tehai_34
 
         return list;
     }
+    
 }
