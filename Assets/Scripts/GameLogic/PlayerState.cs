@@ -1266,6 +1266,19 @@ public class PlayerState
         }
     } // end of PadKawaAtStart
 
+private int _CountDorasForTile_akaAndDora(Tile tile)
+{
+    int count = tile.IsRed ? 1 : 0;
+    foreach (var indicator in doraIndicators)
+    {
+        if (tile.Equals(indicator.NextDora()))
+        {
+            count++;
+        }
+    }
+    return count;
+}
+
 
     public void UpdateDorasOwned(int actorRel)
     {
@@ -1279,21 +1292,7 @@ public class PlayerState
                 var fuuro = fuuroOverview[actorRel][i];
                 foreach (var tile in fuuro)
                 {
-                    // 红宝
-                    if (tile.IsRed)
-                    {
-                        doraCount++;
-                    }
-
-                    // 普通宝牌（可以叠加红宝）
-                    foreach (var indicator in this.doraIndicators)
-                    {
-                        if (tile.Equals(indicator.NextDora()))
-                        {
-                            doraCount++;
-                            break; // 一个牌只对一个指示牌加一次
-                        }
-                    }
+                    doraCount += _CountDorasForTile_akaAndDora(tile);
                 }
             }
 
@@ -1302,21 +1301,7 @@ public class PlayerState
             {
                 foreach (var tile in tehai)
                 {
-                    // 红宝
-                    if (tile.IsRed)
-                    {
-                        doraCount++;
-                    }
-
-                    // 普通宝牌
-                    foreach (var indicator in this.doraIndicators)
-                    {
-                        if (tile.Equals(indicator.NextDora()))
-                        {
-                            doraCount++;
-                            break;
-                        }
-                    }
+                    doraCount += _CountDorasForTile_akaAndDora(tile);
                 }
             }
 
