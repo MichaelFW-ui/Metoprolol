@@ -110,7 +110,7 @@ public static class TablePointsTransfer
                 continue;
             }
 
-            if (steps > 12) continue;
+            if (steps > 20) continue;
 
             for (int i = 0; i < otherSticks.Count; i++)
             {
@@ -197,31 +197,118 @@ public static class TablePointsTransfer
 
         return finalCombo;
     }
-
-    public static void Ensure1000(List<PlayerPoints> players)
+public static void Ensure1000(List<PlayerPoints> players)
+{
+    foreach (var p in players)
     {
-        foreach (var p in players)
+        if (!p.PointStick.Sticks.ContainsKey(1000) || p.PointStick.Sticks[1000] == 0)
         {
-            if (!p.PointStick.Sticks.ContainsKey(1000) || p.PointStick.Sticks[1000] == 0)
+                if (p.TotalPoints() < 1000)
+                    continue;
+            Debug.Log($"[Ensure1000] {p.Name} 缺少1000棒，尝试交换补足");
+
+            var others = players.Where(x => x != p).ToList();
+
+            foreach (var other in others)
             {
-                var others = players.Where(x => x != p).ToList();
-                (var finalSticks, var finalOthers, var exchanges) =
-                    SearchOptimalExchange(p, others, s => s.ContainsKey(1000) && s[1000] > 0);
-
-                if (finalSticks == null) continue;
-
-                p.PointStick.Sticks = finalSticks;
-                for (int i = 0; i < others.Count; i++)
-                    others[i].PointStick.Sticks = finalOthers[i];
-
-                if (exchanges?.Count > 0)
+                // 必须保证对方至少留1根1000
+                while ((!p.PointStick.Sticks.ContainsKey(1000) || p.PointStick.Sticks[1000] == 0) &&
+                       other.PointStick.Sticks.ContainsKey(1000) && other.PointStick.Sticks[1000] > 1)
                 {
-                    Debug.Log("[补充1000棒日志] " + string.Join(", ", exchanges));
-                    PrintStickChanges(p, others, "补充1000后状态");
+                    int have500 = p.PointStick.Sticks.ContainsKey(500) ? p.PointStick.Sticks[500] : 0;
+                    int have100 = p.PointStick.Sticks.ContainsKey(100) ? p.PointStick.Sticks[100] : 0;
+
+                    // ✅ 1. 2×500 ↔ 1×1000
+                    if (have500 >= 2)
+                    {
+                        p.PointStick.Sticks[500] -= 2;
+                        if (!p.PointStick.Sticks.ContainsKey(1000)) p.PointStick.Sticks[1000] = 0;
+                        p.PointStick.Sticks[1000]++;
+
+                        other.PointStick.Sticks[1000]--;
+                        if (!other.PointStick.Sticks.ContainsKey(500)) other.PointStick.Sticks[500] = 0;
+                        other.PointStick.Sticks[500] += 2;
+
+                        Debug.Log($"[强制交换] {p.Name} 用2×500换{other.Name}的1×1000");
+                        continue;
+                    }
+
+                    // ✅ 2. 1×500 + 5×100 ↔ 1×1000
+                    if (have500 >= 1 && have100 >= 5)
+                    {
+                        p.PointStick.Sticks[500]--;
+                        p.PointStick.Sticks[100] -= 5;
+                        if (!p.PointStick.Sticks.ContainsKey(1000)) p.PointStick.Sticks[1000] = 0;
+                        p.PointStick.Sticks[1000]++;
+
+                        other.PointStick.Sticks[1000]--;
+                        if (!other.PointStick.Sticks.ContainsKey(500)) other.PointStick.Sticks[500] = 0;
+                        other.PointStick.Sticks[500]++;
+                        if (!other.PointStick.Sticks.ContainsKey(100)) other.PointStick.Sticks[100] = 0;
+                        other.PointStick.Sticks[100] += 5;
+
+                        Debug.Log($"[强制交换] {p.Name} 用1×500+5×100换{other.Name}的1×1000");
+                        continue;
+                    }
+
+                    // ✅ 3. 10×100 ↔ 1×1000
+                    if (have100 >= 10)
+                    {
+                        p.PointStick.Sticks[100] -= 10;
+                        if (!p.PointStick.Sticks.ContainsKey(1000)) p.PointStick.Sticks[1000] = 0;
+                        p.PointStick.Sticks[1000]++;
+
+                        other.PointStick.Sticks[1000]--;
+                        if (!other.PointStick.Sticks.ContainsKey(100)) other.PointStick.Sticks[100] = 0;
+                        other.PointStick.Sticks[100] += 10;
+
+                        Debug.Log($"[强制交换] {p.Name} 用10×100换{other.Name}的1×1000");
+                        continue;
+                    }
+                    
+
+                    // ✅ 5. 尝试换大棒：1×10000 ↔ 5000*2
+                    if (p.PointStick.Sticks.ContainsKey(10000) && p.PointStick.Sticks[10000] > 0 &&
+                        other.PointStick.Sticks[5000] >= 2)
+                    {
+                        p.PointStick.Sticks[10000]--;
+                        if (!p.PointStick.Sticks.ContainsKey(1000)) p.PointStick.Sticks[1000] = 0;
+                        p.PointStick.Sticks[5000] += 2;
+
+                        other.PointStick.Sticks[5000] -= 2;
+                        if (!other.PointStick.Sticks.ContainsKey(10000)) other.PointStick.Sticks[10000] = 0;
+                        other.PointStick.Sticks[10000]++;
+
+                        Debug.Log($"[强制交换] {p.Name} 用1×10000换{other.Name}的2x5000");
+                    }
+
+                    // ✅ 4. 尝试换大棒：1×5000 ↔ 5×1000
+                        if (p.PointStick.Sticks.ContainsKey(5000) && p.PointStick.Sticks[5000] > 0 &&
+                            other.PointStick.Sticks[1000] > 5)
+                        {
+                            p.PointStick.Sticks[5000]--;
+                            if (!p.PointStick.Sticks.ContainsKey(1000)) p.PointStick.Sticks[1000] = 0;
+                            p.PointStick.Sticks[1000] += 5;
+
+                            other.PointStick.Sticks[1000] -= 5;
+                            if (!other.PointStick.Sticks.ContainsKey(5000)) other.PointStick.Sticks[5000] = 0;
+                            other.PointStick.Sticks[5000]++;
+
+                            Debug.Log($"[强制交换] {p.Name} 用1×5000换{other.Name}的5×1000");
+                            continue;
+                        }
+
+
+                    break; // 这家换不了就找下一家
                 }
+
+                if (p.PointStick.Sticks.ContainsKey(1000) && p.PointStick.Sticks[1000] > 0)
+                    break;
             }
         }
     }
+}
+
 
     public static void SettleRon(List<PlayerPoints> players, PlayerPoints loser, PlayerPoints winner, int points)
     {
