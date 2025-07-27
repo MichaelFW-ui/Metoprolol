@@ -16,5 +16,13 @@ public class PlayerPoints
 
     public int TotalPoints() => PointStick.TotalPoints();
 
+    public PlayerPoints Clone()
+    {
+        return new PlayerPoints(Name)
+        {
+            PointStick = PointStick.Clone()
+        };
+    }
+
     public override string ToString() => $"{Name}: {PointStick}";
 }

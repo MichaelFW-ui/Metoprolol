@@ -37,7 +37,7 @@ public static class PointsTransferRuleTester
                 // ✅ 场供投入(立直棒)
                 foreach (var p in players)
                 {
-                    if (context.Kyoutaku.KyoutakuSticks < 5 &&
+                    if (context.Kyoutaku.KyoutakuSticks < 7 &&
                         UnityEngine.Random.value < 0.1f && p.TotalPoints() > 1000)
                     {
                         try
@@ -48,7 +48,7 @@ public static class PointsTransferRuleTester
                         }
                         catch (Exception e)
                         {
-                            Debug.LogWarning($"⚠ 立直棒投入失败：{p.Name} - {e.Message}");
+                            Debug.LogWarning($"⚠ 立直棒投入失败：{p.Name} - {e.Message}, {p}");
                             PrintPlayersState(players, context);
                             throw;
                         }
