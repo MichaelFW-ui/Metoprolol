@@ -1,65 +1,76 @@
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro; // 如果用 TMP InputField
+using TMPro;
 
 public class LoginUIManager : MonoBehaviour
 {
-    public GameObject panelInput;
-    public Button loginButton;
-    public Button registerButton;
-    public Button confirmButton;
-    public Button cancelButton;
-
+    [Header("输入框")]
     public TMP_InputField usernameInput;
     public TMP_InputField passwordInput;
 
-    private bool isLoginMode = true; // true=登录模式，false=注册模式
+    [Header("按钮")]
+    public Button loginButton;
+    public Button registerButton;
+
+    [Header("提示文本（可选）")]
+    public TMP_Text messageText; // 用于显示提示信息
 
     void Start()
     {
-        panelInput.SetActive(false);
+        // 注册按钮点击事件
+        loginButton.onClick.AddListener(OnLoginClicked);
+        registerButton.onClick.AddListener(OnRegisterClicked);
 
-        loginButton.onClick.AddListener(() => ShowInputPanel(true));
-        registerButton.onClick.AddListener(() => ShowInputPanel(false));
-        confirmButton.onClick.AddListener(OnConfirmClicked);
-        cancelButton.onClick.AddListener(() => panelInput.SetActive(false));
+        // 输入时监听，动态控制按钮状态
+        usernameInput.onValueChanged.AddListener(OnInputChanged);
+        passwordInput.onValueChanged.AddListener(OnInputChanged);
+
+        // 初始化状态
+        OnInputChanged("");
     }
 
-    void ShowInputPanel(bool loginMode)
+    private void OnLoginClicked()
     {
-        isLoginMode = loginMode;
-        panelInput.SetActive(true);
+        string username = usernameInput.text.Trim();
+        string password = passwordInput.text.Trim();
 
-        // 切换按钮文字
-        confirmButton.GetComponentInChildren<TMP_Text>().text = loginMode ? "登录" : "注册";
-
-        // 清空输入框
-        usernameInput.text = "";
-        passwordInput.text = "";
-    }
-
-    void OnConfirmClicked()
-    {
-        string username = usernameInput.text;
-        string password = passwordInput.text;
-
-        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
-        {
-            Debug.LogWarning("用户名或密码为空！");
-            return;
-        }
-
-        if (isLoginMode)
+        if (ValidateInput(username, password))
         {
             Debug.Log($"尝试登录：{username} / {password}");
-            // TODO: 在这里调用登录逻辑
+            messageText.text = "正在登录...";
+            // TODO: 调用实际的登录逻辑
         }
-        else
+    }
+
+    private void OnRegisterClicked()
+    {
+        string username = usernameInput.text.Trim();
+        string password = passwordInput.text.Trim();
+
+        if (ValidateInput(username, password))
         {
             Debug.Log($"尝试注册：{username} / {password}");
-            // TODO: 在这里调用注册逻辑
+            messageText.text = "正在注册...";
+            // TODO: 调用实际的注册逻辑
         }
+    }
 
-        panelInput.SetActive(false);
+    private bool ValidateInput(string username, string password)
+    {
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            messageText.text = "用户名或密码不能为空！";
+            return false;
+        }
+        return true;
+    }
+
+    private void OnInputChanged(string _)
+    {
+        // 输入为空时禁用按钮
+        bool canClick = !string.IsNullOrEmpty(usernameInput.text.Trim()) &&
+                        !string.IsNullOrEmpty(passwordInput.text.Trim());
+        loginButton.interactable = canClick;
+        registerButton.interactable = canClick;
     }
 }
