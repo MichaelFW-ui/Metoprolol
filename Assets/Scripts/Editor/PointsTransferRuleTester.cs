@@ -34,25 +34,23 @@ public static class PointsTransferRuleTester
             {
                 Debug.Log($"-------- 第 {i + 1} 局开始 --------");
 
-                // ✅ 场供投入
+                // ✅ 场供投入(立直棒)
                 foreach (var p in players)
                 {
                     if (context.Kyoutaku.KyoutakuSticks < 5 &&
-                        UnityEngine.Random.value < 0.1f &&
-                        p.PointStick.Sticks.ContainsKey(1000) &&
-                        p.PointStick.Sticks[1000] > 0)
+                        UnityEngine.Random.value < 0.1f && p.TotalPoints() > 1000)
                     {
                         try
                         {
-                            // var pay = TablePointsTransfer.PayPointsop, 1000, players.Where(x => x != p).ToList());
-                            p.PointStick.Sticks[1000] -= 1;
-                            context.Kyoutaku.AddStick();
-                            Debug.Log($"[场供] {p.Name} 投入 1 根1000棒");
+                            context.SettleRiichi(players, p);
+                            Debug.Log($"[场供] {p.Name} 立直投入 1 根1000棒");
                             PrintPlayersState(players, context);
                         }
                         catch (Exception e)
                         {
-                            Debug.LogWarning($"⚠ 场供投入失败：{p.Name} 当前总点数 {p.TotalPoints()} - {e.Message}");
+                            Debug.LogWarning($"⚠ 立直棒投入失败：{p.Name} - {e.Message}");
+                            PrintPlayersState(players, context);
+                            throw;
                         }
                     }
                 }
