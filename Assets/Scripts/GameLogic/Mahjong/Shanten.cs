@@ -74,6 +74,22 @@ public class Shanten
         return 13 - count - (completed > 0 ? 1 : 0);
     }
 
+    public int CalculateKokushiNumbers(int[] tiles34)
+    {
+        int[] indices = new int[]
+        {
+            0, 8, 9, 17, 18, 26, // 1,9mps
+            27, 28, 29, 30, 31, 32, 33 // 字牌
+        };
+        int count = 0;
+        foreach (int i in indices)
+        {
+            if (tiles34[i] > 0) count++;
+        }
+
+        return count;
+    }
+
     public int CalculateShantenRegular(int[] tiles34)
     {
         int count = tiles34.Sum();

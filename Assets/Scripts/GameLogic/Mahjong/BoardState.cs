@@ -385,6 +385,7 @@ public class BoardState
             {
                 winningTile = this.playerStates[hora.target].lastKawaTile;
             }
+
             if (winningTile == null)
             {
                 throw new InvalidOperationException("No winning tile found");
@@ -398,6 +399,8 @@ public class BoardState
                     .ToList()
             );
 
+            var yaku = this.playerStates[hora.actor].yaku;
+
             // 处理得分
             if (isRon)
             {
@@ -409,11 +412,13 @@ public class BoardState
                 for (int i = 0; i < 4; i++)
                     this.kyokuDeltas[i] += deltas[i];
 
-                var horaEv = new HoraEvent {
+                var horaEv = new HoraEvent
+                {
                     actor = hora.actor,
                     target = hora.target,
                     deltas = deltas,
-                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>()
+                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
+                    yaku = yaku.Compress()
                 };
                 this.AddLog(horaEv);
             }
@@ -435,11 +440,13 @@ public class BoardState
                 for (int i = 0; i < 4; i++)
                     this.kyokuDeltas[i] += deltas[i];
 
-                var horaEv = new HoraEvent {
+                var horaEv = new HoraEvent
+                {
                     actor = hora.actor,
                     target = hora.target,
                     deltas = deltas,
-                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>()
+                    ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
+                    yaku = yaku.Compress()
                 };
                 this.AddLog(horaEv);
             }

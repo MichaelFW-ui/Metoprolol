@@ -24,6 +24,8 @@ public static class AgariTableLoaderTester
             // 测试手牌形状
             TestHand("一般形", new List<Tile> { _1m, _1m, _2m, _3m, _4m, _5m, _6m, _7m, _8m, _9m, _5p, _5p, _5p, _7m });
             TestHand("两杯口", new List<Tile> { _1m, _1m, _2m, _2m, _3m, _3m, _4m, _4m, _5m, _5m, _6m, _6m, _7m, _7m });
+            TestHand("一杯口", new List<Tile> { _1m, _1m, _2m, _2m, _3m, _3m, _4p, _4p });
+            TestHand("一气", new List<Tile> { _1m, _2m, _3m, _4m, _5m, _6m, _7m, _8m, _9m, _4p, _4p });
             TestHand("七对子", new List<Tile> { _1m, _1m, _2m, _2m, _3p, _3p, _4m, _4m, _5m, _5m, _6m, _6m, _7m, _7m });
             TestHand("国士无双", new List<Tile> { _1m, _9m, _1p, _9p, _1s, _9s, _1z, _2z, _3z, _4z, _5z, _6z, _7z, _1m });
             TestHand("混一色", new List<Tile> { _1m, _1m, _1m, _2m, _3m, _4m, _5m, _6m, _7m, _8m, _9m, _5z, _5z, _5z });
