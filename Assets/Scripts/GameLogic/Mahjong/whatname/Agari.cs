@@ -16,6 +16,7 @@ public class Agari : IComparable<Agari>
     public int Fu { get; set; } // Only for Normal
     public int Han { get; set; } // Used for both Normal and Yakuman (yakuman count)
 
+
     public static Agari Normal(int fu, int han) => new Agari { Type = AgariType.Normal, Fu = fu, Han = han };
     public static Agari Yakuman(int count) => new Agari { Type = AgariType.Yakuman, Han = count };
 

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
 using static TileDefs;
+using UnityEditor.UI;
 #nullable enable
 
 
@@ -85,6 +86,8 @@ public class PlayerState
     public List<Tile> ankanCandidates = new();
     public List<Tile> kakanCandidates = new();
     public bool chankanChance = false;
+
+    public YakuResult yaku = new();
 
 
 
@@ -356,6 +359,7 @@ public class PlayerState
         this.relOya = (byte)Rel(oya);
         this.jikaze = Tile.From34Index((int)((int)TileDefs._1z.To34Index() + (4 - this.relOya) % 4));
         this.kyoku = (byte)(kyoku - 1);
+        this.yaku = new();
 
         this.isAllLast = bakaze switch
         {
@@ -1098,7 +1102,7 @@ public class PlayerState
             }
 
             // 获取和牌
-            Tile winningTile = isRon ? lastKawaTile : lastSelfTsumo;
+            Tile winningTile = (isRon ? lastKawaTile : lastSelfTsumo)!;
             if (winningTile == null)
             {
                 throw new InvalidOperationException("No winning tile found");
@@ -1146,7 +1150,26 @@ public class PlayerState
                 }
             }
 
-            return agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(relOya == 0);
+            var points = agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(relOya == 0);
+            this.yaku = agariCalc.yaku;
+            if (isRon)
+            {
+                if (riichiAccepted[0]) yaku.Riichi = true; // 立直
+                if (isWRiichi) yaku.DoubleRiichi = true; // 两立直
+                if (atIppatsu) yaku.Ippatsu = true; // 一发
+                if (tilesLeft == 0) yaku.Houtei = true; // 河底捞鱼
+                if (chankanChance) yaku.Chankan = true; // 抢杠
+            }
+            else
+            {
+                if (riichiAccepted[0]) yaku.Riichi = true; // 立直
+                if (isWRiichi) yaku.DoubleRiichi = true; // 两立直
+                if (atIppatsu) yaku.Ippatsu = true; // 一发
+                if (isMenzen) yaku.MenzenTsumo = true; // 门前清自摸和
+                if (tilesLeft == 0 && !atRinshan) yaku.Haitei = true; // 海底摸月
+                if (atRinshan) yaku.RinshanKaihou = true; // 岭上开花
+            }
+            return points;
         }
         catch (Exception ex)
         {

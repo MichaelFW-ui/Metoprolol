@@ -73,6 +73,8 @@ public class AgariCalculator
     public List<FuuroAnkan> Ankans { get; set; } = new();
     public List<FuuroKan> Minkans { get; set; } = new();
 
+    public YakuResult yaku = new();
+
     public AgariCalculator(Tehai tehai, Tile winningTile, bool isRon)
     {
         this.Tehai = tehai;
@@ -94,6 +96,9 @@ public class AgariCalculator
         Chis = chis;
         Ankans = ankans;
         Minkans = minkans;
+        yaku.IsMenzen = isMenzen;
+        yaku.SelfWind = jikaze.To34Index() - 27;
+        yaku.RoundWind = bakaze.To34Index() - 27;
     }
     public static bool CheckAnkanAfterRiichi(Tehai tehai, Tile tile, byte len_div3, bool strict = false)
     {
@@ -110,7 +115,7 @@ public class AgariCalculator
         for (int t = 0; t < 34; t++)
         {
             if (beforeTsumo[t] == 4) continue;
-            
+
             // 检查原始手牌的所有待牌
             var tmp = beforeTsumo.Clone();
             tmp[t] += 1;
@@ -153,7 +158,7 @@ public class AgariCalculator
                 // 这里也提示了：AgariTable有完整的所有情况，不仅仅是14手牌，3N+2全包含了。
                 var beforeDivs = AgariTableLoader.AgariTable.GetValueOrDefault(beforeKey);
                 var afterDivs = AgariTableLoader.AgariTable.GetValueOrDefault(afterKey);
-                
+
                 if (beforeDivs == null || afterDivs == null || beforeDivs.Count != afterDivs.Count)
                     return false;
             }
@@ -172,7 +177,18 @@ public class AgariCalculator
         // 国士无双特殊处理
         if (IsMenzen && Shanten.CalcKokushi(Tehai.To34Counts()) == -1)
         {
-            return Agari.Yakuman(1);
+            var shanten = new Shanten();
+            var yaokyuuCount = shanten.CalculateKokushiNumbers((Tehai - WinningTile).To34Counts());
+            if (yaokyuuCount == 13)
+            {
+                yaku.Kokushi13 = true;
+                return Agari.Yakuman(2);
+            }
+            else
+            {
+                yaku.KokushiMusou = true;
+                return Agari.Yakuman(1);
+            }
         }
 
         var (tile14, key) = GetTile14AndKey();
@@ -182,13 +198,13 @@ public class AgariCalculator
         if (returnIfAny)
         {
             return divs
-                .Select(div => new DivWorker(this, tile14, div))
+                .Select(div => new DivWorker(this, tile14, div, yaku))
                 .Select(worker => worker.SearchYakus(true))
                 .FirstOrDefault(result => result != null);
         }
 
         return divs
-            .Select(div => new DivWorker(this, tile14, div))
+            .Select(div => new DivWorker(this, tile14, div, yaku))
             .Select(worker => worker.SearchYakus(false))
             .Where(result => result != null)
             .DefaultIfEmpty()
@@ -238,7 +254,7 @@ public class AgariCalculator
             return null;
 
         int fu = divs
-            .Select(div => new DivWorker(this, tile14, div))
+            .Select(div => new DivWorker(this, tile14, div, yaku))
             .Select(worker => worker.CalcFu(false))
             .Max();
 
@@ -365,11 +381,14 @@ public class DivWorker
     private readonly List<Menzen> menzenShuntsu;
     private readonly bool winningTileMakesMinkou;
 
-    public DivWorker(AgariCalculator calc, int[] tile14, Div div)
+    public YakuResult yaku;
+
+    public DivWorker(AgariCalculator calc, int[] tile14, Div div, YakuResult yaku)
     {
         this.calc = calc;
         this.tile14 = tile14;
         this.div = div;
+        this.yaku = yaku;
         this.pairTile = Tile.From34Index(tile14[div.PairIndex]);
         this.menzenKotsu = div.KotsuIndices.Select(i => Menzen.FromKotsu(Tile.From34Index(i))).ToList();
         this.menzenShuntsu = div.ShuntsuIndices.Select(i => Menzen.FromShuntsu(Tile.From34Index(i))).ToList();
@@ -487,6 +506,8 @@ public class DivWorker
                 return (num <= 6 && s34 == win34) || (num >= 2 && s34 + 2 == win34);
             });
 
+        yaku.Pinfu = hasPinfu;
+
         void CheckEarlyReturn()
         {
             if (returnIfAny && (han > 0 || yakuman > 0))
@@ -503,7 +524,30 @@ public class DivWorker
             if (hasPinfu) { han += 1; CheckEarlyReturn(); }
             if (div.HasChitoi) { han += 2; CheckEarlyReturn(); }
             if (div.HasRyanpeikou) { han += 3; CheckEarlyReturn(); }
-            if (div.HasChuuren) { yakuman += 1; CheckEarlyReturn(); }
+            if (div.HasChuuren)
+            {
+                yakuman += 1;
+                yaku.ChuurenPoutou = true;
+                var tenpaiTehai = calc.Tehai - calc.WinningTile;
+                bool isJunsei = Enumerable.SequenceEqual(tenpaiTehai.To34Counts(),
+                 new Tehai("1112345678999m").To34Counts()) || Enumerable.SequenceEqual(tenpaiTehai.To34Counts(),
+                 new Tehai("1112345678999p").To34Counts()) || Enumerable.SequenceEqual(tenpaiTehai.To34Counts(),
+                 new Tehai("1112345678999s").To34Counts());
+                if (isJunsei)
+                {
+                    yakuman += 1;
+                    yaku.JunseiChuuren = true;
+                    yaku.ChuurenPoutou = false;
+                }
+                CheckEarlyReturn();
+            }
+
+            yaku.Chiitoitsu = div.HasChitoi;
+            yaku.Ryanpeikou = div.HasRyanpeikou;
+
+
+
+
 
             // 断幺九判断
             bool hasTanyao = div.HasChitoi
@@ -524,14 +568,24 @@ public class DivWorker
                     .Append(pairTile)
                     .All(t => t.IsShuupai() && !t.IsYaokyuu()));
 
-            if (hasTanyao) { han += 1; CheckEarlyReturn(); }
+            if (hasTanyao)
+            {
+                yaku.Tanyao = true;
+                han += 1;
+                CheckEarlyReturn();
+            }
 
             // 对々和判断
             bool hasToitoi = !div.HasChitoi && menzenShuntsu.Count == 0 && calc.Chis.Count == 0;
-            if (hasToitoi) { han += 2; CheckEarlyReturn(); }
+            if (hasToitoi)
+            {
+                yaku.Toitoi = true;
+                han += 2;
+                CheckEarlyReturn();
+            }
 
             // 清一色/混一色判断
-            char? isouType = null;
+            char? isouType = null; // 
             bool hasJihai = false;
             bool isChinitsuOrHonitsu = true;
 
@@ -564,9 +618,21 @@ public class DivWorker
                 }
             }
 
-            if (isouType == null) { yakuman += 1; CheckEarlyReturn(); } // 字一色
+            if (isouType == null)
+            {
+                yaku.Tsuiisou = true;
+                yakuman += 1; CheckEarlyReturn();
+            } // 字一色
             else if (isChinitsuOrHonitsu)
             {
+                if (hasJihai)
+                {
+                    yaku.Honitsu = true;
+                }
+                else
+                {
+                    yaku.Chinitsu = true;
+                }
                 han += hasJihai ? 2 : 5;
                 if (calc.IsMenzen) han += 1;
                 CheckEarlyReturn();
@@ -575,9 +641,18 @@ public class DivWorker
             if (!div.HasChitoi)
             {
                 // 一盃口判断
-                if (div.HasIpeikou) { han += 1; CheckEarlyReturn(); }
+                if (div.HasIpeikou)
+                {
+                    yaku.Iipeikou = true;
+                    han += 1;
+                    CheckEarlyReturn();
+                }
                 else if (calc.Ankans.Count > 0 && calc.IsMenzen && menzenShuntsu.Count >= 2)
                 {
+                    /// 如果全门清，并且没有暗杠，一定在div中判断过了；
+                    /// 如果有至少一门杠子，根据AgariTebleLoaderTester.cs数据结果，div中并不会给出一杯口的结果。
+                    /// 因为 DIV并不能保证门清，所以不能给出一杯口的判断。
+                    /// 这里是对门清的牌形的补充判断。而且排除了没有暗杠的（计算过了），排除了顺子不够的（不可能一杯口）。
                     var shuntsuMarks = new int[3];
                     bool hasIpeikou = menzenShuntsu.Any(t =>
                     {
@@ -588,12 +663,24 @@ public class DivWorker
                         mark |= 1 << num;
                         return false;
                     });
-                    if (hasIpeikou) { han += 1; CheckEarlyReturn(); }
+                    if (hasIpeikou)
+                    {
+                        yaku.Iipeikou = true;
+                        han += 1;
+                        CheckEarlyReturn();
+                    }
                 }
 
                 // 一気通貫判断
-                if (calc.IsMenzen && div.HasIttsuu) { han += 2; CheckEarlyReturn(); }
-                else if (calc.Chis.Count == 0 && div.HasIttsuu) { han += 1; CheckEarlyReturn(); }
+                if (calc.IsMenzen && div.HasIttsuu) { yaku.Ittsuu = true; han += 2; CheckEarlyReturn(); }
+                // else if (div.HasIttsuu)
+                // {
+                    // TODO ： 我认为不需要判断Chis.count了。只要有div.HasIttsuu，就只需要判断是否门清了。
+                    else if (calc.Chis.Count == 0 && div.HasIttsuu) {
+                    yaku.Ittsuu = true;
+                    han += 1;
+                    CheckEarlyReturn();
+                }
                 else if (menzenShuntsu.Count + calc.Chis.Count >= 3)
                 {
                     var kinds = new int[3];
@@ -608,7 +695,7 @@ public class DivWorker
                             case 6: kinds[kind] |= 0b100; break;
                         }
                     }
-                    if (kinds.Any(k => k == 0b111)) { han += 1; CheckEarlyReturn(); }
+                    if (kinds.Any(k => k == 0b111)) { yaku.Ittsuu = true; han += 1; CheckEarlyReturn(); }
                 }
 
                 // 三色同顺/三色同刻判断
@@ -621,6 +708,7 @@ public class DivWorker
                 }
                 if (sCounter.Any(sc => (sc & 0b111) == 0b111))
                 {
+                    yaku.SanshokuDoujun = true;
                     han += calc.IsMenzen ? 2 : 1;
                     CheckEarlyReturn();
                 }
@@ -639,23 +727,45 @@ public class DivWorker
                             kCounter[num] |= 1 << kind;
                         }
                     }
-                    if (kCounter.Any(kc => (kc & 0b111) == 0b111)) { han += 2; CheckEarlyReturn(); }
+                    if (kCounter.Any(kc => (kc & 0b111) == 0b111))
+                    {
+                        yaku.SanshokuDoukou = true;
+                        han += 2;
+                        CheckEarlyReturn();
+                    }
                 }
 
                 // 三暗刻/四暗刻判断
                 int ankousCount = calc.Ankans.Count + menzenKotsu.Count - (winningTileMakesMinkou ? 1 : 0);
                 switch (ankousCount)
                 {
-                    case 4: yakuman += 1; CheckEarlyReturn(); break;
-                    case 3: han += 2; CheckEarlyReturn(); break;
+                    case 4:
+                        if (calc.WinningTile == pairTile)
+                        {
+                            yakuman += 2;
+                            yaku.SuuankouTanki = true;
+                            CheckEarlyReturn();
+                        }
+                        else
+                        {
+                            yaku.Suuankou = true;
+                            yakuman += 1;
+                            CheckEarlyReturn();
+                        }
+                        break;
+                    case 3:
+                        yaku.Sanankou = true;
+                        han += 2;
+                        CheckEarlyReturn();
+                        break;
                 }
 
                 // 三槓子/四槓子判断
                 int kansCount = calc.Ankans.Count + calc.Minkans.Count;
                 switch (kansCount)
                 {
-                    case 4: yakuman += 1; CheckEarlyReturn(); break;
-                    case 3: han += 2; CheckEarlyReturn(); break;
+                    case 4: yaku.Suukantsu = true; yakuman += 1; CheckEarlyReturn(); break;
+                    case 3: yaku.Sankantsu = true; han += 2; CheckEarlyReturn(); break;
                 }
 
                 // 緑一色判断
@@ -668,7 +778,7 @@ public class DivWorker
                     && menzenShuntsu.Select(x => x.Head())
                         .Concat(calc.Chis.Select(x => x.Head()))
                         .All(t => t.To34Index() == Tile.FromString("2s").To34Index());
-                if (hasRyuisou) { yakuman += 1; CheckEarlyReturn(); }
+                if (hasRyuisou) { yaku.Ryuuiisou = true; yakuman += 1; CheckEarlyReturn(); }
 
                 if (!hasTanyao)
                 {
@@ -684,22 +794,45 @@ public class DivWorker
                     }
 
                     // 场风/自风判断
-                    if (hasJihaiFlags[calc.Bakaze.To34Index() - 27]) { han += 1; CheckEarlyReturn(); }
-                    if (hasJihaiFlags[calc.Jikaze.To34Index() - 27]) { han += 1; CheckEarlyReturn(); }
+                    if (hasJihaiFlags[calc.Bakaze.To34Index() - 27]) { yaku.YakuhaiRoundWind = true; han += 1; CheckEarlyReturn(); }
+                    if (hasJihaiFlags[calc.Jikaze.To34Index() - 27]) { yaku.YakuhaiSelfWind = true; han += 1; CheckEarlyReturn(); }
 
                     // 三元牌判断
                     int saneins = Enumerable.Range(4, 3).Count(i => hasJihaiFlags[i]);
                     if (saneins > 0)
                     {
                         han += saneins;
-                        if (saneins == 3) { yakuman += 1; CheckEarlyReturn(); }
-                        else if (saneins == 2 && pairTile.IsDragon()) { han += 2; CheckEarlyReturn(); }
+                        if (hasJihaiFlags[4])
+                            yaku.YakuhaiHaku = true;
+                        if (hasJihaiFlags[5])
+                            yaku.YakuhaiHatsu = true;
+                        if (hasJihaiFlags[6])
+                            yaku.YakuhaiChun = true;
+                        CheckEarlyReturn();
+                        if (saneins == 3)
+                        {
+                            yaku.Daisangen = true;
+                            yakuman += 1;
+                            CheckEarlyReturn();
+                        }
+                        else if (saneins == 2 && pairTile.IsDragon())
+                        {
+                            yaku.Shousangen = true;
+                            han += 2;
+                            CheckEarlyReturn();
+                        }
                     }
 
                     // 四喜判断
                     int winds = Enumerable.Range(0, 4).Count(i => hasJihaiFlags[i]);
-                    if (winds == 4) { yakuman += 1; CheckEarlyReturn(); }
-                    else if (winds == 3 && pairTile.IsWind()) { yakuman += 1; CheckEarlyReturn(); }
+                    if (winds == 4) {
+                        yaku.Daisuushii = true;
+                         yakuman += 2;
+                          CheckEarlyReturn(); }
+                    else if (winds == 3 && pairTile.IsWind()) {
+                        yaku.Shousuushii = true;
+                         yakuman += 1;
+                        CheckEarlyReturn(); }
                 }
             }
 
@@ -729,8 +862,17 @@ public class DivWorker
                 {
                     if (div.HasChitoi || hasToitoi)
                     {
-                        if (hasJihaiFlag) { han += 2; CheckEarlyReturn(); } // 混老頭
-                        else { yakuman += 1; CheckEarlyReturn(); } // 清老頭
+                        if (hasJihaiFlag)
+                        {
+                            yaku.Honroutou = true;
+                            han += 2; CheckEarlyReturn();
+                        } // 混老頭
+                        else
+                        {
+                            yaku.Chinroutou = true;
+                            yakuman += 1;
+                            CheckEarlyReturn();
+                        } // 清老頭
                     }
                     else
                     {
@@ -743,6 +885,14 @@ public class DivWorker
                         });
                         if (isJunchanOrChanta)
                         {
+                            if (hasJihaiFlag)
+                            {
+                                yaku.Chanta = true;
+                            }
+                            else
+                            {
+                                yaku.Junchan = true;
+                            }
                             han += hasJihaiFlag ? 1 : 2;
                             if (calc.IsMenzen) han += 1;
                             CheckEarlyReturn();
