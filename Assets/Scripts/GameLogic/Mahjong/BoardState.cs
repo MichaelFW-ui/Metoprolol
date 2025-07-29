@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEditor.UI;
+using NUnit.Framework.Constraints;
 
 
 
@@ -82,7 +83,7 @@ public class BoardState
         {
             // 计算场风 (1z=东, 2z=南, 3z=西, 4z=北)
             var bakaze = new Tile('z', (int)(1 + this.board.kyoku / 4));
-            
+
             var startKyoku = new StartKyokuEvent
             {
                 bakaze = bakaze.ToString(),
@@ -96,7 +97,7 @@ public class BoardState
                     .Select(tiles => tiles.Select(t => t.ToString()).ToList())
                     .ToList()
             };
-            
+
             this.Broadcast(startKyoku);
             this.AddLog(startKyoku);
 
@@ -124,6 +125,23 @@ public class BoardState
     public bool AbortiveRyukyoku()
     {
         return true;
+    }
+    public static List<MjaiEvent> GetTopReactions(List<MjaiEvent> reactions)
+    {
+        if (reactions == null || reactions.Count == 0) return new();
+
+        int MinPriority(MjaiEvent ev) =>
+            ev.Type switch
+            {
+                MjaiEvent.EventTypes.Hora => 0,
+                MjaiEvent.EventTypes.Daiminkan => 1,
+                MjaiEvent.EventTypes.Pon => 1,
+                MjaiEvent.EventTypes.None => 3,
+                _ => 2
+            };
+
+        var min = reactions.Min(MinPriority);
+        return reactions.Where(ev => MinPriority(ev) == min).ToList();
     }
 
     public PollResult Step(MjaiEvent[] reactions)
@@ -154,41 +172,25 @@ public class BoardState
         }
 
         // Validate reactions and find the minimum event
-        var ev = reactions
-    .OrderBy(ev =>
-    {
-        // Match event types based on string constants
-        switch (ev.Type)
-        {
-            case MjaiEvent.EventTypes.Hora:
-                return 0;
-            case MjaiEvent.EventTypes.Daiminkan:
-            case MjaiEvent.EventTypes.Pon:
-                return 1;
-            case MjaiEvent.EventTypes.None:
-                return 3;
-            default:
-                return 2;
-        }
-    })
-    .FirstOrDefault(); // FirstOrDefault is safe, as we know the collection is non-empty
-
+        var top = GetTopReactions(new List<MjaiEvent>(reactions));
         // Optional: If needed, throw an exception when `ev` is null, but assumed to be non-null here
-        if (ev == null)
+        if (top.Count == 0)
         {
             throw new InvalidOperationException("No valid event found");
         }
 
-        if (checkFourKan && ev.Type != MjaiEvent.EventTypes.Hora)
+        if (checkFourKan && top[0].Type != MjaiEvent.EventTypes.Hora)
         {
             AbortiveRyukyoku();
             return PollResult.End;
         }
+        // 如果是hora，没有任何变化；如果是其他的，理论上只有一个，top[0] is all we got.
+        UpdateNagashiManganAndFourWind(top[0]);
 
-        UpdateNagashiManganAndFourWind(ev);
-
+        var ev = top[0];
         switch (ev.Type)
         {
+
             case MjaiEvent.EventTypes.None:
                 if (this.tilesLeft == 0)
                 {
@@ -301,7 +303,7 @@ public class BoardState
                 break;
 
             case MjaiEvent.EventTypes.Hora:
-                this.HandleHora(ev);
+                this.HandleHora(top);
                 return PollResult.End;
 
             case MjaiEvent.EventTypes.Ryukyoku:
@@ -361,7 +363,44 @@ public class BoardState
             return false;
         }
     }
-    public bool HandleHora(MjaiEvent ev)
+    public static void ValidateMultiHora(List<HoraEvent> horaEvents)
+    {
+        if (horaEvents == null || horaEvents.Count <= 1) return; // 单个或无和牌，不需要判断
+
+        var targets = horaEvents.Select(h => h.target).Distinct().ToList();
+        var actors = horaEvents.Select(h => h.actor).ToList();
+
+        // 所有 target 必须相同
+        if (targets.Count != 1)
+            throw new System.Exception("多家和牌时 target 不一致，不合法");
+
+        byte target = targets[0];
+
+        // 每个 actor 必须不同，且都不能等于 target（排除自摸）
+        var actorSet = new HashSet<byte>();
+        foreach (var actor in actors)
+        {
+            if (actor == target)
+                throw new System.Exception($"actor({actor}) 与 target({target}) 相同，不能是自摸");
+
+            if (!actorSet.Add(actor))
+                throw new System.Exception($"actor({actor}) 重复，不合法的多家和");
+        }
+    }
+    public static List<HoraEvent> SortByHeadJump(List<HoraEvent> horaEvents)
+    {
+        if (horaEvents.Count <= 1) return horaEvents;
+
+        // 取得唯一 target（ValidateMultiHora 已确保合法）
+        byte target = horaEvents[0].target;
+
+        // 排序 key：谁离 target 最近
+        return horaEvents
+            .OrderBy(ev => (ev.actor - target + 4) % 4)
+            .ToList();
+    }
+
+    public bool HandleHoraOnce(MjaiEvent ev)
     {
         try
         {
@@ -459,6 +498,27 @@ public class BoardState
             Debug.LogError($"HandleHora failed: {ex.Message}");
             return false;
         }
+
+    }
+    public bool HandleHora(List<MjaiEvent> evs)
+    {
+        if (evs.Count() == 1)
+        {
+            return HandleHoraOnce(evs[0]);
+        }
+        var horaEvents = evs.Cast<HoraEvent>().ToList();
+
+        ValidateMultiHora(horaEvents);
+
+        var sorted = SortByHeadJump(horaEvents);
+        bool[] result = new bool[3];
+        for (int i = 0; i < sorted.Count && i < 3; i++)
+        {
+            result[i] = HandleHoraOnce(sorted[i]);
+        }
+
+        return result.All(x => x);
+
     }
 
     public bool AddNewDora()
