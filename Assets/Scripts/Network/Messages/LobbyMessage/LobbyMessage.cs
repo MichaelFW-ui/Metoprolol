@@ -23,6 +23,8 @@ public abstract class LobbyMessage
         public const string RoomJoined = "room_joined";
         public const string GameStarted = "game_started";
         public const string PlayerStatusUpdate = "player_status_update";
+        public const string PlayerProfileInfo = "player_profile_info";
+        public const string PlayerGamesInfo = "player_games_info";
     }
 
     [JsonProperty("type")]
@@ -45,6 +47,8 @@ public abstract class LobbyMessage
             ServerToClient.RoomJoined => JsonConvert.DeserializeObject<RoomJoinedInfo>(json),
             ServerToClient.GameStarted => JsonConvert.DeserializeObject<GameStartedInfo>(json),
             ServerToClient.PlayerStatusUpdate => JsonConvert.DeserializeObject<PlayerStatusUpdate>(json),
+            ServerToClient.PlayerProfileInfo => JsonConvert.DeserializeObject<PlayerProfileInfo>(json),
+            ServerToClient.PlayerGamesInfo => JsonConvert.DeserializeObject<PlayerGamesInfo>(json),
             _ => throw new JsonException($"Unknown lobby message type: {type}")
         };
     }

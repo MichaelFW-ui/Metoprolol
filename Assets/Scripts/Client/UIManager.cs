@@ -8,12 +8,15 @@ public class UIManager : MonoBehaviour
     private LobbyUIManager lobbyUIManager;
     private InGameUIManager inGameUIManager;
 
+    private LoginUIManager loginUIManager;
+
+
     void Awake()
     {
         Instance = this;
 
+        loginUIManager = FindFirstObjectByType<LoginUIManager>();
         lobbyUIManager = FindFirstObjectByType<LobbyUIManager>();
         inGameUIManager = FindFirstObjectByType<InGameUIManager>();
-
     }
 }
