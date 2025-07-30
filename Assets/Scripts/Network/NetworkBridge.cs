@@ -206,25 +206,25 @@ public class NetworkBridge : NetworkBehaviour
 
     public void SyncTimerToServer(float timerLeft)
     {
-        var msg = new SyncTimerMessage(
-            SyncTimerMessage.Direction.Client2Server,
-            timerLeft);
-        using var writer = new FastBufferWriter(128, Allocator.Temp);
-        writer.WriteValueSafe(msg);
+        // var msg = new SyncTimerMessage(
+        //     SyncTimerMessage.Direction.Client2Server,
+        //     timerLeft);
+        // using var writer = new FastBufferWriter(128, Allocator.Temp);
+        // writer.WriteValueSafe(msg);
 
-        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.SyncTimer, 0, writer);
+        // NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.SyncTimer, 0, writer);
     }
 
     public void SyncTimerToClient(ulong clientId, float timerLeft)
     {
-        var msg = new SyncTimerMessage(
-            SyncTimerMessage.Direction.Server2Client,
-            timerLeft);
-        using var writer = new FastBufferWriter(128, Allocator.Temp);
-        writer.WriteValueSafe(msg);
+        // var msg = new SyncTimerMessage(
+        //     SyncTimerMessage.Direction.Server2Client,
+        //     timerLeft);
+        // using var writer = new FastBufferWriter(128, Allocator.Temp);
+        // writer.WriteValueSafe(msg);
 
 
-        NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.SyncTimer, clientId, writer);
+        // NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ClientReceives.SyncTimer, clientId, writer);
     }
 
     public void SendHeartbeat(long timestamp = 0)
