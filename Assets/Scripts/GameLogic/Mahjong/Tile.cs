@@ -108,7 +108,9 @@ public class Tile : IComparable<Tile>
         List<int> indices = new List<int> { start, start + 1, start + 2, start + 3 };
         if (_isRed)
             return new List<int> { start + 3 }; // 红宝牌通常为同一张的最后一张
-        return indices.GetRange(0, 3); // 红宝排除
+        if (_number == 5 && _type != 'z')
+            return indices.GetRange(0, 3); // 红宝排除
+        return indices;
     }
 
     // 转换为 34 索引（不包含红牌信息）
