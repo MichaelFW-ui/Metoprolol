@@ -45,12 +45,17 @@ public class Game
         }
 
         var pollResult = Board.Poll(reactions);
+        var responses = Board.GetPendingResponses();
+
+        // TODO 必须处理responses
+
         switch (pollResult)
         {
             case BoardState.PollResult.InGame:
                 // 游戏进行中，不需要特殊处理
+                // 在libriichi里面，这里应当是为agents设置状态。但是我们并不移植AI。
                 break;
-                
+
             case BoardState.PollResult.End:
                 KyokuStarted = false;
                 InRenchan = false;
@@ -101,11 +106,10 @@ public class Game
         }
     }
 
-    public GameResult? Commit()
+
+    public GameResult EndGame()
     {
-        if (Ended)
-        {
-            if (Kyotaku > 0)
+        if (Kyotaku > 0)
             {
                 int minScoreIndex = Scores.Select((s, i) => (s, i))
                     .OrderByDescending(x => x.s)
@@ -120,7 +124,9 @@ public class Game
                 Seed = Seed,
                 GameLog = GameLog
             };
-        }
-        return null;
+    }
+    public void Commit(MjaiEvent[] reactions)
+    {
+        this.LastReactions = reactions;
     }
 }

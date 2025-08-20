@@ -37,7 +37,7 @@ public class GameRoom
     public bool AddPlayer(string playerId)
     {
         if (IsFull()) return false;
-        
+
         Players.Add(playerId);
         return true;
     }
@@ -45,12 +45,12 @@ public class GameRoom
     public bool SetPlayerReady(string playerId, bool isReady)
     {
         if (!Players.Contains(playerId)) return false;
-        
+
         if (isReady)
             ReadyPlayers.Add(playerId);
         else
             ReadyPlayers.Remove(playerId);
-            
+
         return true;
     }
 
@@ -59,18 +59,18 @@ public class GameRoom
     public bool RemovePlayer(string playerId)
     {
         if (!Players.Contains(playerId)) return false;
-        
+
         Players.Remove(playerId);
         ReadyPlayers.Remove(playerId);
         playerIdToInGameId.Remove(playerId);
-        
+
         // 从inGameIdToPlayerId中移除
         var inGameId = playerIdToInGameId.GetValueOrDefault(playerId, -1);
         if (inGameId != -1)
         {
             inGameIdToPlayerId.Remove(inGameId);
         }
-        
+
         return true;
     }
 
@@ -79,11 +79,11 @@ public class GameRoom
         int inGameId = 0; // 玩家在游戏中的编号(0-3)
         var random = new System.Random();
         var shuffledPlayers = ReadyPlayers.ToList().OrderBy(x => random.Next()).ToList();
-        
+
         foreach (var playerId in shuffledPlayers)
         {
             if (inGameId >= 4) break;
-            
+
             playerIdToInGameId[playerId] = inGameId;
             inGameIdToPlayerId[inGameId] = playerId;
             inGameId++;
@@ -96,4 +96,9 @@ public class GameRoom
 
     private Dictionary<string, int> playerIdToInGameId = new();
     private Dictionary<int, string> inGameIdToPlayerId = new();
+
+    public void UpdatePlayerAction(MjaiEvent ev)
+    {
+        // TODO
+    }
 }
