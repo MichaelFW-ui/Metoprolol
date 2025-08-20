@@ -19,6 +19,8 @@ public class BoardState
         InGame,
         End
     }
+
+    private Queue<MjaiEvent> pendingResponses = new Queue<MjaiEvent>();
     public Board board;                       // 当前对局的初始信息
     public byte oya;                          // 场风/庄家 (0~3)
     public PlayerState[] playerStates;        // 各家状态
@@ -124,6 +126,16 @@ public class BoardState
 
     public bool AbortiveRyukyoku()
     {
+        //  fn abortive_ryukyoku(&mut self) {
+        // let ryukyoku = Event::Ryukyoku {
+        //     deltas: Some([0; 4]),
+        // };
+        // self.add_log_no_meta(ryukyoku);
+        // self.has_abortive_ryukyoku = true;
+        // No need to broadcast
+        // }
+        Broadcast(new RyukyokuEvent {deltas = new int[4]});
+        hasAbortiveRyukyoku = true;
         return true;
     }
     public static List<MjaiEvent> GetTopReactions(List<MjaiEvent> reactions)
@@ -145,6 +157,11 @@ public class BoardState
     }
 
     public PollResult Step(MjaiEvent[] reactions)
+    {
+        if (pendingResponses.Count > 0)
+        {
+            throw new InvalidOperationException("There are unprocessed responses from last step");
+        }
     {
         if (tilesLeft == 70)
         {
@@ -768,6 +785,17 @@ public class BoardState
         {
             ps.Update(ev);
         }
+        pendingResponses.Enqueue(ev);
+    }
+
+    /// <summary>
+    /// 获取待处理的响应事件，调用后会自动清空
+    /// </summary>
+    public List<MjaiEvent> GetPendingResponses()
+    {
+        var responses = pendingResponses.ToList();
+        pendingResponses.Clear();
+        return responses;
     }
 
     public KyokuResult EndResult()
