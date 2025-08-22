@@ -63,6 +63,6 @@ public class FuuroKan : Fuuro, IEnumerable<Tile>
 
     public bool IsYaokyuu() => Tiles[0].IsYaokyuu();
 
-    public IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
+    public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

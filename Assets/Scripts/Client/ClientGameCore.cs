@@ -30,8 +30,9 @@ public class ClientGameCore : MonoBehaviour
     PlayerProfile meProfile; // Profile是从历史记录中计算出来的一位率、铳率等数据。
     public ClientGameCore()
     {
-        heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
-        lastHeartbeatTime = Time.time;
+        // TODO: HEARTBEAT
+        // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
+        // lastHeartbeatTime = Time.time;
     }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
