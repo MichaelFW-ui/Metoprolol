@@ -634,6 +634,7 @@ public class PlayerState
 
         if (riichiAccepted[0] || tilesLeft == 0)
         {
+            // 注意：海底牌不能被鸣牌。
             return;
         }
 

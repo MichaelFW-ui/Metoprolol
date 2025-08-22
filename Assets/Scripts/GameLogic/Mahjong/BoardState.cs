@@ -161,179 +161,178 @@ public class BoardState
         if (pendingResponses.Count > 0)
         {
             throw new InvalidOperationException("There are unprocessed responses from last step");
-        }
-    {
-        if (tilesLeft == 70)
-        {
-            Haipai();
+        } else {
+            if (tilesLeft == 70)
+            {
+                Haipai();
+                return PollResult.InGame;
+            }
+
+            if (acceptedRiichis == 4)
+            {
+                AbortiveRyukyoku();
+                return PollResult.End;
+            }
+            // Validate reactions
+            for (int actor = 0; actor < reactions.Count(); actor++)
+            {
+                var ev_ = reactions[actor];
+                var result = playerStates[actor].ValidateReaction(ev_);
+
+                if (!result)
+                {
+                    throw new InvalidOperationException(
+                        $"Invalid action: {ev_}\nState:\n{playerStates[actor].BriefInfo()}"
+                    );
+                }
+            }
+
+            // Validate reactions and find the minimum event
+            var top = GetTopReactions(new List<MjaiEvent>(reactions));
+            // Optional: If needed, throw an exception when `ev` is null, but assumed to be non-null here
+            if (top.Count == 0)
+            {
+                throw new InvalidOperationException("No valid event found");
+            }
+
+            if (checkFourKan && top[0].Type != MjaiEvent.EventTypes.Hora)
+            {
+                AbortiveRyukyoku();
+                return PollResult.End;
+            }
+            // 如果是hora，没有任何变化；如果是其他的，理论上只有一个，top[0] is all we got.
+            UpdateNagashiManganAndFourWind(top[0]);
+
+            var ev = top[0];
+            switch (ev.Type)
+            {
+
+                case MjaiEvent.EventTypes.None:
+                    if (this.tilesLeft == 0)
+                    {
+                        ExhaustiveRyukyoku();
+                        return PollResult.End;
+                    }
+
+                    CheckRiichiAccepted();
+
+                    var tile = this.dealFromRinshan
+                        ? this.board.rinshan.Last()
+                        : this.board.yama.Last()
+                            ?? throw new InvalidOperationException($"tiles left > 0 ({this.tilesLeft}) but yama is empty");
+                    if (this.dealFromRinshan)
+                    {
+                        this.board.rinshan.RemoveAt(this.board.rinshan.Count - 1);
+                    }
+                    else
+                    {
+                        this.board.yama.RemoveAt(this.board.yama.Count - 1);
+                    }
+
+                    this.tilesLeft--;
+                    var tsumo = new TsumoEvent
+                    {
+                        actor = this.tsumoActor,
+                        pai = tile.ToString()
+                    };
+
+                    if (this.needNewDoraAtTsumo)
+                    {
+                        this.AddNewDora();
+                    }
+
+                    this.Broadcast(tsumo);
+                    this.AddLog(tsumo);
+                    break;
+
+                case MjaiEvent.EventTypes.Dahai:
+                    if (this.needNewDoraAtDiscard)
+                    {
+                        AddNewDora();
+                    }
+
+                    this.Broadcast(ev);
+                    this.AddLog(ev);
+                    this.tsumoActor = (byte)((ev.Actor() + 1) % 4);
+
+                    if (this.canFourWind && this.CheckFourWind(((DahaiEvent)ev).pai))
+                    {
+                        AbortiveRyukyoku();
+                        return PollResult.End;
+                    }
+
+                    if (this.kans == 4 && this.playerStates.All(s => s.KansCount() < 4))
+                    {
+                        // 四槓散了
+                        this.checkFourKan = true;
+                    }
+                    break;
+
+                case MjaiEvent.EventTypes.Chi:
+                case MjaiEvent.EventTypes.Pon:
+                    this.CheckRiichiAccepted();
+                    this.Broadcast(ev);
+                    this.AddLog(ev);
+                    break;
+
+                case MjaiEvent.EventTypes.Ankan:
+                    if (this.needNewDoraAtDiscard)
+                    {
+                        this.AddNewDora();
+                    }
+
+                    this.Broadcast(ev);
+                    this.AddLog(ev);
+
+                    // Immediately add new dora
+                    this.AddNewDora();
+
+                    this.tsumoActor = (byte)ev.Actor();
+
+                    this.dealFromRinshan = true;
+                    this.kans++;
+                    break;
+
+                case MjaiEvent.EventTypes.Daiminkan:
+                case MjaiEvent.EventTypes.Kakan:
+                    if (this.needNewDoraAtDiscard)
+                    {
+                        this.needNewDoraAtTsumo = true;
+                    }
+
+                    this.CheckRiichiAccepted();
+
+                    this.Broadcast(ev);
+                    this.AddLog(ev);
+
+                    this.needNewDoraAtDiscard = true;
+
+                    this.tsumoActor = (byte)ev.Actor();
+                    this.dealFromRinshan = true;
+                    this.kans++;
+                    break;
+
+                case MjaiEvent.EventTypes.Reach:
+                    this.Broadcast(ev);
+                    this.AddLog(ev);
+                    this.riichiToBeAccepted = ev.Actor();
+                    break;
+
+                case MjaiEvent.EventTypes.Hora:
+                    this.HandleHora(top);
+                    return PollResult.End;
+
+                case MjaiEvent.EventTypes.Ryukyoku:
+                    this.AbortiveRyukyoku();
+                    return PollResult.End;
+
+                default:
+                    throw new InvalidOperationException($"Unexpected event: {ev}");
+            }
+
+            UpdatePaos(ev);
             return PollResult.InGame;
         }
-
-        if (acceptedRiichis == 4)
-        {
-            AbortiveRyukyoku();
-            return PollResult.End;
-        }
-        // Validate reactions
-        for (int actor = 0; actor < reactions.Count(); actor++)
-        {
-            var ev_ = reactions[actor];
-            var result = playerStates[actor].ValidateReaction(ev_);
-
-            if (!result)
-            {
-                throw new InvalidOperationException(
-                    $"Invalid action: {ev_}\nState:\n{playerStates[actor].BriefInfo()}"
-                );
-            }
-        }
-
-        // Validate reactions and find the minimum event
-        var top = GetTopReactions(new List<MjaiEvent>(reactions));
-        // Optional: If needed, throw an exception when `ev` is null, but assumed to be non-null here
-        if (top.Count == 0)
-        {
-            throw new InvalidOperationException("No valid event found");
-        }
-
-        if (checkFourKan && top[0].Type != MjaiEvent.EventTypes.Hora)
-        {
-            AbortiveRyukyoku();
-            return PollResult.End;
-        }
-        // 如果是hora，没有任何变化；如果是其他的，理论上只有一个，top[0] is all we got.
-        UpdateNagashiManganAndFourWind(top[0]);
-
-        var ev = top[0];
-        switch (ev.Type)
-        {
-
-            case MjaiEvent.EventTypes.None:
-                if (this.tilesLeft == 0)
-                {
-                    ExhaustiveRyukyoku();
-                    return PollResult.End;
-                }
-
-                CheckRiichiAccepted();
-
-                var tile = this.dealFromRinshan
-                    ? this.board.rinshan.Last()
-                    : this.board.yama.Last()
-                        ?? throw new InvalidOperationException($"tiles left > 0 ({this.tilesLeft}) but yama is empty");
-                if (this.dealFromRinshan)
-                {
-                    this.board.rinshan.RemoveAt(this.board.rinshan.Count - 1);
-                }
-                else
-                {
-                    this.board.yama.RemoveAt(this.board.yama.Count - 1);
-                }
-
-                this.tilesLeft--;
-                var tsumo = new TsumoEvent
-                {
-                    actor = this.tsumoActor,
-                    pai = tile.ToString()
-                };
-
-                if (this.needNewDoraAtTsumo)
-                {
-                    this.AddNewDora();
-                }
-
-                this.Broadcast(tsumo);
-                this.AddLog(tsumo);
-                break;
-
-            case MjaiEvent.EventTypes.Dahai:
-                if (this.needNewDoraAtDiscard)
-                {
-                    AddNewDora();
-                }
-
-                this.Broadcast(ev);
-                this.AddLog(ev);
-                this.tsumoActor = (byte)((ev.Actor() + 1) % 4);
-
-                if (this.canFourWind && this.CheckFourWind(((DahaiEvent)ev).pai))
-                {
-                    AbortiveRyukyoku();
-                    return PollResult.End;
-                }
-
-                if (this.kans == 4 && this.playerStates.All(s => s.KansCount() < 4))
-                {
-                    // 四槓散了
-                    this.checkFourKan = true;
-                }
-                break;
-
-            case MjaiEvent.EventTypes.Chi:
-            case MjaiEvent.EventTypes.Pon:
-                this.CheckRiichiAccepted();
-                this.Broadcast(ev);
-                this.AddLog(ev);
-                break;
-
-            case MjaiEvent.EventTypes.Ankan:
-                if (this.needNewDoraAtDiscard)
-                {
-                    this.AddNewDora();
-                }
-
-                this.Broadcast(ev);
-                this.AddLog(ev);
-
-                // Immediately add new dora
-                this.AddNewDora();
-
-                this.tsumoActor = (byte)ev.Actor();
-
-                this.dealFromRinshan = true;
-                this.kans++;
-                break;
-
-            case MjaiEvent.EventTypes.Daiminkan:
-            case MjaiEvent.EventTypes.Kakan:
-                if (this.needNewDoraAtDiscard)
-                {
-                    this.needNewDoraAtTsumo = true;
-                }
-
-                this.CheckRiichiAccepted();
-
-                this.Broadcast(ev);
-                this.AddLog(ev);
-
-                this.needNewDoraAtDiscard = true;
-
-                this.tsumoActor = (byte)ev.Actor();
-                this.dealFromRinshan = true;
-                this.kans++;
-                break;
-
-            case MjaiEvent.EventTypes.Reach:
-                this.Broadcast(ev);
-                this.AddLog(ev);
-                this.riichiToBeAccepted = ev.Actor();
-                break;
-
-            case MjaiEvent.EventTypes.Hora:
-                this.HandleHora(top);
-                return PollResult.End;
-
-            case MjaiEvent.EventTypes.Ryukyoku:
-                this.AbortiveRyukyoku();
-                return PollResult.End;
-
-            default:
-                throw new InvalidOperationException($"Unexpected event: {ev}");
-        }
-
-        UpdatePaos(ev);
-        return PollResult.InGame;
-
     }
 
     public bool CheckFourWind(Tile pai)
