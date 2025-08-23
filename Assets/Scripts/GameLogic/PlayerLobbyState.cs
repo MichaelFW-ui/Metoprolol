@@ -30,15 +30,11 @@ public class PlayerLobbyState
         var loginInfo = new PlayerLoginInfo
         {
             PlayerId = PlayerId,
-            Nickname = Nickname,
-            AvatarId = AvatarId,
-            IPAddress = IPAddress,
             Password = PasswordInput,
         };
         var json = JsonConvert.SerializeObject(loginInfo);
-        
 
-        NetworkBridge.Instance.SendLobbyMessageToServer(json);
+        NetworkBridge.Instance.SendLobbyMessageToServer(PlayerId, json);
     }
 
 }

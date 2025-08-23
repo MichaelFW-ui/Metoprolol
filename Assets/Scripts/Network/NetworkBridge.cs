@@ -72,7 +72,7 @@ public class NetworkBridge : NetworkBehaviour
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyC2SMessage msg);
-            serverCore.OnLobbyMessage(clientId, msg.Json);
+            serverCore.OnLobbyMessage(clientId, msg.PlayerId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.SyncTimer, (clientId, reader) =>
@@ -180,11 +180,11 @@ public class NetworkBridge : NetworkBehaviour
 
     // ========== 客户端发送 ==========
 
-    public void SendPlayerActionToServer(string jsonAction)
+    public void SendPlayerActionToServer(string playerId, string jsonAction)
     {
         var msg = new ActionC2SMessage
         {
-            PlayerId = (int)NetworkManager.Singleton.LocalClientId,
+            PlayerId = playerId,
             Json = jsonAction
         };
 
@@ -194,9 +194,9 @@ public class NetworkBridge : NetworkBehaviour
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.PlayerAction, 0, writer);
     }
 
-    public void SendLobbyMessageToServer(string lobbyJson)
+    public void SendLobbyMessageToServer(string playerId, string lobbyJson)
     {
-        var msg = new LobbyC2SMessage(lobbyJson);
+        var msg = new LobbyC2SMessage(playerId, lobbyJson);
         using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 

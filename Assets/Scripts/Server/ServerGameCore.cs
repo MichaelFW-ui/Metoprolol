@@ -154,8 +154,7 @@ public class ServerGameCore : MonoBehaviour
             return;
         }
 
-        storedInfo.UpdateLoginInfo(login);
-        Debug.Log($"[Login] 登录成功：{login.Nickname}（{login.IPAddress}）");
+        Debug.Log($"[Login] 登录成功：{record.Nickname}（{record.IPAddress}）");
 
         // 存储clientId和playerId的双向映射
         clientIdToPlayerId[clientId] = login.PlayerId;
@@ -164,9 +163,9 @@ public class ServerGameCore : MonoBehaviour
         // 广播玩家状态更新
         var statusUpdate = new PlayerStatusUpdate
         {
-            PlayerId = login.PlayerId,
-            Nickname = login.Nickname,
-            AvatarId = login.AvatarId,
+            PlayerId = record.PlayerId,
+            Nickname = record.Nickname,
+            AvatarId = record.AvatarId,
             IsOnline = true,
             RoomId = null,
             IsReady = false,
@@ -184,13 +183,13 @@ public class ServerGameCore : MonoBehaviour
     public string GetPlayerId(ulong clientId) => clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
     public ulong GetClientId(string playerId) => playerIdToClientId.TryGetValue(playerId, out var cid) ? cid : 0;
 
-    public void OnPlayerAction(int playerId, string json)
+    public void OnPlayerAction(string playerId, string json)
     {
         // Debug.Log($"[PlayerAction] {playerId}: {json}");
         // TODO: parse json and apply to game state
     }
 
-    public void OnLobbyMessage(ulong clientId, string json)
+    public void OnLobbyMessage(ulong clientId, string playerId, string json)
     {
         var message = LobbyMessage.Parse(json);
 
