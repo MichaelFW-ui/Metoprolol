@@ -34,7 +34,7 @@ public class PlayerLobbyState
         };
         var json = JsonConvert.SerializeObject(loginInfo);
 
-        NetworkBridge.Instance.SendLobbyMessageToServer(PlayerId, json);
+        NetworkFacade.Instance.SendLobbyMessageToServer(PlayerId, json);
     }
 
 }
