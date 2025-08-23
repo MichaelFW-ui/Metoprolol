@@ -24,12 +24,17 @@ public class GameCoreHost : MonoBehaviour
             DontDestroyOnLoad(gameObject);
 
 #if UNITY_SERVER
+            GameObject facadeGo = new GameObject("NetworkFacade");
+            var facade = facadeGo.AddComponent<NetworkFacade>();
+
             GameObject go = new GameObject("ServerCore");
             serverCore = go.AddComponent<ServerGameCore>();
-            NetworkBridge.Instance.BindServerCore(serverCore);
-            // serverCore = new ServerGameCore();
-            // NetworkBridge.Instance.BindServerCore(serverCore);
+            facade.BindServerCore(serverCore);
+            NetworkBridge.Instance.BindServerHandler(facade);
 #else
+            GameObject facadeGo = new GameObject("NetworkFacade");
+            facadeGo.AddComponent<NetworkFacade>();
+
             GameObject go = new GameObject("ClientCore");
             clientCore = go.AddComponent<ClientGameCore>();
             NetworkBridge.Instance.BindClientCore(clientCore);

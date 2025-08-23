@@ -91,7 +91,7 @@ public class ClientGameCore : MonoBehaviour
             yield return new WaitForSeconds(HeartbeatInterval);
 
             // 发送心跳到服务端
-            NetworkBridge.Instance.SendHeartbeat();
+            NetworkFacade.Instance.SendHeartbeat();
 
             // 检测服务端响应超时
             if (Time.time - lastHeartbeatTime > HeartbeatTimeout)
