@@ -249,11 +249,12 @@ public class NetworkBridge : NetworkBehaviour
         networkFacade?.OnClientDisconnected(clientId);
     }
 
-    private void OnDestroy()
+    public override void OnDestroy()
     {
         if (NetworkManager.Singleton != null)
         {
             NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
         }
+        base.OnDestroy();
     }
 }

@@ -64,7 +64,6 @@ public class LoginUIManager : MonoBehaviour
             var info = new PlayerRegisterInfo
             {
                 PlayerId = username,
-                Nickname = "NewPlayer",
                 Password = password
             };
 

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 public class GameStartedInfo : LobbyMessage
 {
     [JsonProperty("room_id")]
-    public string RoomId { get; set; }
+    public int RoomId { get; set; }
     
     [JsonProperty("game_id")]
     public string GameId { get; set; }

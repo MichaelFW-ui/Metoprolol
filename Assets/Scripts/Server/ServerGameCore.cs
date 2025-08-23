@@ -1,8 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
-using System.Collections;
-using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using Newtonsoft.Json;
@@ -87,7 +85,8 @@ public class ServerGameCore : MonoBehaviour
     private void HandlePlayerRegister(PlayerRegisterInfo info)
     {
         OperationResult result;
-        if (!storedInfo.TryRegister(info.PlayerId, info.Password, info.Nickname))
+        string defaultNickname = info.PlayerId + new System.Random().Next(1000, 10000);
+        if (!storedInfo.TryRegister(info.PlayerId, info.Password, defaultNickname))
         {
             Debug.LogError($"[Register] 注册失败：{info.PlayerId}");
             result = new OperationResult
@@ -100,7 +99,7 @@ public class ServerGameCore : MonoBehaviour
         }
         else
         {
-            Debug.Log($"[Register] 注册成功：{info.PlayerId}（{info.Nickname}）");
+            Debug.Log($"[Register] 注册成功：{info.PlayerId}（{defaultNickname}）");
             result = new OperationResult
             {
                 Success = true,
@@ -161,7 +160,7 @@ public class ServerGameCore : MonoBehaviour
             Nickname = record.Nickname,
             AvatarId = record.AvatarId,
             IsOnline = true,
-            RoomId = null,
+            RoomId = 0,
             IsReady = false,
             LastActiveTime = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         };
