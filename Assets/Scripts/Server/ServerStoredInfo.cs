@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using Newtonsoft.Json;
+using System.Linq;
 
 public class ServerStoredInfo
 {
@@ -46,9 +47,13 @@ public class ServerStoredInfo
     }
 
     // 注册玩家（保存到内存中的玩家记录）
+    // playerId: 唯一且不可更改
+    // nickname: 可修改但全局唯一
+    // password: 以 MD5 形式存储
     public bool TryRegister(string playerId, string password, string nickname)
     {
         if (records.ContainsKey(playerId)) return false;
+        if (records.Values.Any(r => r.Nickname == nickname)) return false;
 
         var record = new PlayerRecord
         {
@@ -56,7 +61,7 @@ public class ServerStoredInfo
             Nickname = nickname,
             AvatarId = "default",
             IPAddress = "0.0.0.0",
-            PasswordHash = HashUtil.Hash(password)
+            PasswordHash = HashUtil.Md5(password)
         };
         records[playerId] = record;
 
@@ -68,32 +73,26 @@ public class ServerStoredInfo
     {
         if (records.TryGetValue(playerId, out record))
         {
-            return HashUtil.Verify(password, record.PasswordHash);
+            return record.PasswordHash == HashUtil.Md5(password);
         }
-        else
-        {
-            record = new PlayerRecord
-            {
-                PlayerId = playerId,
-                Nickname = $"测试玩家_{playerId.Substring(0, 4)}",
-                AvatarId = "default",
-                IPAddress = "0.0.0.0",
-                PasswordHash = HashUtil.Hash("123456")
-            };
-            records[playerId] = record;
-            return true;
-        }
+
+        record = null;
+        return false;
     }
 
-    // 更新玩家登录信息
-    public void UpdateLoginInfo(PlayerLoginInfo info)
+    // 更新玩家登录信息（昵称不可重复）
+    public bool UpdateLoginInfo(PlayerLoginInfo info)
     {
-        if (records.TryGetValue(info.PlayerId, out var record))
-        {
-            record.Nickname = info.Nickname;
-            record.AvatarId = info.AvatarId;
-            record.IPAddress = info.IPAddress;
-        }
+        if (!records.TryGetValue(info.PlayerId, out var record))
+            return false;
+
+        if (records.Values.Any(r => r.Nickname == info.Nickname && r.PlayerId != info.PlayerId))
+            return false;
+
+        record.Nickname = info.Nickname;
+        record.AvatarId = info.AvatarId;
+        record.IPAddress = info.IPAddress;
+        return true;
     }
 
     public void SaveGameRecord(GameRecord record)
