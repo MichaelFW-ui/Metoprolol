@@ -21,6 +21,7 @@ public class ClientGameCore : MonoBehaviour
 
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
+
     private ClientLogin loginHandler;
     private ClientLobby lobbyHandler;
     private ClientInGame inGameHandler;
@@ -40,9 +41,11 @@ public class ClientGameCore : MonoBehaviour
 
     void Start()
     {
+
         loginHandler = FindFirstObjectByType<ClientLogin>();
         lobbyHandler = FindFirstObjectByType<ClientLobby>();
         inGameHandler = FindFirstObjectByType<ClientInGame>();
+
     }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
@@ -53,6 +56,7 @@ public class ClientGameCore : MonoBehaviour
     {
         Debug.Log($"[Lobby] {json}");
         var message = LobbyMessage.Parse(json);
+
 
         if (loginHandler != null && loginHandler.CanHandle(message))
         {
@@ -65,6 +69,7 @@ public class ClientGameCore : MonoBehaviour
         else
         {
             Debug.LogWarning($"Unhandled lobby message type: {message.Type}");
+
         }
     }
 
