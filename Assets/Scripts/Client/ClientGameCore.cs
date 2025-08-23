@@ -21,6 +21,9 @@ public class ClientGameCore : MonoBehaviour
 
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
+    private ClientLogin loginHandler;
+    private ClientLobby lobbyHandler;
+    private ClientInGame inGameHandler;
 
     OnlinePlayer me;    // 单纯记录登录信息
     OnlinePlayer[] friendsOnline; // 其他玩家信息
@@ -34,25 +37,40 @@ public class ClientGameCore : MonoBehaviour
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
         // lastHeartbeatTime = Time.time;
     }
+
+    void Start()
+    {
+        loginHandler = FindFirstObjectByType<ClientLogin>();
+        lobbyHandler = FindFirstObjectByType<ClientLobby>();
+        inGameHandler = FindFirstObjectByType<ClientInGame>();
+    }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
-        foreach (var json in mjaiEvents)
-        {
-            Debug.Log($"[MJAI] {json}");
-            // TODO: 解析 json，更新 UI/状态
-        }
+        inGameHandler?.HandleMjaiEvents(mjaiEvents);
     }
 
     public void OnLobbyMessage(string json)
     {
         Debug.Log($"[Lobby] {json}");
-        // TODO: 解析 lobby 控制指令，如 join_room / start_game 等
+        var message = LobbyMessage.Parse(json);
+
+        if (loginHandler != null && loginHandler.CanHandle(message))
+        {
+            loginHandler.Handle(message);
+        }
+        else if (lobbyHandler != null && lobbyHandler.CanHandle(message))
+        {
+            lobbyHandler.Handle(message);
+        }
+        else
+        {
+            Debug.LogWarning($"Unhandled lobby message type: {message.Type}");
+        }
     }
 
     public void OnSyncTimerReceived(float timerLeft)
     {
-        Debug.Log($"[SyncTimer] 剩余时间: {timerLeft}");
-        // TODO: 更新UI计时器显示
+        inGameHandler?.HandleSyncTimer(timerLeft);
     }
 
     public void OnHeartbeatReceived(long timestamp)

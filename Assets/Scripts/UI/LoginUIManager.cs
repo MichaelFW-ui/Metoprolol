@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Newtonsoft.Json;
 
 public class LoginUIManager : MonoBehaviour
 {
@@ -51,7 +52,16 @@ public class LoginUIManager : MonoBehaviour
         {
             Debug.Log($"尝试注册：{username} / {password}");
             messageText.text = "正在注册...";
-            // TODO: 调用实际的注册逻辑
+
+            var info = new PlayerRegisterInfo
+            {
+                PlayerId = username,
+                Nickname = "NewPlayer",
+                Password = HashUtil.Md5(password)
+            };
+
+            var json = JsonConvert.SerializeObject(info);
+            NetworkBridge.Instance.SendLobbyMessageToServer(json);
         }
     }
 

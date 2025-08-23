@@ -33,6 +33,13 @@ public class GameCoreHost : MonoBehaviour
             GameObject go = new GameObject("ClientCore");
             clientCore = go.AddComponent<ClientGameCore>();
             NetworkBridge.Instance.BindClientCore(clientCore);
+#endif
+
+#if !UNITY_SERVER
+            // 创建客户端消息处理模块
+            new GameObject("ClientLogin").AddComponent<ClientLogin>();
+            new GameObject("ClientLobby").AddComponent<ClientLobby>();
+            new GameObject("ClientInGame").AddComponent<ClientInGame>();
 
             // clientCore = new ClientGameCore();
             // NetworkBridge.Instance.BindClientCore(clientCore);
