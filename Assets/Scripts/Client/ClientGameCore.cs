@@ -89,6 +89,6 @@ public class ClientGameCore : MonoBehaviour
 
     public void Update()
     {
-        clientTimerManager.Update();
+        // clientTimerManager.Update();
     }
 }
