@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
-public class NetworkFacade : MonoBehaviour, IServerNetworkHandler
+public class NetworkFacade : MonoBehaviour, IServerNetworkHandler, IClientNetworkHandler
 {
     public static NetworkFacade Instance;
 
@@ -9,6 +11,7 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler
     private Dictionary<string, ulong> playerIdToClientId = new();
 
     private ServerGameCore serverCore;
+    private IClientNetworkHandler clientCore;
 
     void Awake()
     {
@@ -26,6 +29,11 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler
     public void BindServerCore(ServerGameCore core)
     {
         serverCore = core;
+    }
+
+    public void BindClientCore(IClientNetworkHandler core)
+    {
+        clientCore = core;
     }
 
     private void BindPlayer(ulong clientId, string playerId)
@@ -69,14 +77,14 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler
         NetworkBridge.Instance.BroadcastLobbyMessage(lobbyJson);
     }
 
-    public void SendLobbyMessageToServer(string playerId, string lobbyJson)
+    public void SendLobbyMessageToServer(string lobbyJson)
     {
-        NetworkBridge.Instance.SendLobbyMessageToServer(playerId, lobbyJson);
+        NetworkBridge.Instance.SendLobbyMessageToServer(lobbyJson);
     }
 
-    public void SendPlayerActionToServer(string playerId, string json)
+    public void SendPlayerActionToServer(string json)
     {
-        NetworkBridge.Instance.SendPlayerActionToServer(playerId, json);
+        NetworkBridge.Instance.SendPlayerActionToServer(json);
     }
 
     public void SendHeartbeat(long timestamp = 0)
@@ -84,17 +92,54 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler
         NetworkBridge.Instance.SendHeartbeat(timestamp);
     }
 
-    // ===== IServerNetworkHandler =====
-    public void OnPlayerAction(ulong clientId, string playerId, string json)
+    // ===== IClientNetworkHandler =====
+    public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
-        BindPlayer(clientId, playerId);
-        serverCore.OnPlayerAction(playerId, json);
+        clientCore?.OnMjaiEventsReceived(mjaiEvents);
     }
 
-    public void OnLobbyMessage(ulong clientId, string playerId, string json)
+    public void OnLobbyMessage(string json)
     {
-        BindPlayer(clientId, playerId);
-        serverCore.OnLobbyMessage(playerId, json);
+        clientCore?.OnLobbyMessage(json);
+    }
+
+    public void OnSyncTimerReceived(float timerLeft)
+    {
+        clientCore?.OnSyncTimerReceived(timerLeft);
+    }
+
+    public void OnHeartbeatReceived(long timestamp)
+    {
+        clientCore?.OnHeartbeatReceived(timestamp);
+    }
+
+    // ===== IServerNetworkHandler =====
+    public void OnPlayerAction(ulong clientId, string json)
+    {
+        if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
+        {
+            serverCore.OnPlayerAction(playerId, json);
+        }
+    }
+
+    public void OnLobbyMessage(ulong clientId, string json)
+    {
+        try
+        {
+            var obj = JObject.Parse(json);
+            var playerId = obj["player_id"]?.ToString() ?? obj["PlayerId"]?.ToString();
+            if (!string.IsNullOrEmpty(playerId))
+            {
+                BindPlayer(clientId, playerId);
+            }
+        }
+        catch (JsonException)
+        {
+            // ignore malformed json
+        }
+
+        string boundId = clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
+        serverCore.OnLobbyMessage(boundId, json);
     }
 
     public void OnSyncTimerReceived(ulong clientId, float timerLeft)

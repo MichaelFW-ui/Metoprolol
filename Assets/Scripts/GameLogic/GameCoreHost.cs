@@ -30,14 +30,15 @@ public class GameCoreHost : MonoBehaviour
             GameObject go = new GameObject("ServerCore");
             serverCore = go.AddComponent<ServerGameCore>();
             facade.BindServerCore(serverCore);
-            NetworkBridge.Instance.BindServerHandler(facade);
+            NetworkBridge.Instance.BindFacade(facade);
 #else
             GameObject facadeGo = new GameObject("NetworkFacade");
-            facadeGo.AddComponent<NetworkFacade>();
+            var facade = facadeGo.AddComponent<NetworkFacade>();
 
             GameObject go = new GameObject("ClientCore");
             clientCore = go.AddComponent<ClientGameCore>();
-            NetworkBridge.Instance.BindClientCore(clientCore);
+            facade.BindClientCore(clientCore);
+            NetworkBridge.Instance.BindFacade(facade);
 #endif
 
 #if !UNITY_SERVER
@@ -46,8 +47,6 @@ public class GameCoreHost : MonoBehaviour
             new GameObject("ClientLobby").AddComponent<ClientLobby>();
             new GameObject("ClientInGame").AddComponent<ClientInGame>();
 
-            // clientCore = new ClientGameCore();
-            // NetworkBridge.Instance.BindClientCore(clientCore);
 #endif
         }
         else
