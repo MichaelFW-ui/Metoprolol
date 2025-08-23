@@ -8,7 +8,7 @@ public class NetworkBridge : NetworkBehaviour
 {
     public static NetworkBridge Instance;
 
-    private ServerGameCore serverCore;
+    private IServerNetworkHandler serverHandler;
     private ClientGameCore clientCore;
 
     void Awake()
@@ -30,12 +30,13 @@ public class NetworkBridge : NetworkBehaviour
 
         if (IsServer)
         {
-            if (serverCore == null)
+            if (serverHandler == null)
             {
-                Debug.LogError("ServerGameCore 未绑定到 NetworkBridge！");
+                Debug.LogError("Server handler 未绑定到 NetworkBridge！");
                 return;
             }
             RegisterServerReceivers(manager);
+            NetworkManager.Singleton.OnClientDisconnectCallback += OnClientDisconnected;
         }
         else
         {
@@ -50,9 +51,9 @@ public class NetworkBridge : NetworkBehaviour
 
     // ===== 由外部绑定 Core 对象 =====
 
-    public void BindServerCore(ServerGameCore core)
+    public void BindServerHandler(IServerNetworkHandler handler)
     {
-        serverCore = core;
+        serverHandler = handler;
     }
 
     public void BindClientCore(ClientGameCore core)
@@ -66,13 +67,13 @@ public class NetworkBridge : NetworkBehaviour
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.PlayerAction, (clientId, reader) =>
         {
             reader.ReadValueSafe(out ActionC2SMessage msg);
-            serverCore.OnPlayerAction(msg.PlayerId, msg.Json);
+            serverHandler?.OnPlayerAction(clientId, msg.PlayerId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyC2SMessage msg);
-            serverCore.OnLobbyMessage(clientId, msg.PlayerId, msg.Json);
+            serverHandler?.OnLobbyMessage(clientId, msg.PlayerId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.SyncTimer, (clientId, reader) =>
@@ -80,14 +81,14 @@ public class NetworkBridge : NetworkBehaviour
             reader.ReadValueSafe(out SyncTimerMessage msg);
             if (msg.direction == SyncTimerMessage.Direction.Client2Server)
             {
-                serverCore.OnSyncTimerReceived(clientId, msg.timerLeft);
+                serverHandler?.OnSyncTimerReceived(clientId, msg.timerLeft);
             }
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.Heartbeat, (clientId, reader) =>
         {
             reader.ReadValueSafe(out HeartbeatMessage msg);
-            serverCore.OnHeartbeatReceived(clientId, msg.timestamp);
+            serverHandler?.OnHeartbeatReceived(clientId, msg.timestamp);
         });
     }
 
@@ -250,5 +251,16 @@ public class NetworkBridge : NetworkBehaviour
         }
     }
 
+    private void OnClientDisconnected(ulong clientId)
+    {
+        serverHandler?.OnClientDisconnected(clientId);
+    }
 
+    private void OnDestroy()
+    {
+        if (NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientDisconnectCallback -= OnClientDisconnected;
+        }
+    }
 }

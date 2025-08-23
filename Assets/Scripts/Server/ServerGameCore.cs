@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
 using Newtonsoft.Json;
@@ -11,15 +13,11 @@ public class ServerGameCore : MonoBehaviour
 {
     private const float HeartbeatInterval = 5f; // 心跳发送间隔(秒)
     private const float HeartbeatTimeout = 15f; // 心跳超时时间(秒)
-    private Dictionary<ulong, float> lastHeartbeatTimes = new(); // 客户端最后心跳时间
+    private Dictionary<string, float> lastHeartbeatTimes = new(); // 玩家最后心跳时间
     private Coroutine heartbeatCoroutine;
     // private Game game;
 
     private ServerStoredInfo storedInfo = new();
-
-    // ID映射关系
-    private Dictionary<ulong, string> clientIdToPlayerId = new();  // clientId → playerId
-    private Dictionary<string, ulong> playerIdToClientId = new();  // playerId → clientId
 
     private ServerLobby lobby;
     private Dictionary<string, int> playerIdToRoomId = new();  // playerId → roomId
@@ -86,7 +84,7 @@ public class ServerGameCore : MonoBehaviour
     }
 
 
-    private void HandlePlayerRegister(ulong clientId, PlayerRegisterInfo info)
+    private void HandlePlayerRegister(PlayerRegisterInfo info)
     {
         OperationResult result;
         if (!storedInfo.TryRegister(info.PlayerId, info.Password, info.Nickname))
@@ -114,7 +112,7 @@ public class ServerGameCore : MonoBehaviour
 
         result.Type = result.Success ? LobbyMessage.ServerToClient.OperationSuccess : LobbyMessage.ServerToClient.OperationFailed;
         var json = JsonConvert.SerializeObject(result);
-        NetworkBridge.Instance.SendLobbyMessageToClient(clientId, json);
+        NetworkFacade.Instance.SendLobbyMessage(info.PlayerId, json);
     }
 
     private void HandleReady(PlayerReadyInfo info)
@@ -146,7 +144,7 @@ public class ServerGameCore : MonoBehaviour
     }
 
 
-    private void HandleLogin(ulong clientId, PlayerLoginInfo login)
+    private void HandleLogin(PlayerLoginInfo login)
     {
         if (!storedInfo.TryLogin(login.PlayerId, login.Password, out var record))
         {
@@ -155,10 +153,6 @@ public class ServerGameCore : MonoBehaviour
         }
 
         Debug.Log($"[Login] 登录成功：{record.Nickname}（{record.IPAddress}）");
-
-        // 存储clientId和playerId的双向映射
-        clientIdToPlayerId[clientId] = login.PlayerId;
-        playerIdToClientId[login.PlayerId] = clientId;
 
         // 广播玩家状态更新
         var statusUpdate = new PlayerStatusUpdate
@@ -173,15 +167,10 @@ public class ServerGameCore : MonoBehaviour
         };
 
         var json = JsonConvert.SerializeObject(statusUpdate);
-        NetworkBridge.Instance.BroadcastLobbyMessage(json);
+        NetworkFacade.Instance.BroadcastLobbyMessage(json);
 
     }
 
-
-    // 分配gameId (0-3)
-    // ID转换方法
-    public string GetPlayerId(ulong clientId) => clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
-    public ulong GetClientId(string playerId) => playerIdToClientId.TryGetValue(playerId, out var cid) ? cid : 0;
 
     public void OnPlayerAction(string playerId, string json)
     {
@@ -189,14 +178,14 @@ public class ServerGameCore : MonoBehaviour
         // TODO: parse json and apply to game state
     }
 
-    public void OnLobbyMessage(ulong clientId, string playerId, string json)
+    public void OnLobbyMessage(string playerId, string json)
     {
         var message = LobbyMessage.Parse(json);
 
         switch (message.Type)
         {
             case LobbyMessage.ClientToServer.Login:
-                HandleLogin(clientId, (PlayerLoginInfo)message);
+                HandleLogin((PlayerLoginInfo)message);
                 break;
 
             case LobbyMessage.ClientToServer.Ready:
@@ -211,7 +200,7 @@ public class ServerGameCore : MonoBehaviour
 
             case LobbyMessage.ClientToServer.Register:
                 var register = (PlayerRegisterInfo)message;
-                HandlePlayerRegister(clientId, register);
+                HandlePlayerRegister(register);
                 break;
 
             default:
@@ -221,16 +210,16 @@ public class ServerGameCore : MonoBehaviour
     }
 
 
-    public void OnSyncTimerReceived(ulong clientId, float timerLeft)
+    public void OnSyncTimerReceived(string playerId, float timerLeft)
     {
-        Debug.Log($"[SyncTimer] 剩余时间: {timerLeft}, 来自: {clientId}");
+        Debug.Log($"[SyncTimer] 剩余时间: {timerLeft}, 来自: {playerId}");
         // TODO: 更新UI计时器显示
     }
 
-    public void OnHeartbeatReceived(ulong clientId, long timestamp)
+    public void OnHeartbeatReceived(string playerId, long timestamp)
     {
-        Debug.Log($"[Heartbeat] 时间戳: {timestamp}, 来自: {clientId}");
-        lastHeartbeatTimes[clientId] = Time.time;
+        Debug.Log($"[Heartbeat] 时间戳: {timestamp}, 来自: {playerId}");
+        lastHeartbeatTimes[playerId] = Time.time;
     }
 
     private IEnumerator HeartbeatRoutine()
@@ -240,45 +229,38 @@ public class ServerGameCore : MonoBehaviour
             yield return new WaitForSeconds(HeartbeatInterval);
             
             // 发送心跳给所有客户端
-            NetworkBridge.Instance.SendHeartbeat();
+            NetworkFacade.Instance.SendHeartbeat();
             
-            // 检测超时客户端
+            // 检测超时玩家
             var currentTime = Time.time;
-            var timeoutClients = new List<ulong>();
-            
+            var timeoutPlayers = new List<string>();
+
             foreach (var kvp in lastHeartbeatTimes)
             {
                 if (currentTime - kvp.Value > HeartbeatTimeout)
                 {
-                    timeoutClients.Add(kvp.Key);
+                    timeoutPlayers.Add(kvp.Key);
                 }
             }
-            
-            // 处理超时客户端
-            foreach (var clientId in timeoutClients)
+
+            // 处理超时玩家
+            foreach (var playerId in timeoutPlayers)
             {
-                Debug.LogWarning($"[Heartbeat] 客户端 {clientId} 心跳超时");
-                lastHeartbeatTimes.Remove(clientId);
-                
-                // 获取玩家ID并通知掉线
-                if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
-                {
-                    HandlePlayerDisconnect(clientId, playerId);
-                    Debug.LogWarning($"[Heartbeat] 玩家 {playerId} 因心跳超时掉线");
-                }
+                Debug.LogWarning($"[Heartbeat] 玩家 {playerId} 心跳超时");
+                lastHeartbeatTimes.Remove(playerId);
+
+                HandlePlayerDisconnect(playerId);
+                NetworkFacade.Instance.RemovePlayer(playerId);
+                Debug.LogWarning($"[Heartbeat] 玩家 {playerId} 因心跳超时掉线");
             }
         }
     }
-    
-        private void HandlePlayerDisconnect(ulong clientId, string playerId)
+
+        public void HandlePlayerDisconnect(string playerId)
         {
-            // 清理映射关系
-            clientIdToPlayerId.Remove(clientId);
-            playerIdToClientId.Remove(playerId);
-            
             // 从房间移除玩家
             RemovePlayerFromRoom(playerId);
-            
+
             // 广播玩家离线状态
             var statusUpdate = new PlayerStatusUpdate
             {
@@ -286,9 +268,9 @@ public class ServerGameCore : MonoBehaviour
                 IsOnline = false,
                 LastActiveTime = System.DateTimeOffset.UtcNow.ToUnixTimeSeconds()
             };
-            
+
             var json = JsonConvert.SerializeObject(statusUpdate);
-            NetworkBridge.Instance.BroadcastLobbyMessage(json);
+            NetworkFacade.Instance.BroadcastLobbyMessage(json);
         }
 
     private void OnDestroy()
