@@ -21,6 +21,7 @@ public class ClientGameCore : MonoBehaviour
 
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
+    private LoginUIManager loginUIManager;
 
     OnlinePlayer me;    // 单纯记录登录信息
     OnlinePlayer[] friendsOnline; // 其他玩家信息
@@ -34,6 +35,11 @@ public class ClientGameCore : MonoBehaviour
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
         // lastHeartbeatTime = Time.time;
     }
+
+    void Start()
+    {
+        loginUIManager = FindFirstObjectByType<LoginUIManager>();
+    }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
         foreach (var json in mjaiEvents)
@@ -46,7 +52,22 @@ public class ClientGameCore : MonoBehaviour
     public void OnLobbyMessage(string json)
     {
         Debug.Log($"[Lobby] {json}");
-        // TODO: 解析 lobby 控制指令，如 join_room / start_game 等
+        var message = LobbyMessage.Parse(json);
+
+        switch (message.Type)
+        {
+            case LobbyMessage.ServerToClient.OperationSuccess:
+            case LobbyMessage.ServerToClient.OperationFailed:
+                var result = (OperationResult)message;
+                if (loginUIManager != null && loginUIManager.messageText != null)
+                {
+                    loginUIManager.messageText.text = result.Message;
+                }
+                break;
+            default:
+                // TODO: 解析 lobby 控制指令，如 join_room / start_game 等
+                break;
+        }
     }
 
     public void OnSyncTimerReceived(float timerLeft)
