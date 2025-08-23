@@ -12,6 +12,10 @@ public abstract class LobbyMessage
         public const string JoinRoom = "join_room";
         public const string Ready = "ready";
         public const string StartGame = "start_game";
+        public const string RequestRecentGames = "request_recent_games";
+        public const string RequestOnlinePlayers = "request_online_players";
+        public const string RequestOnlineFriends = "request_online_friends";
+        public const string RequestFriendInvites = "request_friend_invites";
     }
 
     // Server to Client 消息类型
@@ -41,6 +45,10 @@ public abstract class LobbyMessage
             ClientToServer.JoinRoom => JsonConvert.DeserializeObject<JoinRoomRequest>(json),
             ClientToServer.Ready => JsonConvert.DeserializeObject<PlayerReadyInfo>(json),
             ClientToServer.StartGame => JsonConvert.DeserializeObject<StartGameRequest>(json),
+            ClientToServer.RequestRecentGames => JsonConvert.DeserializeObject<RequestRecentGames>(json),
+            ClientToServer.RequestOnlinePlayers => JsonConvert.DeserializeObject<RequestOnlinePlayers>(json),
+            ClientToServer.RequestOnlineFriends => JsonConvert.DeserializeObject<RequestOnlineFriends>(json),
+            ClientToServer.RequestFriendInvites => JsonConvert.DeserializeObject<RequestFriendInvites>(json),
             ServerToClient.OperationSuccess => JsonConvert.DeserializeObject<OperationResult>(json),
             ServerToClient.OperationFailed => JsonConvert.DeserializeObject<OperationResult>(json),
             ServerToClient.RoomCreated => JsonConvert.DeserializeObject<RoomCreatedInfo>(json),
