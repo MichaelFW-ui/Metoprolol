@@ -23,8 +23,11 @@ public class ClientLobby : MonoBehaviour
         lobbyUIManager = FindFirstObjectByType<LobbyUIManager>();
         inGameUIManager = FindFirstObjectByType<InGameUIManager>();
 
-        lobbyUIManager.OnReadyButtonClicked += OnReadyButtonClicked;
-        lobbyUIManager.OnStartButtonClicked += OnStartButtonClicked;
+        if (lobbyUIManager != null)
+        {
+            lobbyUIManager.OnReadyButtonClicked += OnReadyButtonClicked;
+            lobbyUIManager.OnStartButtonClicked += OnStartButtonClicked;
+        }
         // uiManager.OnReadyButtonClicked += OnReadyButtonClicked;
         // uiManager.OnStartButtonClicked += OnStartButtonClicked;
     }
@@ -45,5 +48,31 @@ public class ClientLobby : MonoBehaviour
     public void UpdateLobbyUI(string message)
     {
         // uiManager.UpdateLobbyStatus(message);
+    }
+
+    /// <summary>
+    /// 判断 LobbyMessage 是否由本模块处理
+    /// </summary>
+    public bool CanHandle(LobbyMessage msg)
+    {
+        switch (msg.Type)
+        {
+            case LobbyMessage.ServerToClient.RoomCreated:
+            case LobbyMessage.ServerToClient.RoomJoined:
+            case LobbyMessage.ServerToClient.PlayerStatusUpdate:
+            case LobbyMessage.ServerToClient.GameStarted:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// 处理大厅相关的消息
+    /// </summary>
+    public void Handle(LobbyMessage msg)
+    {
+        Debug.Log($"[Lobby] {msg.Type}");
+        // 具体的大厅消息处理逻辑尚未实现
     }
 }
