@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -62,12 +63,10 @@ public class GameRoom
 
         Players.Remove(playerId);
         ReadyPlayers.Remove(playerId);
-        playerIdToInGameId.Remove(playerId);
 
-        // 从inGameIdToPlayerId中移除
-        var inGameId = playerIdToInGameId.GetValueOrDefault(playerId, -1);
-        if (inGameId != -1)
+        if (playerIdToInGameId.TryGetValue(playerId, out var inGameId))
         {
+            playerIdToInGameId.Remove(playerId);
             inGameIdToPlayerId.Remove(inGameId);
         }
 
@@ -76,6 +75,10 @@ public class GameRoom
 
     public void AssignInGameIds()
     {
+        GameId = Guid.NewGuid().ToString();
+        playerIdToInGameId.Clear();
+        inGameIdToPlayerId.Clear();
+
         int inGameId = 0; // 玩家在游戏中的编号(0-3)
         var random = new System.Random();
         var shuffledPlayers = ReadyPlayers.ToList().OrderBy(x => random.Next()).ToList();

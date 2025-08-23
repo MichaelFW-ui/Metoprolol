@@ -5,12 +5,15 @@ public class GameRecord
 {
     public string GameId { get; set; } // 游戏ID
     public Dictionary<string, string> PlayerIdToNickname { get; set; } // 玩家ID和昵称的映射
+    public Dictionary<int, string> InGameIdToPlayerId { get; set; } // 临时座位到玩家ID的映射
     public List<RoundRecord> Rounds { get; set; } // 该游戏的所有回合记录
 
-    public GameRecord(string gameId, Dictionary<string, string> playerIdToNickname)
+    public GameRecord(string gameId, Dictionary<string, string> playerIdToNickname,
+        Dictionary<int, string> inGameIdToPlayerId = null)
     {
         GameId = gameId;
         PlayerIdToNickname = playerIdToNickname;
+        InGameIdToPlayerId = inGameIdToPlayerId ?? new Dictionary<int, string>();
         Rounds = new List<RoundRecord>();
     }
     // 添加一个回合

@@ -14,9 +14,6 @@ public static class LobbyMessageTester
         {
             ""type"": ""login"",
             ""PlayerId"": ""player123"",
-            ""Nickname"": ""小猪"",
-            ""AvatarId"": ""001"",
-            ""IPAddress"": ""192.168.1.1"",
             ""Password"": ""abc123""
         }";
 
@@ -24,13 +21,11 @@ public static class LobbyMessageTester
         {
             var msg = LobbyMessage.Parse(json);
 
-            if (msg is PlayerLoginInfo login)
-            {
-                Debug.Log($"✅ 成功解析为 Login 类型：\n" +
-                          $"- PlayerId: {login.PlayerId}\n" +
-                          $"- Nickname: {login.Nickname}\n" +
-                          $"- IP: {login.IPAddress}");
-            }
+                if (msg is PlayerLoginInfo login)
+                {
+                    Debug.Log($"✅ 成功解析为 Login 类型：\n" +
+                              $"- PlayerId: {login.PlayerId}");
+                }
             else
             {
                 Debug.LogWarning("⚠️ 不是 login 类型消息");

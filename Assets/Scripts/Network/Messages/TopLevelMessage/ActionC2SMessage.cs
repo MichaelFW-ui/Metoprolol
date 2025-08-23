@@ -2,7 +2,7 @@ using Unity.Netcode;
 
 public struct ActionC2SMessage : INetworkSerializable
 {
-    public int PlayerId;
+    public string PlayerId;
     public string Json;
 
     public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter

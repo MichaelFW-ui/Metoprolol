@@ -39,7 +39,15 @@ public class LoginUIManager : MonoBehaviour
         {
             Debug.Log($"尝试登录：{username} / {password}");
             messageText.text = "正在登录...";
-            // TODO: 调用实际的登录逻辑
+
+            var info = new PlayerLoginInfo
+            {
+                PlayerId = username,
+                Password = password
+            };
+
+            var json = JsonConvert.SerializeObject(info);
+            NetworkBridge.Instance.SendLobbyMessageToServer(username, json);
         }
     }
 
@@ -57,11 +65,11 @@ public class LoginUIManager : MonoBehaviour
             {
                 PlayerId = username,
                 Nickname = "NewPlayer",
-                Password = HashUtil.Md5(password)
+                Password = password
             };
 
             var json = JsonConvert.SerializeObject(info);
-            NetworkBridge.Instance.SendLobbyMessageToServer(json);
+            NetworkBridge.Instance.SendLobbyMessageToServer(username, json);
         }
     }
 
