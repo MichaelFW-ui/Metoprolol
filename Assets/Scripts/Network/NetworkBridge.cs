@@ -8,8 +8,7 @@ public class NetworkBridge : NetworkBehaviour
 {
     public static NetworkBridge Instance;
 
-    private IServerNetworkHandler serverHandler;
-    private ClientGameCore clientCore;
+    private NetworkFacade networkFacade;
 
     void Awake()
     {
@@ -30,9 +29,9 @@ public class NetworkBridge : NetworkBehaviour
 
         if (IsServer)
         {
-            if (serverHandler == null)
+            if (networkFacade == null)
             {
-                Debug.LogError("Server handler 未绑定到 NetworkBridge！");
+                Debug.LogError("NetworkFacade 未绑定到 NetworkBridge！");
                 return;
             }
             RegisterServerReceivers(manager);
@@ -40,9 +39,9 @@ public class NetworkBridge : NetworkBehaviour
         }
         else
         {
-            if (clientCore == null)
+            if (networkFacade == null)
             {
-                Debug.LogError("ClientGameCore 未绑定到 NetworkBridge！");
+                Debug.LogError("NetworkFacade 未绑定到 NetworkBridge！");
                 return;
             }
             RegisterClientReceivers(manager);
@@ -51,14 +50,9 @@ public class NetworkBridge : NetworkBehaviour
 
     // ===== 由外部绑定 Core 对象 =====
 
-    public void BindServerHandler(IServerNetworkHandler handler)
+    public void BindFacade(NetworkFacade facade)
     {
-        serverHandler = handler;
-    }
-
-    public void BindClientCore(ClientGameCore core)
-    {
-        clientCore = core;
+        networkFacade = facade;
     }
 
     // ========== 服务端接收 ==========
@@ -67,13 +61,13 @@ public class NetworkBridge : NetworkBehaviour
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.PlayerAction, (clientId, reader) =>
         {
             reader.ReadValueSafe(out ActionC2SMessage msg);
-            serverHandler?.OnPlayerAction(clientId, msg.PlayerId, msg.Json);
+            networkFacade?.OnPlayerAction(clientId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyC2SMessage msg);
-            serverHandler?.OnLobbyMessage(clientId, msg.PlayerId, msg.Json);
+            networkFacade?.OnLobbyMessage(clientId, msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.SyncTimer, (clientId, reader) =>
@@ -81,14 +75,14 @@ public class NetworkBridge : NetworkBehaviour
             reader.ReadValueSafe(out SyncTimerMessage msg);
             if (msg.direction == SyncTimerMessage.Direction.Client2Server)
             {
-                serverHandler?.OnSyncTimerReceived(clientId, msg.timerLeft);
+                networkFacade?.OnSyncTimerReceived(clientId, msg.timerLeft);
             }
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ServerReceives.Heartbeat, (clientId, reader) =>
         {
             reader.ReadValueSafe(out HeartbeatMessage msg);
-            serverHandler?.OnHeartbeatReceived(clientId, msg.timestamp);
+            networkFacade?.OnHeartbeatReceived(clientId, msg.timestamp);
         });
     }
 
@@ -104,13 +98,13 @@ public class NetworkBridge : NetworkBehaviour
                 reader.ReadValueSafe(out MjaiS2CEventMessage evt);
                 eventList.Add(evt.Json);
             }
-            clientCore.OnMjaiEventsReceived(eventList);
+            networkFacade.OnMjaiEventsReceived(eventList);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.LobbyMessage, (clientId, reader) =>
         {
             reader.ReadValueSafe(out LobbyS2CMessage msg);
-            clientCore.OnLobbyMessage(msg.Json);
+            networkFacade.OnLobbyMessage(msg.Json);
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.SyncTimer, (clientId, reader) =>
@@ -118,14 +112,14 @@ public class NetworkBridge : NetworkBehaviour
             reader.ReadValueSafe(out SyncTimerMessage msg);
             if (msg.direction == SyncTimerMessage.Direction.Server2Client)
             {
-                clientCore.OnSyncTimerReceived(msg.timerLeft);
+                networkFacade.OnSyncTimerReceived(msg.timerLeft);
             }
         });
 
         manager.RegisterNamedMessageHandler(MessageConstants.ClientReceives.Heartbeat, (clientId, reader) =>
         {
             reader.ReadValueSafe(out HeartbeatMessage msg);
-            clientCore.OnHeartbeatReceived(msg.timestamp);
+            networkFacade.OnHeartbeatReceived(msg.timestamp);
         });
     }
 
@@ -181,11 +175,10 @@ public class NetworkBridge : NetworkBehaviour
 
     // ========== 客户端发送 ==========
 
-    public void SendPlayerActionToServer(string playerId, string jsonAction)
+    public void SendPlayerActionToServer(string jsonAction)
     {
         var msg = new ActionC2SMessage
         {
-            PlayerId = playerId,
             Json = jsonAction
         };
 
@@ -195,9 +188,9 @@ public class NetworkBridge : NetworkBehaviour
         NetworkManager.Singleton.CustomMessagingManager.SendNamedMessage(MessageConstants.ServerReceives.PlayerAction, 0, writer);
     }
 
-    public void SendLobbyMessageToServer(string playerId, string lobbyJson)
+    public void SendLobbyMessageToServer(string lobbyJson)
     {
-        var msg = new LobbyC2SMessage(playerId, lobbyJson);
+        var msg = new LobbyC2SMessage(lobbyJson);
         using var writer = new FastBufferWriter(512, Allocator.Temp);
         writer.WriteValueSafe(msg);
 
@@ -253,7 +246,7 @@ public class NetworkBridge : NetworkBehaviour
 
     private void OnClientDisconnected(ulong clientId)
     {
-        serverHandler?.OnClientDisconnected(clientId);
+        networkFacade?.OnClientDisconnected(clientId);
     }
 
     private void OnDestroy()

@@ -9,7 +9,7 @@ enum ClientGameState
     InLobby,
     InGame
 }
-public class ClientGameCore : MonoBehaviour
+public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 {
     private const float HeartbeatInterval = 5f; // 心跳发送间隔(秒)
     private const float HeartbeatTimeout = 15f; // 心跳超时时间(秒)
