@@ -5,7 +5,7 @@ public class RoomJoinedInfo : LobbyMessage
     public string AvatarId;
     public string IPAddress;
 
-    public string roomId;
+    public int roomId;
 
     public RoomJoinedInfo() => Type = LobbyMessage.ServerToClient.RoomJoined;
 }

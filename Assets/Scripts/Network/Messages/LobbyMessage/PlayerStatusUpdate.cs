@@ -15,7 +15,7 @@ public class PlayerStatusUpdate : LobbyMessage
     public bool IsOnline { get; set; }
     
     [JsonProperty("room_id")]
-    public string RoomId { get; set; }
+    public int RoomId { get; set; }
     
     [JsonProperty("is_ready")]
     public bool IsReady { get; set; }

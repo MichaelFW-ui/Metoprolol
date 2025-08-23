@@ -6,7 +6,7 @@ public class StartGameRequest : LobbyMessage
     public string PlayerId { get; set; }
     
     [JsonProperty("room_id")]
-    public string RoomId { get; set; }
+    public int RoomId { get; set; }
     
     [JsonProperty("game_config")]
     public string GameConfig { get; set; }

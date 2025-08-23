@@ -6,7 +6,7 @@ public class JoinRoomRequest : LobbyMessage
     public string PlayerId { get; set; }
     
     [JsonProperty("room_id")] 
-    public string RoomId { get; set; }
+    public int RoomId { get; set; }
     
     [JsonProperty("password")]
     public string Password { get; set; }
