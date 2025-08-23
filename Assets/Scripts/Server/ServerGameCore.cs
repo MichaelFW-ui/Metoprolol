@@ -86,15 +86,35 @@ public class ServerGameCore : MonoBehaviour
     }
 
 
-    private void HandlePlayerRegister(PlayerRegisterInfo info)
+    private void HandlePlayerRegister(ulong clientId, PlayerRegisterInfo info)
     {
+        OperationResult result;
         if (!storedInfo.TryRegister(info.PlayerId, info.Password, info.Nickname))
         {
             Debug.LogError($"[Register] 注册失败：{info.PlayerId}");
-            return;
+            result = new OperationResult
+            {
+                Success = false,
+                ErrorCode = 1,
+                Message = "Register failed",
+                RequestId = info.PlayerId
+            };
+        }
+        else
+        {
+            Debug.Log($"[Register] 注册成功：{info.PlayerId}（{info.Nickname}）");
+            result = new OperationResult
+            {
+                Success = true,
+                ErrorCode = 0,
+                Message = "Register success",
+                RequestId = info.PlayerId
+            };
         }
 
-        Debug.Log($"[Register] 注册成功：{info.PlayerId}（{info.Nickname}）");
+        result.Type = result.Success ? LobbyMessage.ServerToClient.OperationSuccess : LobbyMessage.ServerToClient.OperationFailed;
+        var json = JsonConvert.SerializeObject(result);
+        NetworkBridge.Instance.SendLobbyMessageToClient(clientId, json);
     }
 
     private void HandleReady(PlayerReadyInfo info)
@@ -192,7 +212,7 @@ public class ServerGameCore : MonoBehaviour
 
             case LobbyMessage.ClientToServer.Register:
                 var register = (PlayerRegisterInfo)message;
-                HandlePlayerRegister(register);
+                HandlePlayerRegister(clientId, register);
                 break;
 
             default:
