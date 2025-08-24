@@ -94,7 +94,7 @@ def crop_fixed_with_round_white(im: Image.Image) -> Image.Image:
     draw = ImageDraw.Draw(mask)
     draw.rounded_rectangle((0, 0, CROP_W, CROP_H), radius=RADIUS, fill=255)
 
-    white_bg = Image.new("RGBA", (CROP_W, CROP_H), (255, 255, 255, 255))
+    white_bg = Image.new("RGBA", (CROP_W, CROP_H), (245, 246, 247, 255))
     # 用 mask 把原图“扣进”白底：mask=255 取原图，否则取白色
     result = Image.composite(crop, white_bg, mask)
 
