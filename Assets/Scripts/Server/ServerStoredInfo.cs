@@ -81,19 +81,19 @@ public class ServerStoredInfo
     }
 
     // 更新玩家登录信息（昵称不可重复）
-    public bool UpdateLoginInfo(PlayerLoginInfo info)
-    {
-        if (!records.TryGetValue(info.PlayerId, out var record))
-            return false;
+    // public bool UpdateLoginInfo(PlayerLoginInfo info)
+    // {
+    //     if (!records.TryGetValue(info.PlayerId, out var record))
+    //         return false;
 
-        if (records.Values.Any(r => r.Nickname == info.Nickname && r.PlayerId != info.PlayerId))
-            return false;
+    //     if (records.Values.Any(r => r.Nickname == info.Nickname && r.PlayerId != info.PlayerId))
+    //         return false;
 
-        record.Nickname = info.Nickname;
-        record.AvatarId = info.AvatarId;
-        record.IPAddress = info.IPAddress;
-        return true;
-    }
+    //     record.Nickname = info.Nickname;
+    //     record.AvatarId = info.AvatarId;
+    //     record.IPAddress = info.IPAddress;
+    //     return true;
+    // }
 
     public void SaveGameRecord(GameRecord record)
     {
