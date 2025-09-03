@@ -91,7 +91,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
             yield return new WaitForSeconds(HeartbeatInterval);
 
             // 发送心跳到服务端
-            NetworkFacade.Instance.SendHeartbeat();
+            ClientNetworkFacade.Instance.SendHeartbeat();
 
             // 检测服务端响应超时
             if (Time.time - lastHeartbeatTime > HeartbeatTimeout)

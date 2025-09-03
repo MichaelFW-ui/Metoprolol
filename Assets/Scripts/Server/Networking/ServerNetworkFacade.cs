@@ -3,15 +3,14 @@ using UnityEngine;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-public class NetworkFacade : MonoBehaviour, IServerNetworkHandler, IClientNetworkHandler
+public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 {
-    public static NetworkFacade Instance;
+    public static ServerNetworkFacade Instance;
 
     private Dictionary<ulong, string> clientIdToPlayerId = new();
     private Dictionary<string, ulong> playerIdToClientId = new();
 
     private ServerGameCore serverCore;
-    private IClientNetworkHandler clientCore;
 
     void Awake()
     {
@@ -29,11 +28,6 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler, IClientNetwor
     public void BindServerCore(ServerGameCore core)
     {
         serverCore = core;
-    }
-
-    public void BindClientCore(IClientNetworkHandler core)
-    {
-        clientCore = core;
     }
 
     private void BindPlayer(ulong clientId, string playerId)
@@ -55,62 +49,31 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler, IClientNetwor
     {
         if (playerIdToClientId.TryGetValue(playerId, out var clientId))
         {
-            NetworkBridge.Instance.SendMjaiEventsToClient(clientId, jsonEvents);
+            ServerNetworkBridge.Instance.SendMjaiEventsToClient(clientId, jsonEvents);
         }
     }
 
     public void BroadcastMjaiEvents(List<string> jsonEvents)
     {
-        NetworkBridge.Instance.BroadcastMjaiEvents(jsonEvents);
+        ServerNetworkBridge.Instance.BroadcastMjaiEvents(jsonEvents);
     }
 
     public void SendLobbyMessage(string playerId, string lobbyJson)
     {
         if (playerIdToClientId.TryGetValue(playerId, out var clientId))
         {
-            NetworkBridge.Instance.SendLobbyMessageToClient(clientId, lobbyJson);
+            ServerNetworkBridge.Instance.SendLobbyMessageToClient(clientId, lobbyJson);
         }
     }
 
     public void BroadcastLobbyMessage(string lobbyJson)
     {
-        NetworkBridge.Instance.BroadcastLobbyMessage(lobbyJson);
-    }
-
-    public void SendLobbyMessageToServer(string lobbyJson)
-    {
-        NetworkBridge.Instance.SendLobbyMessageToServer(lobbyJson);
-    }
-
-    public void SendPlayerActionToServer(string json)
-    {
-        NetworkBridge.Instance.SendPlayerActionToServer(json);
+        ServerNetworkBridge.Instance.BroadcastLobbyMessage(lobbyJson);
     }
 
     public void SendHeartbeat(long timestamp = 0)
     {
-        NetworkBridge.Instance.SendHeartbeat(timestamp);
-    }
-
-    // ===== IClientNetworkHandler =====
-    public void OnMjaiEventsReceived(List<string> mjaiEvents)
-    {
-        clientCore?.OnMjaiEventsReceived(mjaiEvents);
-    }
-
-    public void OnLobbyMessage(string json)
-    {
-        clientCore?.OnLobbyMessage(json);
-    }
-
-    public void OnSyncTimerReceived(float timerLeft)
-    {
-        clientCore?.OnSyncTimerReceived(timerLeft);
-    }
-
-    public void OnHeartbeatReceived(long timestamp)
-    {
-        clientCore?.OnHeartbeatReceived(timestamp);
+        ServerNetworkBridge.Instance.SendHeartbeat(timestamp);
     }
 
     // ===== IServerNetworkHandler =====
@@ -167,3 +130,4 @@ public class NetworkFacade : MonoBehaviour, IServerNetworkHandler, IClientNetwor
         }
     }
 }
+
