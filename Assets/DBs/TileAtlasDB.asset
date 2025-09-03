@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe183b107feb9453bb1c5efffe3ee46a, type: 3}
+  m_Script: {fileID: 11500000, guid: c8657a42308c0426dbed9b62b33e5cfd, type: 3}
   m_Name: TileAtlasDB
   m_EditorClassIdentifier: 
   atlasTexture: {fileID: 2800000, guid: 7ced4d7678e8f46f08a0f7a7d7599027, type: 3}
