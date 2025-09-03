@@ -158,9 +158,10 @@ plan_move "$ROOT/Network/IServerNetworkHandler.cs" "$ROOT/Shared/Abstractions/IS
 plan_move "$ROOT/Interfaces/IPointsTransferRule.cs" "$ROOT/Shared/Abstractions/IPointsTransferRule.cs"
 
 # 7) Networking 实现（Client/Server 分家）
-plan_move "$ROOT/Network/NetworkBridge.cs"        "$ROOT/Client/Networking/NetworkBridge.cs"
-plan_move "$ROOT/Network/CustomNetworkManager.cs" "$ROOT/Client/Networking/CustomNetworkManager.cs"
-plan_move "$ROOT/Network/NetworkFacade.cs"        "$ROOT/Server/Networking/NetworkFacade.cs"
+plan_move "$ROOT/Network/ClientNetworkBridge.cs" "$ROOT/Client/Networking/ClientNetworkBridge.cs"
+plan_move "$ROOT/Network/ServerNetworkBridge.cs" "$ROOT/Server/Networking/ServerNetworkBridge.cs"
+plan_move "$ROOT/Network/ClientNetworkFacade.cs" "$ROOT/Client/Networking/ClientNetworkFacade.cs"
+plan_move "$ROOT/Network/ServerNetworkFacade.cs" "$ROOT/Server/Networking/ServerNetworkFacade.cs"
 
 # 8) 渲染 / 测试器
 plan_move "$ROOT/TileRendering/TileAtlasDB.cs" "$ROOT/Client/Rendering/TileAtlasDB.cs"

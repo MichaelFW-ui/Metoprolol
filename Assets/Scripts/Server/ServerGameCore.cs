@@ -111,7 +111,7 @@ public class ServerGameCore : MonoBehaviour
 
         result.Type = result.Success ? LobbyMessage.ServerToClient.OperationSuccess : LobbyMessage.ServerToClient.OperationFailed;
         var json = JsonConvert.SerializeObject(result);
-        NetworkFacade.Instance.SendLobbyMessage(info.PlayerId, json);
+        ServerNetworkFacade.Instance.SendLobbyMessage(info.PlayerId, json);
     }
 
     private void HandleReady(PlayerReadyInfo info)
@@ -166,7 +166,7 @@ public class ServerGameCore : MonoBehaviour
         };
 
         var json = JsonConvert.SerializeObject(statusUpdate);
-        NetworkFacade.Instance.BroadcastLobbyMessage(json);
+        ServerNetworkFacade.Instance.BroadcastLobbyMessage(json);
 
     }
 
@@ -228,7 +228,7 @@ public class ServerGameCore : MonoBehaviour
             yield return new WaitForSeconds(HeartbeatInterval);
             
             // 发送心跳给所有客户端
-            NetworkFacade.Instance.SendHeartbeat();
+            ServerNetworkFacade.Instance.SendHeartbeat();
             
             // 检测超时玩家
             var currentTime = Time.time;
@@ -249,7 +249,7 @@ public class ServerGameCore : MonoBehaviour
                 lastHeartbeatTimes.Remove(playerId);
 
                 HandlePlayerDisconnect(playerId);
-                NetworkFacade.Instance.RemovePlayer(playerId);
+                ServerNetworkFacade.Instance.RemovePlayer(playerId);
                 Debug.LogWarning($"[Heartbeat] 玩家 {playerId} 因心跳超时掉线");
             }
         }
@@ -269,7 +269,7 @@ public class ServerGameCore : MonoBehaviour
             };
 
             var json = JsonConvert.SerializeObject(statusUpdate);
-            NetworkFacade.Instance.BroadcastLobbyMessage(json);
+            ServerNetworkFacade.Instance.BroadcastLobbyMessage(json);
         }
 
     private void OnDestroy()
