@@ -47,7 +47,7 @@ public class LoginUIManager : MonoBehaviour
             };
 
             var json = JsonConvert.SerializeObject(info);
-            NetworkFacade.Instance.SendLobbyMessageToServer(json);
+            ClientNetworkFacade.Instance.SendLobbyMessageToServer(json);
         }
     }
 
@@ -68,7 +68,7 @@ public class LoginUIManager : MonoBehaviour
             };
 
             var json = JsonConvert.SerializeObject(info);
-            NetworkFacade.Instance.SendLobbyMessageToServer(json);
+            ClientNetworkFacade.Instance.SendLobbyMessageToServer(json);
         }
     }
 
