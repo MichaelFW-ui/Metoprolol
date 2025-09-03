@@ -1,110 +1,289 @@
 using System;
+using System.Buffers;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-public class WebSocketTransport : INetworkTransport
+
+public sealed class WebSocketTransport : INetworkTransport
 {
-    private readonly Dictionary<int, WebSocket> _clients = new();
+    // 服务器侧：clientId -> socket
+    private readonly ConcurrentDictionary<int, WebSocket> _clients = new();
+
+    // 客户端侧socket（连接到服务器）
     private ClientWebSocket _client;
+
+    // 服务器 HttpListener
     private HttpListener _listener;
-    private int _nextId = 1;
+    private Task _acceptLoopTask;
+    private int _nextId = 0;                 // 服务器给新连接分配的ID（1,2,3,...）
+
+    // 客户端保存服务器分配的本地ID（仅用于上层业务，网络收发不依赖它）
+    private int? _localClientId;
+
+    // 取消与回调
+    private CancellationTokenSource _cts;
     private TransportMessageHandler _messageHandler;
     private Action<int> _disconnectHandler;
 
-    public async void StartServer(int port)
+    // ============ 对外：注册回调 ============
+    public void RegisterHandler(TransportMessageHandler handler) => _messageHandler = handler;
+    public void RegisterDisconnectHandler(Action<int> handler) => _disconnectHandler = handler;
+
+    // ============ 对外：启动 ============
+    public void StartServer(int port)
     {
-        _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://*:{port}/");
-        _listener.Start();
-        _ = AcceptLoop();
+        EnsureCts();
+        FireAndForget(StartServerAsync(port, "localhost"), OnFaulted);
     }
 
-    private async Task AcceptLoop()
+    public void StartClient(string uri)
     {
-        while (_listener != null && _listener.IsListening)
+        EnsureCts();
+        FireAndForget(StartClientAsync(uri, _cts.Token), OnFaulted);
+    }
+
+    // ============ 对外：发送 ============
+    // 服务器：发给某个 clientId；客户端模式下忽略 clientId（不做任何事）
+    public void Send(int clientId, string message)
+    {
+        var ct = _cts?.Token ?? CancellationToken.None;
+
+        // 客户端模式：这里 Send 是给指定客户端的，不适用（避免误用）
+        if (_client is { State: WebSocketState.Open })
+            return;
+
+        if (_clients.TryGetValue(clientId, out var ws) && ws.State == WebSocketState.Open)
         {
-            var ctx = await _listener.GetContextAsync();
-            if (ctx.Request.IsWebSocketRequest)
+            var bytes = Encoding.UTF8.GetBytes(message);
+            FireAndForget(ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct), OnFaulted);
+        }
+    }
+
+    // 客户端：发给服务器
+    public void SendToServer(string message)
+    {
+        if (!(_client is { State: WebSocketState.Open })) return;
+        var ct = _cts?.Token ?? CancellationToken.None;
+        var bytes = Encoding.UTF8.GetBytes(message);
+        FireAndForget(_client.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct), OnFaulted);
+    }
+
+    // 服务器：发给一组客户端
+    public void BroadcastList(List<int> clientIds, string message)
+    {
+        var ct = _cts?.Token ?? CancellationToken.None;
+        var bytes = Encoding.UTF8.GetBytes(message);
+        foreach (var id in clientIds)
+        {
+            if (_clients.TryGetValue(id, out var ws) && ws.State == WebSocketState.Open)
             {
-                var wsCtx = await ctx.AcceptWebSocketAsync(null);
-                int id = _nextId++;
-                _clients[id] = wsCtx.WebSocket;
-                _ = ReceiveLoop(id, wsCtx.WebSocket);
-            }
-            else
-            {
-                ctx.Response.StatusCode = 400;
-                ctx.Response.Close();
+                FireAndForget(ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct), OnFaulted);
             }
         }
     }
 
-    public async void StartClient(string uri)
+    // 服务器：广播给所有客户端
+    public void Broadcast(string message)
     {
-        _client = new ClientWebSocket();
-        await _client.ConnectAsync(new Uri(uri), CancellationToken.None);
-        _ = ReceiveLoop(0, _client);
+        var ct = _cts?.Token ?? CancellationToken.None;
+        var bytes = Encoding.UTF8.GetBytes(message);
+        foreach (var kv in _clients)
+        {
+            var ws = kv.Value;
+            if (ws.State == WebSocketState.Open)
+            {
+                FireAndForget(ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, ct), OnFaulted);
+            }
+        }
     }
 
-    private async Task ReceiveLoop(int id, WebSocket socket)
+    // ============ 内部：服务端实现 ============
+    private async Task StartServerAsync(int port, string host)
     {
-        var buffer = new byte[4096];
-        while (socket.State == WebSocketState.Open)
+        if (_listener != null) throw new InvalidOperationException("Server already started.");
+        _listener = new HttpListener();
+        _listener.Prefixes.Add($"http://{host}:{port}/"); // 如需对外：改成 "+"，注意系统权限
+        _listener.Start();
+        _acceptLoopTask = AcceptLoopAsync(_cts.Token);
+        await Task.CompletedTask;
+    }
+
+    private async Task AcceptLoopAsync(CancellationToken ct)
+    {
+        while (_listener != null && _listener.IsListening && !ct.IsCancellationRequested)
         {
-            var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
-            if (result.MessageType == WebSocketMessageType.Close)
+            HttpListenerContext ctx = null;
+            try
             {
-                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
-                if (_clients.ContainsKey(id))
-                {
-                    _clients.Remove(id);
-                }
-                _disconnectHandler?.Invoke(id);
+                ctx = await _listener.GetContextAsync();
             }
-            else
+            catch (HttpListenerException) { break; }
+            catch (ObjectDisposedException) { break; }
+            catch (Exception) when (ct.IsCancellationRequested) { break; }
+
+            if (ctx == null) continue;
+
+            if (!ctx.Request.IsWebSocketRequest)
             {
-                var msg = Encoding.UTF8.GetString(buffer, 0, result.Count);
+                ctx.Response.StatusCode = 400;
+                try { ctx.Response.Close(); } catch { }
+                continue;
+            }
+
+            try
+            {
+                var wsCtx = await ctx.AcceptWebSocketAsync(null);
+                int id = Interlocked.Increment(ref _nextId); // 1,2,3...
+                var socket = wsCtx.WebSocket;
+                _clients[id] = socket;
+
+                // 握手：分配ID
+                var hello = Encoding.UTF8.GetBytes($"SYS:ASSIGN_ID:{id}");
+                await socket.SendAsync(new ArraySegment<byte>(hello), WebSocketMessageType.Text, true, ct);
+
+                // 后台收消息
+                FireAndForget(ReceiveLoopAsync(id, socket, ct), OnFaulted);
+            }
+            catch (Exception ex)
+            {
+                ctx.Response.StatusCode = 500;
+                try
+                {
+                    var payload = Encoding.UTF8.GetBytes(ex.Message);
+                    await ctx.Response.OutputStream.WriteAsync(payload, 0, payload.Length);
+                }
+                catch { }
+                try { ctx.Response.Close(); } catch { }
+            }
+        }
+    }
+
+    // ============ 内部：客户端实现 ============
+    private async Task StartClientAsync(string uri, CancellationToken ct)
+    {
+        if (_client != null) throw new InvalidOperationException("Client already started.");
+        _client = new ClientWebSocket();
+        await _client.ConnectAsync(new Uri(uri), ct);
+
+        // 客户端收消息（id=0 只表示“这条 ReceiveLoop 是客户端侧”）
+        FireAndForget(ReceiveLoopAsync(0, _client, ct), OnFaulted);
+    }
+
+    // ============ 公共：接收循环（客户端/服务器共用） ============
+    private async Task ReceiveLoopAsync(int id, WebSocket socket, CancellationToken ct)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(8192);
+        try
+        {
+            while (socket.State == WebSocketState.Open && !ct.IsCancellationRequested)
+            {
+                using var ms = new MemoryStream();
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
+
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        await CloseAndNotifyAsync(id, socket);
+                        return;
+                    }
+
+                    if (result.Count > 0) ms.Write(buffer, 0, result.Count);
+                } while (!result.EndOfMessage);
+
+                var msg = Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length);
+
+                // 系统握手：客户端拿到服务器分配的ID
+                if (msg.StartsWith("SYS:ASSIGN_ID:", StringComparison.Ordinal))
+                {
+                    if (int.TryParse(msg.Substring("SYS:ASSIGN_ID:".Length), out var assigned))
+                        _localClientId = assigned;
+                    continue;
+                }
+
+                // 上层回调：服务器收到的 senderId = 对方客户端ID；客户端收到的 senderId = 0（来自服务器）
                 _messageHandler?.Invoke(id, msg);
             }
         }
-    }
-
-    public async void Send(int clientId, string message)
-    {
-        var bytes = Encoding.UTF8.GetBytes(message);
-        if (_client != null && _client.State == WebSocketState.Open)
+        catch (OperationCanceledException) { /* shutting down */ }
+        catch (WebSocketException) { await CloseAndNotifyAsync(id, socket); }
+        catch (Exception) { await CloseAndNotifyAsync(id, socket); }
+        finally
         {
-            await _client.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
-        }
-        else if (_clients.TryGetValue(clientId, out var ws))
-        {
-            await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
-    public async void Broadcast(string message)
+    private async Task CloseAndNotifyAsync(int id, WebSocket socket)
     {
-        var bytes = Encoding.UTF8.GetBytes(message);
-        foreach (var ws in _clients.Values)
+        try
         {
-            if (ws.State == WebSocketState.Open)
+            if (socket.State == WebSocketState.Open)
+                await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, string.Empty, CancellationToken.None);
+        }
+        catch { /* ignore */ }
+
+        if (id != 0) _clients.TryRemove(id, out _); // 服务器模式，移除断开客户端
+        _disconnectHandler?.Invoke(id);
+    }
+
+    // ============ 清理 ============
+    public async ValueTask DisposeAsync()
+    {
+        _cts?.Cancel();
+
+        // 关客户端
+        if (_client != null)
+        {
+            try { await _client.CloseAsync(WebSocketCloseStatus.NormalClosure, "dispose", CancellationToken.None); } catch { }
+            _client.Dispose();
+            _client = null;
+        }
+
+        // 关服务器
+        if (_listener != null)
+        {
+            try { _listener.Stop(); } catch { }
+            try { _listener.Close(); } catch { }
+            _listener = null;
+            if (_acceptLoopTask != null)
             {
-                await ws.SendAsync(new ArraySegment<byte>(bytes), WebSocketMessageType.Text, true, CancellationToken.None);
+                try { await _acceptLoopTask; } catch { }
+                _acceptLoopTask = null;
             }
         }
+
+        foreach (var kv in _clients)
+        {
+            try { await kv.Value.CloseAsync(WebSocketCloseStatus.NormalClosure, "dispose", CancellationToken.None); } catch { }
+        }
+        _clients.Clear();
+
+        _cts?.Dispose();
+        _cts = null;
     }
 
-    public void RegisterHandler(TransportMessageHandler handler)
+    // ============ 小工具 ============
+    private void EnsureCts() => _cts ??= new CancellationTokenSource();
+
+    private static void FireAndForget(Task task, Action<Exception> onFaulted)
     {
-        _messageHandler = handler;
+        task.ContinueWith(t =>
+        {
+            if (t.Exception != null) onFaulted?.Invoke(t.Exception.Flatten());
+        }, TaskContinuationOptions.OnlyOnFaulted);
     }
 
-    public void RegisterDisconnectHandler(Action<int> handler)
+    private static void OnFaulted(Exception ex)
     {
-        _disconnectHandler = handler;
+        // TODO: 替换成你的日志系统
+        Console.Error.WriteLine("[WebSocketTransport] " + ex);
     }
 }

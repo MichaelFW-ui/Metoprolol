@@ -28,8 +28,16 @@ public class ClientNetworkBridge : MonoBehaviour
     public void BindFacade(ClientNetworkFacade f)
     {
         facade = f;
-        transport.RegisterDisconnectHandler(_ => { });
-        transport.StartClient("ws://localhost:7777");
+        // transport.RegisterDisconnectHandler(_ => { });
+        // transport.StartClient("ws://localhost:7777");
+
+        var transport = new WebSocketTransport();
+        // transport.RegisterHandler((_, msg) => UnityEngine.Debug.Log("S2C " + msg));
+        transport.StartClient("ws://localhost:7070/");
+
+        // 给服务器发
+        transport.SendToServer("C2S:Hello");
+
     }
 
     private void HandleMessage(int clientId, string message)

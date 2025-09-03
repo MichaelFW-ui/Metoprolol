@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEngine;
 using Network.Messages;
+using System;
 
 public class ServerNetworkBridge : MonoBehaviour
 {
@@ -29,7 +30,15 @@ public class ServerNetworkBridge : MonoBehaviour
     public void BindFacade(ServerNetworkFacade f)
     {
         facade = f;
+        // transport.StartServer(7777);
+        // transport.RegisterHandler((id, msg) =>
+        // {
+        //     Console.WriteLine($"[{id}] {msg}");
+        //     transport.Send(id, "S2C:Ack");
+        // });
+        // transport.RegisterDisconnectHandler(id => Console.WriteLine($"Disconnected {id}"));
         transport.StartServer(7777);
+
     }
 
     private void HandleMessage(int clientId, string message)
