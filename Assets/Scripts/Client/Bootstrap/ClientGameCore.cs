@@ -58,11 +58,11 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         var message = LobbyMessage.Parse(json);
 
 
-        if (loginHandler != null && loginHandler.CanHandle(message))
+        if (clientState == ClientGameState.InLogin && loginHandler != null && loginHandler.CanHandle(message))
         {
             loginHandler.Handle(message);
         }
-        else if (lobbyHandler != null && lobbyHandler.CanHandle(message))
+        else if (clientState == ClientGameState.InLobby && lobbyHandler != null && lobbyHandler.CanHandle(message))
         {
             lobbyHandler.Handle(message);
         }

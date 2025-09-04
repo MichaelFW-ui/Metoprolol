@@ -77,11 +77,11 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     }
 
     // ===== IServerNetworkHandler =====
-    public void OnPlayerAction(ulong clientId, string json)
+    public void OnMjaiEvents(ulong clientId, string mjai)
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
         {
-            serverCore.OnPlayerAction(playerId, json);
+            serverCore.OnMjaiEvents(playerId, mjai);
         }
     }
 

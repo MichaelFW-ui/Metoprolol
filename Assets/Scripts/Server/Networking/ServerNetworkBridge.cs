@@ -46,8 +46,8 @@ public class ServerNetworkBridge : MonoBehaviour
         var msg = JsonConvert.DeserializeObject<NetworkMessage>(message);
         switch (msg.Type)
         {
-            case NetworkMessageType.PlayerAction:
-                facade?.OnPlayerAction((ulong)clientId, msg.Payload);
+            case NetworkMessageType.MjaiEvents:
+                facade?.OnMjaiEvents((ulong)clientId, msg.Payload);
                 break;
             case NetworkMessageType.Lobby:
                 facade?.OnLobbyMessage((ulong)clientId, msg.Payload);
