@@ -1,14 +1,18 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
-using Network.Messages;
+using Networking.Protocol;
 
 public class ClientNetworkBridge : MonoBehaviour
 {
     public static ClientNetworkBridge Instance;
 
-    private INetworkTransport transport;
+    private WebSocketTransport transport;
     private ClientNetworkFacade facade;
+    private MessageRouter router;
 
     void Awake()
     {
@@ -17,7 +21,9 @@ public class ClientNetworkBridge : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
             transport = new WebSocketTransport();
-            transport.RegisterHandler(HandleMessage);
+            router = new MessageRouter();
+            transport.RegisterHandler(async (id, msg) =>
+                await router.OnRawMessageAsync(id, msg, CancellationToken.None));
         }
         else
         {
@@ -28,60 +34,54 @@ public class ClientNetworkBridge : MonoBehaviour
     public void BindFacade(ClientNetworkFacade f)
     {
         facade = f;
-        // transport.RegisterDisconnectHandler(_ => { });
-        // transport.StartClient("ws://localhost:7777");
-
-        var transport = new WebSocketTransport();
-        // transport.RegisterHandler((_, msg) => UnityEngine.Debug.Log("S2C " + msg));
+        router.Register(new ClientLobbyHandler(f));
+        router.Register(new ClientMjaiHandler(f));
+        router.Register(new ClientHeartbeatHandler(f));
         transport.StartClient("ws://localhost:7070/");
-
-        // 给服务器发
-        transport.SendToServer("C2S:Hello");
-
     }
 
-    private void HandleMessage(int clientId, string message)
+    public void RegisterHandler(IMessageHandler handler)
     {
-        var msg = JsonConvert.DeserializeObject<NetworkMessage>(message);
-        switch (msg.Type)
-        {
-            case NetworkMessageType.MjaiEvents:
-                var events = JsonConvert.DeserializeObject<List<string>>(msg.Payload);
-                facade?.OnMjaiEventsReceived(events);
-                break;
-            case NetworkMessageType.Lobby:
-                facade?.OnLobbyMessage(msg.Payload);
-                break;
-            case NetworkMessageType.SyncTimer:
-                if (float.TryParse(msg.Payload, out var timer))
-                {
-                    facade?.OnSyncTimerReceived(timer);
-                }
-                break;
-            case NetworkMessageType.Heartbeat:
-                if (long.TryParse(msg.Payload, out var ts))
-                {
-                    facade?.OnHeartbeatReceived(ts);
-                }
-                break;
-        }
+        router.Register(handler);
     }
 
     public void SendPlayerActionToServer(string json)
     {
-        var msg = new NetworkMessage { Type = NetworkMessageType.MjaiEvents, Payload = json };
-        transport.Send(0, JsonConvert.SerializeObject(msg));
+        var env = new Envelope
+        {
+            Ver = 1,
+            Type = MsgType.Request,
+            Route = "mjai/events",
+            RequestId = Guid.NewGuid().ToString("N"),
+            Payload = JToken.Parse(json)
+        };
+        transport.SendToServer(JsonConvert.SerializeObject(env));
     }
 
     public void SendLobbyMessageToServer(string lobbyJson)
     {
-        var msg = new NetworkMessage { Type = NetworkMessageType.Lobby, Payload = lobbyJson };
-        transport.Send(0, JsonConvert.SerializeObject(msg));
+        try
+        {
+            var env = JsonConvert.DeserializeObject<Envelope>(lobbyJson);
+            if (env == null) return;
+            transport.SendToServer(JsonConvert.SerializeObject(env));
+        }
+        catch
+        {
+            // Drop non-conforming packets
+        }
     }
 
     public void SendHeartbeat(long timestamp = 0)
     {
-        var msg = new NetworkMessage { Type = NetworkMessageType.Heartbeat, Payload = timestamp.ToString() };
-        transport.Send(0, JsonConvert.SerializeObject(msg));
+        var env = new Envelope
+        {
+            Ver = 1,
+            Type = MsgType.Event,
+            Route = "sys/heartbeat",
+            Payload = timestamp
+        };
+        transport.SendToServer(JsonConvert.SerializeObject(env));
     }
 }
+
