@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Networking.Protocol
+{
+    public interface IMessageHandler
+    {
+        IEnumerable<string> Routes { get; }
+        Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct);
+    }
+
+    public sealed class MessageRouter
+    {
+        private readonly Dictionary<string, List<IMessageHandler>> _handlers = new();
+        private readonly ConcurrentDictionary<string, TaskCompletionSource<Envelope>> _pending = new();
+
+        public void Register(IMessageHandler handler)
+        {
+            foreach (var r in handler.Routes)
+            {
+                if (!_handlers.TryGetValue(r, out var list))
+                    _handlers[r] = list = new List<IMessageHandler>();
+                list.Add(handler);
+            }
+        }
+
+        public Task<Envelope> SendRequestAsync(
+            WebSocketTransport transport, string route, object payload,
+            TimeSpan timeout, CancellationToken ct,
+            bool toServer = true, int clientId = 0)
+        {
+            var req = new Envelope
+            {
+                Ver = 1,
+                Type = MsgType.Request,
+                Route = route,
+                RequestId = Guid.NewGuid().ToString("N"),
+                Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Payload = payload is JToken jt ? jt : JToken.FromObject(payload)
+            };
+
+            var tcs = new TaskCompletionSource<Envelope>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _pending[req.RequestId] = tcs;
+
+            var json = JsonConvert.SerializeObject(req);
+            if (toServer) transport.SendToServer(json); else transport.Send(clientId, json);
+
+            _ = Task.Run(async () =>
+            {
+                try { await Task.Delay(timeout, ct); } catch { }
+                if (!tcs.Task.IsCompleted)
+                {
+                    _pending.TryRemove(req.RequestId, out _);
+                    tcs.TrySetResult(new Envelope
+                    {
+                        Type = MsgType.Response,
+                        Route = route,
+                        RequestId = req.RequestId,
+                        Ok = false,
+                        Err = new ErrObj { Code = "Timeout", Msg = "Request timeout" }
+                    });
+                }
+            }, ct);
+
+            return tcs.Task;
+        }
+
+        public async Task OnRawMessageAsync(int senderId, string json, CancellationToken ct)
+        {
+            Envelope env;
+            try
+            {
+                env = JsonConvert.DeserializeObject<Envelope>(json);
+            }
+            catch
+            {
+                // Drop non-conforming packets
+                return;
+            }
+
+            switch (env.Type)
+            {
+                case MsgType.Response:
+                    if (!string.IsNullOrEmpty(env.RequestId) && _pending.TryRemove(env.RequestId, out var tcs))
+                        tcs.TrySetResult(env);
+                    break;
+
+                case MsgType.Request:
+                case MsgType.Event:
+                    if (_handlers.TryGetValue(env.Route ?? string.Empty, out var hs))
+                    {
+                        foreach (var h in hs)
+                        {
+                            var handled = await h.HandleAsync(senderId, env, ct);
+                            if (handled) break;
+                        }
+                    }
+                    break;
+            }
+        }
+
+        public static void Reply(WebSocketTransport transport, int targetId, Envelope req, object payloadOrErr, bool ok)
+        {
+            var resp = new Envelope
+            {
+                Ver = req.Ver,
+                Type = MsgType.Response,
+                Route = req.Route,
+                RequestId = req.RequestId,
+                Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Ok = ok,
+                Payload = ok ? (payloadOrErr is JToken jt ? jt : JToken.FromObject(payloadOrErr)) : null,
+                Err = ok ? null : (payloadOrErr as ErrObj ?? new ErrObj { Code = "Error", Msg = payloadOrErr?.ToString() ?? string.Empty })
+            };
+            var json = JsonConvert.SerializeObject(resp);
+            if (targetId == 0) transport.SendToServer(json); else transport.Send(targetId, json);
+        }
+    }
+}
+
