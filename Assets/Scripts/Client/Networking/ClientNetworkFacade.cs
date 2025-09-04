@@ -43,22 +43,22 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     // ===== IClientNetworkHandler =====
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
-        clientCore?.OnMjaiEventsReceived(mjaiEvents);
+        var events = new List<string>(mjaiEvents);
+        MainThreadDispatcher.Post(() => clientCore?.OnMjaiEventsReceived(events));
     }
 
     public void OnLobbyMessage(string json)
     {
-        clientCore?.OnLobbyMessage(json);
+        MainThreadDispatcher.Post(() => clientCore?.OnLobbyMessage(json));
     }
 
     public void OnSyncTimerReceived(float timerLeft)
     {
-        clientCore?.OnSyncTimerReceived(timerLeft);
+        MainThreadDispatcher.Post(() => clientCore?.OnSyncTimerReceived(timerLeft));
     }
 
     public void OnHeartbeatReceived(long timestamp)
     {
-        clientCore?.OnHeartbeatReceived(timestamp);
+        MainThreadDispatcher.Post(() => clientCore?.OnHeartbeatReceived(timestamp));
     }
 }
-
