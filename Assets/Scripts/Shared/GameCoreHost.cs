@@ -23,6 +23,8 @@ public class GameCoreHost : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
+            gameObject.AddComponent<MainThreadDispatcher>();
+
 #if UNITY_SERVER
             GameObject facadeGo = new GameObject("ServerNetworkFacade");
             var facade = facadeGo.AddComponent<ServerNetworkFacade>();
