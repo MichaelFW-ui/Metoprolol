@@ -171,7 +171,7 @@ public class ServerGameCore : MonoBehaviour
     }
 
 
-    public void OnPlayerAction(string playerId, string json)
+    public void OnMjaiEvents(string playerId, string json)
     {
         // Debug.Log($"[PlayerAction] {playerId}: {json}");
         // TODO: parse json and apply to game state

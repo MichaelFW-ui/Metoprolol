@@ -9,14 +9,19 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-
-public sealed class WebSocketTransport : INetworkTransport
+public sealed class WebSocketTransport : INetworkTransport, IAsyncDisposable
 {
     // 服务器侧：clientId -> socket
     private readonly ConcurrentDictionary<int, WebSocket> _clients = new();
 
+    // 服务器侧：clientId -> 最近活跃时间（任意业务消息 / PONG / PING 都算活跃）
+    private readonly ConcurrentDictionary<int, DateTime> _lastSeen = new();
+
     // 客户端侧socket（连接到服务器）
     private ClientWebSocket _client;
+
+    // 客户端与服务器最近活跃时间（客户端本地）
+    private DateTime _clientLastSeen = DateTime.MinValue;
 
     // 服务器 HttpListener
     private HttpListener _listener;
@@ -30,6 +35,12 @@ public sealed class WebSocketTransport : INetworkTransport
     private CancellationTokenSource _cts;
     private TransportMessageHandler _messageHandler;
     private Action<int> _disconnectHandler;
+
+    // 心跳配置与任务
+    private static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(5);   // 无活跃多久后尝试发PING
+    private static readonly TimeSpan HeartbeatTimeout  = TimeSpan.FromSeconds(18);  // 判定掉线阈值（建议 >= 3×Interval）
+    private Task _serverHeartbeatTask;
+    private Task _clientHeartbeatTask;
 
     // ============ 对外：注册回调 ============
     public void RegisterHandler(TransportMessageHandler handler) => _messageHandler = handler;
@@ -111,6 +122,10 @@ public sealed class WebSocketTransport : INetworkTransport
         _listener.Prefixes.Add($"http://{host}:{port}/"); // 如需对外：改成 "+"，注意系统权限
         _listener.Start();
         _acceptLoopTask = AcceptLoopAsync(_cts.Token);
+
+        // 启动服务器心跳循环
+        _serverHeartbeatTask = ServerHeartbeatLoopAsync(_cts.Token);
+
         await Task.CompletedTask;
     }
 
@@ -138,10 +153,14 @@ public sealed class WebSocketTransport : INetworkTransport
 
             try
             {
+                // 注意：有的框架有 keepAliveInterval 重载，这里使用最通用的重载避免编译差异
                 var wsCtx = await ctx.AcceptWebSocketAsync(null);
                 int id = Interlocked.Increment(ref _nextId); // 1,2,3...
                 var socket = wsCtx.WebSocket;
                 _clients[id] = socket;
+
+                // 初始化活跃时间
+                _lastSeen[id] = DateTime.UtcNow;
 
                 // 握手：分配ID
                 var hello = Encoding.UTF8.GetBytes($"SYS:ASSIGN_ID:{id}");
@@ -169,10 +188,19 @@ public sealed class WebSocketTransport : INetworkTransport
     {
         if (_client != null) throw new InvalidOperationException("Client already started.");
         _client = new ClientWebSocket();
+
+        // 底层 KeepAlive（WS Ping），作为兜底
+        _client.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+
         await _client.ConnectAsync(new Uri(uri), ct);
+
+        _clientLastSeen = DateTime.UtcNow;
 
         // 客户端收消息（id=0 只表示“这条 ReceiveLoop 是客户端侧”）
         FireAndForget(ReceiveLoopAsync(0, _client, ct), OnFaulted);
+
+        // 启动客户端心跳循环
+        _clientHeartbeatTask = ClientHeartbeatLoopAsync(ct);
     }
 
     // ============ 公共：接收循环（客户端/服务器共用） ============
@@ -205,8 +233,29 @@ public sealed class WebSocketTransport : INetworkTransport
                 {
                     if (int.TryParse(msg.Substring("SYS:ASSIGN_ID:".Length), out var assigned))
                         _localClientId = assigned;
+                    // 收到系统消息也算活跃
+                    TouchAlive(id);
                     continue;
                 }
+
+                // === 心跳控制帧处理 ===
+                if (msg == "SYS:PING")
+                {
+                    // 收到对端PING，立即回PONG
+                    var pong = Encoding.UTF8.GetBytes("SYS:PONG");
+                    await socket.SendAsync(new ArraySegment<byte>(pong), WebSocketMessageType.Text, true, ct);
+                    TouchAlive(id);
+                    continue;
+                }
+                if (msg == "SYS:PONG")
+                {
+                    // 收到PONG，刷新活跃
+                    TouchAlive(id);
+                    continue;
+                }
+
+                // 业务消息：刷新活跃时间
+                TouchAlive(id);
 
                 // 上层回调：服务器收到的 senderId = 对方客户端ID；客户端收到的 senderId = 0（来自服务器）
                 _messageHandler?.Invoke(id, msg);
@@ -221,6 +270,99 @@ public sealed class WebSocketTransport : INetworkTransport
         }
     }
 
+    private void TouchAlive(int id)
+    {
+        var now = DateTime.UtcNow;
+        if (id == 0)
+        {
+            // 客户端侧：与服务器的活跃
+            _clientLastSeen = now;
+        }
+        else
+        {
+            // 服务器侧：记录对应客户端活跃
+            _lastSeen[id] = now;
+        }
+    }
+
+    // ============ 心跳循环 ============
+    private async Task ServerHeartbeatLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var now = DateTime.UtcNow;
+
+                foreach (var kv in _clients)
+                {
+                    int id = kv.Key;
+                    var ws = kv.Value;
+
+                    if (ws.State != WebSocketState.Open) continue;
+
+                    var seen = _lastSeen.TryGetValue(id, out var t) ? t : DateTime.MinValue;
+
+                    // 超时裁决
+                    if (now - seen > HeartbeatTimeout)
+                    {
+                        FireAndForget(CloseAndNotifyAsync(id, ws), OnFaulted);
+                        continue;
+                    }
+
+                    // 节流：仅在一段时间无活跃时才发PING
+                    if (now - seen >= HeartbeatInterval)
+                    {
+                        var ping = Encoding.UTF8.GetBytes("SYS:PING");
+                        FireAndForget(ws.SendAsync(new ArraySegment<byte>(ping),
+                                                   WebSocketMessageType.Text, true, ct), OnFaulted);
+                    }
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task ClientHeartbeatLoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                if (_client is { State: WebSocketState.Open })
+                {
+                    var now = DateTime.UtcNow;
+
+                    // 超时裁决
+                    if (now - _clientLastSeen > HeartbeatTimeout)
+                    {
+                        try
+                        {
+                            await _client.CloseAsync(WebSocketCloseStatus.NormalClosure, "heartbeat timeout", CancellationToken.None);
+                        }
+                        catch { /* ignore */ }
+
+                        _disconnectHandler?.Invoke(0);
+                        break;
+                    }
+
+                    // 节流：无活跃超 Interval 才发 PING
+                    if (now - _clientLastSeen >= HeartbeatInterval)
+                    {
+                        var ping = Encoding.UTF8.GetBytes("SYS:PING");
+                        FireAndForget(_client.SendAsync(new ArraySegment<byte>(ping),
+                                                        WebSocketMessageType.Text, true, ct), OnFaulted);
+                    }
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(500), ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
     private async Task CloseAndNotifyAsync(int id, WebSocket socket)
     {
         try
@@ -230,7 +372,11 @@ public sealed class WebSocketTransport : INetworkTransport
         }
         catch { /* ignore */ }
 
-        if (id != 0) _clients.TryRemove(id, out _); // 服务器模式，移除断开客户端
+        if (id != 0)
+        {
+            _clients.TryRemove(id, out _);
+            _lastSeen.TryRemove(id, out _);
+        }
         _disconnectHandler?.Invoke(id);
     }
 
@@ -265,6 +411,19 @@ public sealed class WebSocketTransport : INetworkTransport
             try { await kv.Value.CloseAsync(WebSocketCloseStatus.NormalClosure, "dispose", CancellationToken.None); } catch { }
         }
         _clients.Clear();
+        _lastSeen.Clear();
+
+        // 等待心跳循环退出
+        if (_serverHeartbeatTask != null)
+        {
+            try { await _serverHeartbeatTask; } catch { }
+            _serverHeartbeatTask = null;
+        }
+        if (_clientHeartbeatTask != null)
+        {
+            try { await _clientHeartbeatTask; } catch { }
+            _clientHeartbeatTask = null;
+        }
 
         _cts?.Dispose();
         _cts = null;

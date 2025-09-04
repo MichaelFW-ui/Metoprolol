@@ -69,7 +69,7 @@ public class ClientNetworkBridge : MonoBehaviour
 
     public void SendPlayerActionToServer(string json)
     {
-        var msg = new NetworkMessage { Type = NetworkMessageType.PlayerAction, Payload = json };
+        var msg = new NetworkMessage { Type = NetworkMessageType.MjaiEvents, Payload = json };
         transport.Send(0, JsonConvert.SerializeObject(msg));
     }
 

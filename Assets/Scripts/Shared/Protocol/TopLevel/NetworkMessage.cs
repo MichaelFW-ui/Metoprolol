@@ -4,7 +4,6 @@ namespace Network.Messages
 {
     public enum NetworkMessageType
     {
-        PlayerAction,
         Lobby,
         MjaiEvents,
         SyncTimer,
