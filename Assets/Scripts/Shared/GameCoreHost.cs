@@ -28,8 +28,8 @@ public class GameCoreHost : MonoBehaviour
 #if UNITY_SERVER
             GameObject facadeGo = new GameObject("ServerNetworkFacade");
             var facade = facadeGo.AddComponent<ServerNetworkFacade>();
-            GameObject bridgeGo = new GameObject("ServerNetworkBridge");
-            var bridge = bridgeGo.AddComponent<ServerNetworkBridge>();
+            GameObject bridgeGo = new GameObject("ServerTransportHost");
+            var bridge = bridgeGo.AddComponent<ServerTransportHost>();
 
             GameObject go = new GameObject("ServerCore");
             serverCore = go.AddComponent<ServerGameCore>();
@@ -38,8 +38,8 @@ public class GameCoreHost : MonoBehaviour
 #else
             GameObject facadeGo = new GameObject("ClientNetworkFacade");
             facadeGo.AddComponent<ClientNetworkFacade>();
-            GameObject bridgeGo = new GameObject("ClientNetworkBridge");
-            var bridge = bridgeGo.AddComponent<ClientNetworkBridge>();
+            GameObject bridgeGo = new GameObject("ClientTransportHost");
+            var bridge = bridgeGo.AddComponent<ClientTransportHost>();
 
             GameObject go = new GameObject("ClientCore");
             clientCore = go.AddComponent<ClientGameCore>();
@@ -49,7 +49,7 @@ public class GameCoreHost : MonoBehaviour
 
 #if !UNITY_SERVER
             // 创建客户端消息处理模块
-            new GameObject("ClientInGame").AddComponent<ClientInGame>();
+            // new GameObject("ClientInGame").AddComponent<ClientInGame>();
 
 #endif
         }

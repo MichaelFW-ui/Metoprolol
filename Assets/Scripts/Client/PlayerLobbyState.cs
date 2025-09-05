@@ -24,24 +24,23 @@ public class PlayerLobbyState
         IPAddress = NetworkUtil.GetLocalIPAddress(); // 可通过 System.Net 实现
         Debug.Log($"[Lobby] 初始化玩家: {PlayerId}, 昵称: {Nickname}, IP: {IPAddress}");
 
-        MainThreadDispatcher.Post(async () =>
-        {
-            try
-            {
-                await SendLoginToServer();
-            }
-            catch (Exception ex)
-            {
-                Debug.LogException(ex);
-            }
-        });
+        // MainThreadDispatcher.Post(async () =>
+        // {
+        //     try
+        //     {
+        //         // await SendLoginToServer();
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         Debug.LogException(ex);
+        //     }
+        // });
     }
-    private async Task SendLoginToServer()
-    {
-        var api = ClientNetworkFacade.Instance.Api;
-        var req = new LoginReq { Account = PlayerId, Password = PasswordInput };
-        await api.RequestAsync<LoginReq, PlayerProfileDto>(RoutesDefs.Lobby.Login, req,
-            TimeSpan.FromSeconds(5), CancellationToken.None);
-    }
+    // private async Task SendLoginToServer()
+    // {
+        // var api = ClientNetworkFacade.Instance.Api;
+        // var req = new LoginReq { Account = PlayerId, Password = PasswordInput };
+        // await api.RequestAsync<LoginReq, PlayerProfileDto>(RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+    // }
 
 }

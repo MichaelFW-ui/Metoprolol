@@ -28,5 +28,12 @@ namespace Networking.Protocol
             }
             return (false, default, env.Err);
         }
+
+        // Fire-and-forget event publish to server
+        public Task PublishAsync<TPayload>(string route, TPayload payload, CancellationToken ct = default)
+        {
+            MessageRouter.SendEventToServer(transport, route, payload);
+            return Task.CompletedTask;
+        }
     }
 }

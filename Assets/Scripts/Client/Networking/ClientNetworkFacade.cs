@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
+using Newtonsoft.Json.Linq;
 
 public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
 {
@@ -28,12 +29,13 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
 
     public void SendPlayerActionToServer(string json)
     {
-        ClientNetworkBridge.Instance.SendPlayerActionToServer(json);
+        // 玩家动作作为事件上报到服务器
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.Events.Mjai, JToken.Parse(json));
     }
 
     public void SendHeartbeat(long timestamp = 0)
     {
-        ClientNetworkBridge.Instance.SendHeartbeat(timestamp);
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.Events.Heartbeat, timestamp);
     }
 
     // ===== IClientNetworkHandler =====
@@ -44,7 +46,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     }
 
 
-    public RouterClient Api => ClientNetworkBridge.Instance.Api;
+    public RouterClient Api => ClientTransportHost.Instance.Api;
 
     public void OnSyncTimerReceived(float timerLeft)
     {
@@ -59,5 +61,13 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     public void OnPlayerStatusReceived(PlayerStatusDto status)
     {
         MainThreadDispatcher.Post(() => clientCore?.OnPlayerStatusReceived(status));
+    }
+
+    // 由 Facade 统一注册客户端 Handler
+    public void RegisterHandlers(MessageRouter router)
+    {
+        router.Register(new ClientMjaiHandler(this));
+        router.Register(new ClientHeartbeatHandler(this));
+        router.Register(new ClientPlayerStatusHandler(this));
     }
 }

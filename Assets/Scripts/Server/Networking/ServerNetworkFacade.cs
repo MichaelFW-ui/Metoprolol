@@ -4,6 +4,7 @@ using UnityEngine;
 using Networking.Protocol;
 using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 
 
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
@@ -52,23 +53,23 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         if (playerIdToClientId.TryGetValue(playerId, out var clientId))
         {
-            ServerNetworkBridge.Instance.SendMjaiEventsToClient(clientId, jsonEvents);
+            ServerTransportHost.Instance.SendEventToClient(clientId, RoutesDefs.Events.Mjai, JArray.FromObject(jsonEvents));
         }
     }
 
     public void BroadcastMjaiEvents(List<string> jsonEvents)
     {
-        ServerNetworkBridge.Instance.BroadcastMjaiEvents(jsonEvents);
+        ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.Mjai, JArray.FromObject(jsonEvents));
     }
 
     public void SendHeartbeat(long timestamp = 0)
     {
-        ServerNetworkBridge.Instance.SendHeartbeat(timestamp);
+        ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.Heartbeat, timestamp);
     }
 
     public void BroadcastPlayerStatus(PlayerStatusDto status)
     {
-        ServerNetworkBridge.Instance.BroadcastPlayerStatus(status);
+        ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.PlayerStatus, JToken.FromObject(status));
     }
 
     public RegisterResp Register(RegisterReq req)
@@ -153,6 +154,13 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
     }
 
-    
+    // 由 Facade 统一注册服务器 Handler
+    public void RegisterHandlers(MessageRouter router, WebSocketTransport transport)
+    {
+        router.Register(new MjaiEventsHandler(this));
+        router.Register(new HeartbeatHandler(this));
+        router.Register(new CreateRoomHandler(this, transport));
+        router.Register(new RegisterHandler(this, transport));
+        router.Register(new LoginHandler(this, transport));
+    }
 }
-
