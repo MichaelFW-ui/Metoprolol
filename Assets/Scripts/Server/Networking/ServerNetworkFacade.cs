@@ -90,7 +90,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         // 3b) 如果只有同步创建：
         var message = serverCore.CreateRoom(clientIdToPlayerId[(ulong)ownerClientId]);
 
-        // 4) 返回 DTO（Handler 会打包成统一 ResultDto）
+        // 4) 返回 DTO（Handler 会写入 Envelope）
         // 临时实现 - 待 ServerGameCore.CreateRoom 实现后替换
         return await Task.FromResult(new RoomCreateResp {
             RoomId = "temp-room-id",
