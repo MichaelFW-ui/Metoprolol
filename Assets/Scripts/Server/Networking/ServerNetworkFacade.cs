@@ -2,10 +2,8 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
-using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Newtonsoft.Json.Linq;
 
 
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
@@ -35,7 +33,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         serverCore = core;
     }
 
-    private void BindPlayer(ulong clientId, string playerId)
+    public void BindPlayer(ulong clientId, string playerId)
     {
         clientIdToPlayerId[clientId] = playerId;
         playerIdToClientId[playerId] = clientId;
@@ -71,6 +69,22 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     public void BroadcastPlayerStatus(PlayerStatusDto status)
     {
         ServerNetworkBridge.Instance.BroadcastPlayerStatus(status);
+    }
+
+    public RegisterResp Register(RegisterReq req)
+    {
+        var ok = serverCore.TryRegister(req.Username, req.PasswordMD5);
+        return new RegisterResp { Ok = ok, Msg = ok ? "OK" : "Fail" };
+    }
+
+    public LoginResp Login(int clientId, LoginReq req)
+    {
+        var ok = serverCore.TryLogin(req.Username, req.PasswordMD5);
+        if (ok)
+        {
+            BindPlayer((ulong)clientId, req.Username);
+        }
+        return new LoginResp { Ok = ok, Msg = ok ? "OK" : "Fail" };
     }
 
      public async Task<RoomCreateResp> CreateRoomAsync(RoomCreateReq req, int ownerClientId, CancellationToken ct)

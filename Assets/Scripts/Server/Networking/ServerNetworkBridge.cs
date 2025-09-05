@@ -38,6 +38,8 @@ public class ServerNetworkBridge : MonoBehaviour
         router.Register(new MjaiEventsHandler(f));
         router.Register(new HeartbeatHandler(f));
         router.Register(new CreateRoomHandler(f, transport));
+        router.Register(new RegisterHandler(f, transport));
+        router.Register(new LoginHandler(f, transport));
         transport.StartServer(7777);
     }
 
