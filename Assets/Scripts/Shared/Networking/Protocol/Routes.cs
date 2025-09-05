@@ -25,14 +25,16 @@ namespace Networking.Protocol
             public const string PlayerStatus = "lobby/player/status";
             public const string ProfileInfo = "lobby/profile/info";
             public const string PlayerGamesInfo = "lobby/profile/games";
+            public const string Mjai = "mjai/events";
+            public const string Heartbeat = "sys/heartbeat";
         }
 
         public static class InGame
         {
             public const string Li = "match/li/toggle";
-            public const string hu = "match/hu/toggle";
-            public const string ming = "match/ming/toggle";
-            public const string qie = "match/qie/toggle";
+            public const string Hu = "match/hu/toggle";
+            public const string Ming = "match/ming/toggle";
+            public const string Qie = "match/qie/toggle";
             
         }
     }

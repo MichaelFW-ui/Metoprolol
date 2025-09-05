@@ -9,7 +9,7 @@ public sealed class ClientMjaiHandler : IMessageHandler
     private readonly ClientNetworkFacade facade;
     public ClientMjaiHandler(ClientNetworkFacade facade) => this.facade = facade;
 
-    public IEnumerable<string> Routes => new[] { "mjai/events" };
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.Mjai };
 
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
@@ -27,7 +27,7 @@ public sealed class ClientHeartbeatHandler : IMessageHandler
     private readonly ClientNetworkFacade facade;
     public ClientHeartbeatHandler(ClientNetworkFacade facade) => this.facade = facade;
 
-    public IEnumerable<string> Routes => new[] { "sys/heartbeat" };
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.Heartbeat };
 
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
@@ -53,4 +53,3 @@ public sealed class ClientPlayerStatusHandler : IMessageHandler
         return Task.FromResult(true);
     }
 }
-

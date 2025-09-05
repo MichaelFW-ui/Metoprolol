@@ -34,6 +34,14 @@ namespace Networking.Protocol
             }
         }
 
+        public void ClearHandlers()
+        {
+            lock (_handlersLock)
+            {
+                _handlers.Clear();
+            }
+        }
+
         public Task<Envelope> SendRequestAsync(
             WebSocketTransport transport, string route, object payload,
             TimeSpan timeout, CancellationToken ct,
@@ -145,6 +153,48 @@ namespace Networking.Protocol
             var json = JsonConvert.SerializeObject(resp);
             if (targetId == 0) transport.SendToServer(json); else transport.Send(targetId, json);
         }
+
+        // ---- Helpers for Events (no request/response pairing) ----
+        public static void SendEventToServer(WebSocketTransport transport, string route, object payload)
+        {
+            var env = new Envelope
+            {
+                Ver = 1,
+                Type = MsgType.Event,
+                Route = route,
+                Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Payload = payload is JToken jt ? jt : JToken.FromObject(payload)
+            };
+            var json = JsonConvert.SerializeObject(env);
+            transport.SendToServer(json);
+        }
+
+        public static void SendEventToClient(WebSocketTransport transport, int clientId, string route, object payload)
+        {
+            var env = new Envelope
+            {
+                Ver = 1,
+                Type = MsgType.Event,
+                Route = route,
+                Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Payload = payload is JToken jt ? jt : JToken.FromObject(payload)
+            };
+            var json = JsonConvert.SerializeObject(env);
+            transport.Send(clientId, json);
+        }
+
+        public static void BroadcastEvent(WebSocketTransport transport, string route, object payload)
+        {
+            var env = new Envelope
+            {
+                Ver = 1,
+                Type = MsgType.Event,
+                Route = route,
+                Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                Payload = payload is JToken jt ? jt : JToken.FromObject(payload)
+            };
+            var json = JsonConvert.SerializeObject(env);
+            transport.Broadcast(json);
+        }
     }
 }
-
