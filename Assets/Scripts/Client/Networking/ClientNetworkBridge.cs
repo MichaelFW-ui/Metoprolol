@@ -13,6 +13,7 @@ public class ClientNetworkBridge : MonoBehaviour
     private WebSocketTransport transport;
     private ClientNetworkFacade facade;
     private MessageRouter router;
+    public RouterClient Api { get; private set; }
 
     void Awake()
     {
@@ -34,9 +35,10 @@ public class ClientNetworkBridge : MonoBehaviour
     public void BindFacade(ClientNetworkFacade f)
     {
         facade = f;
-        router.Register(new ClientLobbyHandler(f));
         router.Register(new ClientMjaiHandler(f));
         router.Register(new ClientHeartbeatHandler(f));
+        router.Register(new ClientPlayerStatusHandler(f));
+        Api = new RouterClient(transport, router);
         transport.StartClient("ws://localhost:7070/");
     }
 
@@ -56,20 +58,6 @@ public class ClientNetworkBridge : MonoBehaviour
             Payload = JToken.Parse(json)
         };
         transport.SendToServer(JsonConvert.SerializeObject(env));
-    }
-
-    public void SendLobbyMessageToServer(string lobbyJson)
-    {
-        try
-        {
-            var env = JsonConvert.DeserializeObject<Envelope>(lobbyJson);
-            if (env == null) return;
-            transport.SendToServer(JsonConvert.SerializeObject(env));
-        }
-        catch
-        {
-            // Drop non-conforming packets
-        }
     }
 
     public void SendHeartbeat(long timestamp = 0)

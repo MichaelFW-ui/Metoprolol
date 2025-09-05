@@ -3,32 +3,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Networking.Protocol;
 
-public sealed class LobbyForwardHandler : IMessageHandler
-{
-    private readonly ServerNetworkFacade facade;
-    public LobbyForwardHandler(ServerNetworkFacade facade) => this.facade = facade;
-
-    public IEnumerable<string> Routes => new[]
-    {
-        "lobby/auth/register",
-        "lobby/auth/login",
-        "lobby/room/create",
-        "lobby/room/join",
-        "lobby/room/ready",
-        "match/start",
-        "lobby/recent/list",
-        "lobby/online/players",
-        "lobby/online/friends",
-        "lobby/friend/invites"
-    };
-
-    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
-    {
-        facade?.OnLobbyMessage((ulong)senderId, env.Payload?.ToString());
-        return Task.FromResult(true);
-    }
-}
-
 public sealed class MjaiEventsHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
