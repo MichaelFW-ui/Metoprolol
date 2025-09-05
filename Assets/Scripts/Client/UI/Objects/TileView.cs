@@ -9,6 +9,7 @@ public class TileView : MonoBehaviour
     {
         if (atlasDB && atlasDB.atlasTexture && frontFace)
             frontFace.SetAtlas(atlasDB.atlasTexture); // 可选
+        // 可选是因为默认就是这个材质了。
     }
 
     /// code: "0m".."9m","0p".."9p","0s".."9s","1z".."7z"
