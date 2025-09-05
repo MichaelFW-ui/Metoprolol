@@ -52,4 +52,19 @@ public class ServerTransportHost : MonoBehaviour
 
     public void BroadcastEvent(string route, object payload)
         => MessageRouter.BroadcastEvent(transport, route, payload);
+
+    // 新增：按客户端列表广播（用于按房间推送）
+    public void BroadcastListEvent(List<int> clientIds, string route, object payload)
+    {
+        var env = new Envelope
+        {
+            Ver = 1,
+            Type = MsgType.Event,
+            Route = route,
+            Ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            Payload = payload is JToken jt ? jt : JToken.FromObject(payload)
+        };
+        var json = JsonConvert.SerializeObject(env);
+        transport.BroadcastList(clientIds, json);
+    }
 }

@@ -153,6 +153,51 @@ sequenceDiagram
   CFA->>UI: 转发到 ClientGameCore
 ```
 
+## 可靠事件流（Mjai，多房间）
+
+- 目标：游戏事件强一致、不可丢、可补发，支持多房间并行。
+- 基本规则：
+  - 客户端动作上送必须是 Request，并携带 `ExpectedSeq = lastAppliedSeq + 1`。
+  - 服务端按房间维护单调递增 `Seq` 与事件日志 `Log`。
+  - 服务端下行广播为批 `MjaiBatchDto{RoomId, FromSeq, ToSeq, JsonEvents}`，客户端只在 `FromSeq == lastAppliedSeq + 1` 时应用，随后 ACK。
+  - 客户端重连或缺口时通过 `MjaiSyncReq{RoomId, FromSeq=lastAppliedSeq}` 拉取增量补发。
+  - 至少一次送达：服务端按客户端 ACK 进行超时重发（当前每 2 秒扫描）。
+  - 注意：房间与加入/离开（Join/Leave）路由存在（`RoutesDefs.Lobby.RoomJoin`、`RoutesDefs.Events.RoomJoined` 等），但 Handler 尚未实现；当前暂由首次动作触发加入成员集合。
+
+### 路由与 DTO
+
+- Client → Server：
+  - `RoutesDefs.InGame.MjaiAction`（Request）: `MjaiActionReq{RoomId, ExpectedSeq, ActionJson}` → `MjaiActionResp{Ok, Msg, NewSeq}`
+  - `RoutesDefs.InGame.MjaiAck`（Publish）：`MjaiAckReq{RoomId, LastSeq}`
+  - `RoutesDefs.InGame.MjaiSync`（Request）：`MjaiSyncReq{RoomId, FromSeq}` → `MjaiBatchDto`
+- Server → Client：
+  - `RoutesDefs.Events.Mjai`（Event）：`MjaiBatchDto{RoomId, FromSeq, ToSeq, List<string> JsonEvents}`
+
+### 多房间实现要点
+
+- 服务端按 `roomId` 维护 `RoomState{Seq, Log, Members, AckSeq}`；其中 `Members` 与 `AckSeq` 基于 `playerId` 维护（而非 `clientId`）。
+- 广播与补发：按房间成员列表（playerId），映射到当前在线的 `clientId` 发送；离线玩家被跳过但不移除。
+- 断线处理：
+  - 若房间 `Status=Waiting`（等待阶段）：掉线玩家将从 `Members` 与 `AckSeq` 移除（被踢出房间）。
+  - 若房间 `Status=InGame`（进行阶段）：不移除，保留成员与 ACK，重连后可继续；房间按 `playerId → clientId` 映射向在线端补发。
+- 清理策略：当所有在线成员的 `AckSeq` 均 ≥ 某个序号时，可清理日志头部（当前留 TODO）。
+
+### 客户端处理要点
+
+- 维护 `lastAppliedSeq` 与 `currentRoomId`。
+- 只按 `FromSeq == lastAppliedSeq + 1` 应用批；重复包丢弃；缺口先 Sync 再继续。
+- 应用完成立即发送 `MjaiAckReq`（当前不与心跳合并，不做节流）。
+
+### 重连逻辑
+
+- 客户端：`ClientTransportHost` 自动重连后会重新注册处理器；随后可立即发 `MjaiSyncReq{FromSeq=lastAppliedSeq}` 拉齐缺失事件。
+- 服务端：由于房间成员与 ACK 按 `playerId` 维持，断线期间成员状态保留；玩家登录后 `playerId → clientId` 映射刷新，房间定时重发即可把缺失事件推送给该玩家。
+
+### 领域校验
+
+- 动作先由 `ServerGameCore.ValidateAndApplyAction(...)` 校验，合法才分配序号并广播，且返回 `MjaiActionResp.Ok=true`；否则拒绝。
+- 后续可在该方法中实现完整麻将规则、回放事件生成等。
+
 > 说明：客户端也保持对称结构（Handler 调 Facade，再转 Core），尽管理论上可以直接调 Core。
 
 ## 断线重连与处理器重注册（客户端）
