@@ -34,8 +34,8 @@ public sealed class AuthCore : IAuthService
 
         if (!ok || data == null) return (false, err?.Msg ?? "网络错误");
 
-        // if (data.ok) _state.MarkLoggedIn(); // 副作用：标记已登录
-        return (data.ok, data.msg);
+        // if (data.Ok) _state.MarkLoggedIn(); // 副作用：标记已登录
+        return (data.Ok, data.Msg);
     }
 
 
