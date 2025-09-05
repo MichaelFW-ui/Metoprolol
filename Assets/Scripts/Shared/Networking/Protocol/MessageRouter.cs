@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -17,15 +18,19 @@ namespace Networking.Protocol
     public sealed class MessageRouter
     {
         private readonly Dictionary<string, List<IMessageHandler>> _handlers = new();
+        private readonly object _handlersLock = new();
         private readonly ConcurrentDictionary<string, TaskCompletionSource<Envelope>> _pending = new();
 
         public void Register(IMessageHandler handler)
         {
-            foreach (var r in handler.Routes)
+            lock (_handlersLock)
             {
-                if (!_handlers.TryGetValue(r, out var list))
-                    _handlers[r] = list = new List<IMessageHandler>();
-                list.Add(handler);
+                foreach (var r in handler.Routes)
+                {
+                    if (!_handlers.TryGetValue(r, out var list))
+                        _handlers[r] = list = new List<IMessageHandler>();
+                    list.Add(handler);
+                }
             }
         }
 
@@ -91,9 +96,12 @@ namespace Networking.Protocol
                     if (!string.IsNullOrEmpty(env.RequestId))
                         _pending.TryRemove(env.RequestId, out tcs);
 
-                    if (_handlers.TryGetValue(env.Route ?? string.Empty, out hs))
+                    lock (_handlersLock)
+                        _handlers.TryGetValue(env.Route ?? string.Empty, out hs);
+
+                    if (hs != null)
                     {
-                        foreach (var h in hs)
+                        foreach (var h in hs.ToArray())
                         {
                             var handled = await h.HandleAsync(senderId, env, ct);
                             if (handled) break;
@@ -105,9 +113,12 @@ namespace Networking.Protocol
 
                 case MsgType.Request:
                 case MsgType.Event:
-                    if (_handlers.TryGetValue(env.Route ?? string.Empty, out hs))
+                    lock (_handlersLock)
+                        _handlers.TryGetValue(env.Route ?? string.Empty, out hs);
+
+                    if (hs != null)
                     {
-                        foreach (var h in hs)
+                        foreach (var h in hs.ToArray())
                         {
                             var handled = await h.HandleAsync(senderId, env, ct);
                             if (handled) break;
