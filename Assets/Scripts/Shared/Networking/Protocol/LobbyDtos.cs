@@ -3,14 +3,26 @@ namespace Networking.Protocol
     // Auth
     public sealed class RegisterReq
     {
-        public string Nick { get; set; }
-        public string Password { get; set; }
+        public string Username { get; set; }
+        public string PasswordMD5 { get; set; }
+    }
+
+    public sealed class RegisterResp
+    {
+        public bool Ok{ get; set; }
+        public string Msg { get; set; }
     }
 
     public sealed class LoginReq
     {
-        public string Account { get; set; }
-        public string Password { get; set; }
+        public string Username { get; set; }
+        public string PasswordMD5 { get; set; }
+    }
+
+    public sealed class LoginResp
+    {
+        public bool ok{ get; set; }
+        public string msg { get; set; }
     }
 
     // Profile

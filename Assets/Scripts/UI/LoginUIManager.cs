@@ -54,7 +54,7 @@ public class LoginUIManager : MonoBehaviour
         // 初始化状态
         OnInputChanged("");
     }
-    
+
 
     private async Task OnLoginClicked()
     {
@@ -67,7 +67,7 @@ public class LoginUIManager : MonoBehaviour
             messageText.text = "正在登录...";
 
             var api = ClientNetworkFacade.Instance.Api;
-            var req = new LoginReq { Account = username, Password = password };
+            var req = new LoginReq { Username = username, PasswordMD5 = password };
             try
             {
                 var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
@@ -93,7 +93,7 @@ public class LoginUIManager : MonoBehaviour
             messageText.text = "正在注册...";
 
             var api = ClientNetworkFacade.Instance.Api;
-            var req = new RegisterReq { Nick = username, Password = password };
+            var req = new RegisterReq { Username = username, PasswordMD5 = password };
             try
             {
                 var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
