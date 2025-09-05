@@ -43,7 +43,7 @@ public sealed class CreateRoomHandler : IMessageHandler
         {
             MessageRouter.Reply(
                 transport, senderId, env,
-                new ErrObj("Cancelled", "请求被取消"),
+                new ErrObj { Code = "Cancelled", Msg = "请求被取消" },
                 ok: false);
             return false;
         }
@@ -52,7 +52,7 @@ public sealed class CreateRoomHandler : IMessageHandler
             // 统一错误回复（避免把内部异常细节透传）
             MessageRouter.Reply(
                 transport, senderId, env,
-                new ErrObj("InternalError", ex.Message),
+                new ErrObj { Code = "InternalError", Msg = ex.Message },
                 ok: false);
             return true;
         }
