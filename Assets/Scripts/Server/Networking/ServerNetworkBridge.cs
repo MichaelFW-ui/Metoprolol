@@ -43,7 +43,8 @@ public class ServerNetworkBridge : MonoBehaviour
 
     private void OnDisconnected(int clientId)
     {
-        facade?.OnClientDisconnected((ulong)clientId);
+        MainThreadDispatcher.Post(() =>
+            facade?.OnClientDisconnected((ulong)clientId));
     }
 
     public void SendMjaiEventsToClient(ulong clientId, List<string> jsonEvents)
