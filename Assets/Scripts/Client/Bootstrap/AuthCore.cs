@@ -2,15 +2,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Networking.Protocol;
+using UnityEngine;
 public sealed class AuthCore : IAuthService
 {
-    private readonly ClientGameStatus _state;
+    private ClientGameStatus _state;
 
-    public AuthCore(ClientGameStatus state) { _state = state; }
+    public AuthCore(ClientGameStatus _s)
+    {
+        _state = _s;
+    }
 
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new RegisterReq { Username = username, PasswordMD5 = ToMD5(passwordPlain) };
+        var req = new RegisterReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
         var api = ClientNetworkFacade.Instance.Api;
 
         var (ok, data, err) = await api.RequestAsync<RegisterReq, RegisterResp>(
@@ -22,7 +26,7 @@ public sealed class AuthCore : IAuthService
 
     public async Task<(bool ok, string err)> LoginAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new LoginReq { Username = username, PasswordMD5 = ToMD5(passwordPlain) };
+        var req = new LoginReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
         var api = ClientNetworkFacade.Instance.Api;
 
         var (ok, data, err) = await api.RequestAsync<LoginReq, LoginResp>(
@@ -34,20 +38,5 @@ public sealed class AuthCore : IAuthService
         return (data.ok, data.msg);
     }
 
-    private static string ToMD5(string input)
-    {
-        if (string.IsNullOrEmpty(input))
-            return string.Empty;
-            
-        using var md5 = System.Security.Cryptography.MD5.Create();
-        var inputBytes = System.Text.Encoding.UTF8.GetBytes(input);
-        var hashBytes = md5.ComputeHash(inputBytes);
-        
-        var sb = new System.Text.StringBuilder();
-        foreach (var b in hashBytes)
-        {
-            sb.Append(b.ToString("x2"));
-        }
-        return sb.ToString();
-    }
+
 }
