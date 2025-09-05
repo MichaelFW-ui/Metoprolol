@@ -21,8 +21,8 @@ namespace Networking.Protocol
 
     public sealed class LoginResp
     {
-        public bool ok{ get; set; }
-        public string msg { get; set; }
+        public bool Ok { get; set; }
+        public string Msg { get; set; }
     }
 
     // Profile

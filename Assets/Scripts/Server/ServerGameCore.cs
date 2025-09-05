@@ -2,6 +2,18 @@ using UnityEngine;
 
 public class ServerGameCore : MonoBehaviour
 {
+    private readonly ServerStoredInfo storedInfo = new();
+
+    public bool TryRegister(string playerId, string passwordMd5)
+    {
+        return storedInfo.TryRegister(playerId, passwordMd5, playerId);
+    }
+
+    public bool TryLogin(string playerId, string passwordMd5)
+    {
+        return storedInfo.TryLogin(playerId, passwordMd5, out _);
+    }
+
     public void OnMjaiEvents(string playerId, string json)
     {
         // TODO: handle game events
@@ -19,9 +31,8 @@ public class ServerGameCore : MonoBehaviour
     {
     }
 
-    public string CreateRoom(string playerId) {
+    public string CreateRoom(string playerId)
+    {
         return "NOT IMPLEMENTED";
-
     }
-
 }
