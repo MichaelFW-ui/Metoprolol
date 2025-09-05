@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using TMPro;
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using Networking.Protocol;
 
 public class LoginUIManager : MonoBehaviour
@@ -21,8 +22,30 @@ public class LoginUIManager : MonoBehaviour
     void Start()
     {
         // 注册按钮点击事件
-        loginButton.onClick.AddListener(OnLoginClicked);
-        registerButton.onClick.AddListener(OnRegisterClicked);
+        loginButton.onClick.AddListener(() =>
+            MainThreadDispatcher.Post(async () =>
+            {
+                try
+                {
+                    await OnLoginClicked();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                }
+            }));
+        registerButton.onClick.AddListener(() =>
+            MainThreadDispatcher.Post(async () =>
+            {
+                try
+                {
+                    await OnRegisterClicked();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                }
+            }));
 
         // 输入时监听，动态控制按钮状态
         usernameInput.onValueChanged.AddListener(OnInputChanged);
@@ -32,7 +55,7 @@ public class LoginUIManager : MonoBehaviour
         OnInputChanged("");
     }
 
-    private async void OnLoginClicked()
+    private async Task OnLoginClicked()
     {
         string username = usernameInput.text.Trim();
         string password = passwordInput.text.Trim();
@@ -44,13 +67,21 @@ public class LoginUIManager : MonoBehaviour
 
             var api = ClientNetworkFacade.Instance.Api;
             var req = new LoginReq { Account = username, Password = password };
-            var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
-                RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
-            messageText.text = ok ? "登录成功" : err?.Msg;
+            try
+            {
+                var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
+                    RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+                messageText.text = ok ? "登录成功" : err?.Msg;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                messageText.text = $"登录失败: {ex.Message}";
+            }
         }
     }
 
-    private async void OnRegisterClicked()
+    private async Task OnRegisterClicked()
     {
         string username = usernameInput.text.Trim();
         string password = passwordInput.text.Trim();
@@ -62,9 +93,17 @@ public class LoginUIManager : MonoBehaviour
 
             var api = ClientNetworkFacade.Instance.Api;
             var req = new RegisterReq { Nick = username, Password = password };
-            var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
-                RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
-            messageText.text = ok ? "注册成功" : err?.Msg;
+            try
+            {
+                var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
+                    RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+                messageText.text = ok ? "注册成功" : err?.Msg;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                messageText.text = $"注册失败: {ex.Message}";
+            }
         }
     }
 
