@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using Networking.Protocol;
 
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 {
@@ -58,22 +57,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         ServerNetworkBridge.Instance.BroadcastMjaiEvents(jsonEvents);
     }
 
-    public void SendLobbyMessage(string playerId, string lobbyJson)
-    {
-        if (playerIdToClientId.TryGetValue(playerId, out var clientId))
-        {
-            ServerNetworkBridge.Instance.SendLobbyMessageToClient(clientId, lobbyJson);
-        }
-    }
-
-    public void BroadcastLobbyMessage(string lobbyJson)
-    {
-        ServerNetworkBridge.Instance.BroadcastLobbyMessage(lobbyJson);
-    }
-
     public void SendHeartbeat(long timestamp = 0)
     {
         ServerNetworkBridge.Instance.SendHeartbeat(timestamp);
+    }
+
+    public void BroadcastPlayerStatus(PlayerStatusDto status)
+    {
+        ServerNetworkBridge.Instance.BroadcastPlayerStatus(status);
     }
 
     // ===== IServerNetworkHandler =====
@@ -83,26 +74,6 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         {
             serverCore.OnMjaiEvents(playerId, mjai);
         }
-    }
-
-    public void OnLobbyMessage(ulong clientId, string json)
-    {
-        try
-        {
-            var obj = JObject.Parse(json);
-            var playerId = obj["player_id"]?.ToString() ?? obj["PlayerId"]?.ToString();
-            if (!string.IsNullOrEmpty(playerId))
-            {
-                BindPlayer(clientId, playerId);
-            }
-        }
-        catch (JsonException)
-        {
-            // ignore malformed json
-        }
-
-        string boundId = clientIdToPlayerId.TryGetValue(clientId, out var pid) ? pid : null;
-        serverCore.OnLobbyMessage(boundId, json);
     }
 
     public void OnSyncTimerReceived(ulong clientId, float timerLeft)
@@ -127,6 +98,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         {
             RemovePlayer(playerId);
             serverCore.HandlePlayerDisconnect(playerId);
+            BroadcastPlayerStatus(new PlayerStatusDto { PlayerId = playerId, Online = false });
         }
     }
 }

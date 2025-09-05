@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Networking.Protocol;
 
 public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
 {
@@ -25,11 +26,6 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         clientCore = core;
     }
 
-    public void SendLobbyMessageToServer(string lobbyJson)
-    {
-        ClientNetworkBridge.Instance.SendLobbyMessageToServer(lobbyJson);
-    }
-
     public void SendPlayerActionToServer(string json)
     {
         ClientNetworkBridge.Instance.SendPlayerActionToServer(json);
@@ -47,10 +43,8 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         MainThreadDispatcher.Post(() => clientCore?.OnMjaiEventsReceived(events));
     }
 
-    public void OnLobbyMessage(string json)
-    {
-        MainThreadDispatcher.Post(() => clientCore?.OnLobbyMessage(json));
-    }
+
+    public RouterClient Api => ClientNetworkBridge.Instance.Api;
 
     public void OnSyncTimerReceived(float timerLeft)
     {
@@ -60,5 +54,10 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     public void OnHeartbeatReceived(long timestamp)
     {
         MainThreadDispatcher.Post(() => clientCore?.OnHeartbeatReceived(timestamp));
+    }
+
+    public void OnPlayerStatusReceived(PlayerStatusDto status)
+    {
+        MainThreadDispatcher.Post(() => clientCore?.OnPlayerStatusReceived(status));
     }
 }
