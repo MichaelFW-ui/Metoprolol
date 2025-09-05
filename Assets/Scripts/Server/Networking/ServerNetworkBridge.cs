@@ -37,7 +37,7 @@ public class ServerNetworkBridge : MonoBehaviour
         facade = f;
         router.Register(new MjaiEventsHandler(f));
         router.Register(new HeartbeatHandler(f));
-        // router.Register(new CreateRoomHandler(transport));
+        router.Register(new CreateRoomHandler(f, transport));
         transport.StartServer(7777);
     }
 
