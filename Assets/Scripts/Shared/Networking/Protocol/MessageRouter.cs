@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using System.ComponentModel;
 
 namespace Networking.Protocol
 {
@@ -155,6 +156,11 @@ namespace Networking.Protocol
         }
 
         // ---- Helpers for Events (no request/response pairing) ----
+        /// <summary>
+        /// 内部工具：发送事件到服务器。
+        /// 请通过 TransportHost/RouterClient 间接调用，避免业务层直接依赖底层路由细节。
+        /// </summary>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void SendEventToServer(WebSocketTransport transport, string route, object payload)
         {
             var env = new Envelope
@@ -169,6 +175,11 @@ namespace Networking.Protocol
             transport.SendToServer(json);
         }
 
+        /// <summary>
+        /// 内部工具：服务器单播事件到指定客户端。
+        /// 请通过 ServerTransportHost 间接调用。
+        /// </summary>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void SendEventToClient(WebSocketTransport transport, int clientId, string route, object payload)
         {
             var env = new Envelope
@@ -183,6 +194,11 @@ namespace Networking.Protocol
             transport.Send(clientId, json);
         }
 
+        /// <summary>
+        /// 内部工具：服务器广播事件到所有客户端。
+        /// 请通过 ServerTransportHost 间接调用。
+        /// </summary>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void BroadcastEvent(WebSocketTransport transport, string route, object payload)
         {
             var env = new Envelope
