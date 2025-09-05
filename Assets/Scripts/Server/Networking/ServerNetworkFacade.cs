@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
@@ -11,8 +12,8 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 {
     public static ServerNetworkFacade Instance;
 
-    private Dictionary<ulong, string> clientIdToPlayerId = new();
-    private Dictionary<string, ulong> playerIdToClientId = new();
+    private ConcurrentDictionary<ulong, string> clientIdToPlayerId = new();
+    private ConcurrentDictionary<string, ulong> playerIdToClientId = new();
 
     private ServerGameCore serverCore;
 
@@ -44,8 +45,8 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         if (playerIdToClientId.TryGetValue(playerId, out var clientId))
         {
-            playerIdToClientId.Remove(playerId);
-            clientIdToPlayerId.Remove(clientId);
+            playerIdToClientId.TryRemove(playerId, out _);
+            clientIdToPlayerId.TryRemove(clientId, out _);
         }
     }
 
@@ -88,7 +89,10 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         // await serverCore.CreateRoomAsync(roomId, name, mode, ownerClientId, ct);
 
         // 3b) 如果只有同步创建：
-        var message = serverCore.CreateRoom(clientIdToPlayerId[(ulong)ownerClientId]);
+        if (clientIdToPlayerId.TryGetValue((ulong)ownerClientId, out var playerId))
+        {
+            serverCore.CreateRoom(playerId);
+        }
 
         // 4) 返回 DTO（Handler 会写入 Envelope）
         // 临时实现 - 待 ServerGameCore.CreateRoom 实现后替换
