@@ -18,4 +18,10 @@ public class ServerGameCore : MonoBehaviour
     public void HandlePlayerDisconnect(string playerId)
     {
     }
+
+    public string CreateRoom(string playerId) {
+        return "NOT IMPLEMENTED";
+
+    }
+
 }

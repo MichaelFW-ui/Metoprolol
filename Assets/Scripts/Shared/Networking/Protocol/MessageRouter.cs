@@ -82,17 +82,27 @@ namespace Networking.Protocol
                 // Drop non-conforming packets
                 return;
             }
+            List<IMessageHandler> hs;
 
             switch (env.Type)
             {
                 case MsgType.Response:
-                    if (!string.IsNullOrEmpty(env.RequestId) && _pending.TryRemove(env.RequestId, out var tcs))
+                    if (!string.IsNullOrEmpty(env.RequestId)
+                        && _pending.TryRemove(env.RequestId, out var tcs)
+                        && _handlers.TryGetValue(env.Route ?? string.Empty, out hs))
+                    {
+                        foreach (var h in hs)
+                        {
+                            var handled = await h.HandleAsync(senderId, env, ct);
+                            if (handled) break;
+                        }
                         tcs.TrySetResult(env);
+                    }
                     break;
 
                 case MsgType.Request:
                 case MsgType.Event:
-                    if (_handlers.TryGetValue(env.Route ?? string.Empty, out var hs))
+                    if (_handlers.TryGetValue(env.Route ?? string.Empty, out hs))
                     {
                         foreach (var h in hs)
                         {
@@ -102,6 +112,7 @@ namespace Networking.Protocol
                     }
                     break;
             }
+
         }
 
         public static void Reply(WebSocketTransport transport, int targetId, Envelope req, object payloadOrErr, bool ok)
