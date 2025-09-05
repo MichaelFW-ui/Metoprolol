@@ -17,22 +17,19 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private float lastHeartbeatTime;
     private Coroutine heartbeatCoroutine;
 
-    ClientGameState clientState;
-    private PlayerState player;
-
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
 
-    private ClientInGame inGameHandler;
+    ClientGameStatus status;
+     public IAuthService Auth { get; }
+    // public ILobbyService Lobby { get; }
+    // public IMatchService Match { get; }
+    // public IChatService Chat { get; }
 
-    OnlinePlayer me;    // 单纯记录登录信息
-    OnlinePlayer[] friendsOnline; // 其他玩家信息
 
-    PlayerRecord meRecord; // Record是玩家信息和所有历史记录。
-
-    PlayerProfile meProfile; // Profile是从历史记录中计算出来的一位率、铳率等数据。
     public ClientGameCore()
     {
+        Auth  = new AuthCore(status);
         // TODO: HEARTBEAT
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
         // lastHeartbeatTime = Time.time;
@@ -41,17 +38,17 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     void Start()
     {
 
-        inGameHandler = FindFirstObjectByType<ClientInGame>();
+        // inGameHandler = FindFirstObjectByType<ClientInGame>();
 
     }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
-        inGameHandler?.HandleMjaiEvents(mjaiEvents);
+        // inGameHandler?.HandleMjaiEvents(mjaiEvents);
     }
 
     public void OnSyncTimerReceived(float timerLeft)
     {
-        inGameHandler?.HandleSyncTimer(timerLeft);
+        // inGameHandler?.HandleSyncTimer(timerLeft);
     }
 
     public void OnHeartbeatReceived(long timestamp)
