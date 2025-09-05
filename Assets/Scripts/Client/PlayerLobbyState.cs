@@ -4,6 +4,7 @@ using UnityEngine;
 // using GamePlay.Client.Model;
 
 using System.Threading;
+using System.Threading.Tasks;
 using Networking.Protocol;
 public class PlayerLobbyState
 {
@@ -23,9 +24,19 @@ public class PlayerLobbyState
         IPAddress = NetworkUtil.GetLocalIPAddress(); // 可通过 System.Net 实现
         Debug.Log($"[Lobby] 初始化玩家: {PlayerId}, 昵称: {Nickname}, IP: {IPAddress}");
 
-        SendLoginToServer();
+        MainThreadDispatcher.Post(async () =>
+        {
+            try
+            {
+                await SendLoginToServer();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        });
     }
-    private async void SendLoginToServer()
+    private async Task SendLoginToServer()
     {
         var api = ClientNetworkFacade.Instance.Api;
         var req = new LoginReq { Account = PlayerId, Password = PasswordInput };
