@@ -4,27 +4,6 @@ using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Networking.Protocol;
 
-public sealed class ClientLobbyHandler : IMessageHandler
-{
-    private readonly ClientNetworkFacade facade;
-    public ClientLobbyHandler(ClientNetworkFacade facade) => this.facade = facade;
-
-    public IEnumerable<string> Routes => new[]
-    {
-        "lobby/room/created",
-        "lobby/room/joined",
-        "lobby/player/status",
-        "lobby/profile/info",
-        "lobby/profile/games"
-    };
-
-    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
-    {
-        facade?.OnLobbyMessage((env.Payload as JObject)?.ToString());
-        return Task.FromResult(true);
-    }
-}
-
 public sealed class ClientMjaiHandler : IMessageHandler
 {
     private readonly ClientNetworkFacade facade;
@@ -54,6 +33,22 @@ public sealed class ClientHeartbeatHandler : IMessageHandler
     {
         if (long.TryParse(env.Payload?.ToString(), out var ts))
             facade?.OnHeartbeatReceived(ts);
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class ClientPlayerStatusHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientPlayerStatusHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { Routes.Events.PlayerStatus };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        var dto = (env.Payload as JObject)?.ToObject<PlayerStatusDto>();
+        if (dto != null)
+            facade?.OnPlayerStatusReceived(dto);
         return Task.FromResult(true);
     }
 }

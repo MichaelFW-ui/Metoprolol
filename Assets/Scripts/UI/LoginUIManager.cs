@@ -1,7 +1,9 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using Newtonsoft.Json;
+using System;
+using System.Threading;
+using Networking.Protocol;
 
 public class LoginUIManager : MonoBehaviour
 {
@@ -30,7 +32,7 @@ public class LoginUIManager : MonoBehaviour
         OnInputChanged("");
     }
 
-    private void OnLoginClicked()
+    private async void OnLoginClicked()
     {
         string username = usernameInput.text.Trim();
         string password = passwordInput.text.Trim();
@@ -40,18 +42,15 @@ public class LoginUIManager : MonoBehaviour
             Debug.Log($"尝试登录：{username} / {password}");
             messageText.text = "正在登录...";
 
-            var info = new PlayerLoginInfo
-            {
-                PlayerId = username,
-                Password = password
-            };
-
-            var json = JsonConvert.SerializeObject(info);
-            ClientNetworkFacade.Instance.SendLobbyMessageToServer(json);
+            var api = ClientNetworkFacade.Instance.Api;
+            var req = new LoginReq { Account = username, Password = password };
+            var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
+                Routes.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+            messageText.text = ok ? "登录成功" : err?.Msg;
         }
     }
 
-    private void OnRegisterClicked()
+    private async void OnRegisterClicked()
     {
         string username = usernameInput.text.Trim();
         string password = passwordInput.text.Trim();
@@ -61,14 +60,11 @@ public class LoginUIManager : MonoBehaviour
             Debug.Log($"尝试注册：{username} / {password}");
             messageText.text = "正在注册...";
 
-            var info = new PlayerRegisterInfo
-            {
-                PlayerId = username,
-                Password = password
-            };
-
-            var json = JsonConvert.SerializeObject(info);
-            ClientNetworkFacade.Instance.SendLobbyMessageToServer(json);
+            var api = ClientNetworkFacade.Instance.Api;
+            var req = new RegisterReq { Nick = username, Password = password };
+            var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
+                Routes.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+            messageText.text = ok ? "注册成功" : err?.Msg;
         }
     }
 

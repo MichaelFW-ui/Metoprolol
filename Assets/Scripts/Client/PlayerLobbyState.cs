@@ -3,8 +3,8 @@ using UnityEngine;
 // using Utils;
 // using GamePlay.Client.Model;
 
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
+using System.Threading;
+using Networking.Protocol;
 public class PlayerLobbyState
 {
     public string PlayerId { get; private set; }
@@ -25,16 +25,12 @@ public class PlayerLobbyState
 
         SendLoginToServer();
     }
-    private void SendLoginToServer()
+    private async void SendLoginToServer()
     {
-        var loginInfo = new PlayerLoginInfo
-        {
-            PlayerId = PlayerId,
-            Password = PasswordInput,
-        };
-        var json = JsonConvert.SerializeObject(loginInfo);
-
-        ClientNetworkFacade.Instance.SendLobbyMessageToServer(json);
+        var api = ClientNetworkFacade.Instance.Api;
+        var req = new LoginReq { Account = PlayerId, Password = PasswordInput };
+        await api.RequestAsync<LoginReq, PlayerProfileDto>(Routes.Lobby.Login, req,
+            TimeSpan.FromSeconds(5), CancellationToken.None);
     }
 
 }

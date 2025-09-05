@@ -2,6 +2,7 @@ using System.Collections;
 using Unity.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using Networking.Protocol;
 
 enum ClientGameState
 {
@@ -22,8 +23,6 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
 
-    private ClientLogin loginHandler;
-    private ClientLobby lobbyHandler;
     private ClientInGame inGameHandler;
 
     OnlinePlayer me;    // 单纯记录登录信息
@@ -42,35 +41,12 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     void Start()
     {
 
-        loginHandler = FindFirstObjectByType<ClientLogin>();
-        lobbyHandler = FindFirstObjectByType<ClientLobby>();
         inGameHandler = FindFirstObjectByType<ClientInGame>();
 
     }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
         inGameHandler?.HandleMjaiEvents(mjaiEvents);
-    }
-
-    public void OnLobbyMessage(string json)
-    {
-        Debug.Log($"[Lobby] {json}");
-        var message = LobbyMessage.Parse(json);
-
-
-        if (clientState == ClientGameState.InLogin && loginHandler != null && loginHandler.CanHandle(message))
-        {
-            loginHandler.Handle(message);
-        }
-        else if (clientState == ClientGameState.InLobby && lobbyHandler != null && lobbyHandler.CanHandle(message))
-        {
-            lobbyHandler.Handle(message);
-        }
-        else
-        {
-            Debug.LogWarning($"Unhandled lobby message type: {message.Type}");
-
-        }
     }
 
     public void OnSyncTimerReceived(float timerLeft)
@@ -82,6 +58,11 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     {
         Debug.Log($"[Heartbeat] 时间戳: {timestamp}");
         lastHeartbeatTime = Time.time;
+    }
+
+    public void OnPlayerStatusReceived(PlayerStatusDto status)
+    {
+        Debug.Log($"Player {status.PlayerId} online={status.Online}");
     }
 
     private IEnumerator HeartbeatRoutine()
