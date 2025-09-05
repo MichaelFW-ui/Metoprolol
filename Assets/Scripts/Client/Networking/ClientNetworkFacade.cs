@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using UnityEngine;
 using Networking.Protocol;
 using Newtonsoft.Json.Linq;
@@ -8,6 +11,8 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     public static ClientNetworkFacade Instance;
 
     private IClientNetworkHandler clientCore;
+    private string currentRoomId = "default-room";
+    private long lastAppliedSeq = 0;
 
     void Awake()
     {
@@ -27,10 +32,24 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         clientCore = core;
     }
 
-    public void SendMjaiEventToServer(string json)
+    public void SendPlayerActionToServer(string json)
     {
-        // 玩家动作作为事件上报到服务器
-        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.Events.Mjai, JToken.Parse(json));
+        // 玩家动作改为 Request，上送期望序号（必须等于服务端最新广播 seq + 1）
+        var req = new MjaiActionReq
+        {
+            RoomId = currentRoomId,
+            ExpectedSeq = lastAppliedSeq + 1,
+            ActionJson = json
+        };
+        _ = Task.Run(async () =>
+        {
+            var (ok, resp, err) = await Api.RequestAsync<MjaiActionReq, MjaiActionResp>(
+                RoutesDefs.InGame.MjaiAction, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+            if (!ok || resp == null || !resp.Ok)
+            {
+                Debug.LogWarning($"[Action] Rejected: {(err?.Msg ?? resp?.Msg ?? "Unknown")}");
+            }
+        });
     }
 
     public void SendHeartbeat(long timestamp = 0)
@@ -47,6 +66,50 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         router.Register(new ClientMjaiHandler(this));
         router.Register(new ClientHeartbeatHandler(this));
         router.Register(new ClientPlayerStatusHandler(this));
+    }
+
+    // 新：接收服务器下行的批量事件
+    public void OnMjaiEventsBatchReceived(MjaiBatchDto batch)
+    {
+        MainThreadDispatcher.Post(async () =>
+        {
+            await ProcessMjaiBatchAsync(batch);
+        });
+    }
+
+    private async Task ProcessMjaiBatchAsync(MjaiBatchDto batch)
+    {
+        if (batch == null || string.IsNullOrEmpty(batch.RoomId)) return;
+        if (batch.RoomId != currentRoomId) return;
+
+        // 重复或过时：丢弃
+        if (batch.ToSeq <= lastAppliedSeq) return;
+
+        // 正常：从 lastAppliedSeq+1 开始紧接
+        if (batch.FromSeq == lastAppliedSeq + 1)
+        {
+            var events = new List<string>(batch.JsonEvents ?? new List<string>());
+            clientCore?.OnMjaiEventsReceived(events);
+            lastAppliedSeq = batch.ToSeq;
+
+            // ACK（可做节流，这里直接发送）
+            var ack = new MjaiAckReq { RoomId = currentRoomId, LastSeq = lastAppliedSeq };
+            await Api.PublishAsync(RoutesDefs.InGame.MjaiAck, ack);
+            return;
+        }
+
+        // 存在缺口：先同步
+        if (batch.FromSeq > lastAppliedSeq + 1)
+        {
+            var syncReq = new MjaiSyncReq { RoomId = currentRoomId, FromSeq = lastAppliedSeq };
+            var (ok, resp, err) = await Api.RequestAsync<MjaiSyncReq, MjaiBatchDto>(
+                RoutesDefs.InGame.MjaiSync, syncReq, TimeSpan.FromSeconds(5), CancellationToken.None);
+            if (ok && resp != null)
+            {
+                await ProcessMjaiBatchAsync(resp);
+            }
+            // 同步后，等待服务端继续按序推送
+        }
     }
 
     // ===== IClientNetworkHandler（接收）=====

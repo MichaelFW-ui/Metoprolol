@@ -13,11 +13,10 @@ public sealed class ClientMjaiHandler : IMessageHandler
 
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
-        if (env.Payload is JArray arr)
-        {
-            var list = arr.ToObject<List<string>>();
-            facade?.OnMjaiEventsReceived(list);
-        }
+        // 新协议：服务器下行批量，包含 FromSeq/ToSeq/JsonEvents
+        var batch = (env.Payload as JObject)?.ToObject<MjaiBatchDto>();
+        if (batch != null)
+            facade?.OnMjaiEventsBatchReceived(batch);
         return Task.FromResult(true);
     }
 }

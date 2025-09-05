@@ -5,6 +5,7 @@ using Networking.Protocol;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
+using System.Linq;
 
 
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
@@ -16,12 +17,28 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
     private ServerGameCore serverCore;
 
+    // 多房间状态
+    private enum RoomStatus { Waiting, InGame }
+
+    private sealed class RoomState
+    {
+        public readonly object Lock = new();
+        public long Seq = 0;
+        public readonly List<string> Log = new(); // index: seq-1
+        public readonly HashSet<string> Members = new(); // playerIds
+        public readonly ConcurrentDictionary<string, long> AckSeq = new(); // playerId -> last ack
+        public RoomStatus Status = RoomStatus.Waiting;
+    }
+    private readonly ConcurrentDictionary<string, RoomState> rooms = new(); // roomId -> state
+
     void Awake()
     {
         if (Instance == null)
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            // 启动超时重发循环
+            StartCoroutine(ResendLoop());
         }
         else
         {
@@ -49,18 +66,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
     }
 
-    public void SendMjaiEvents(string playerId, List<string> jsonEvents)
-    {
-        if (playerIdToClientId.TryGetValue(playerId, out var clientId))
-        {
-            ServerTransportHost.Instance.SendEventToClient(clientId, RoutesDefs.Events.Mjai, JArray.FromObject(jsonEvents));
-        }
-    }
-
-    public void BroadcastMjaiEvents(List<string> jsonEvents)
-    {
-        ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.Mjai, JArray.FromObject(jsonEvents));
-    }
+    // 老接口（兼容占位）：不再使用
+    public void SendMjaiEvents(string playerId, List<string> jsonEvents) { }
+    public void BroadcastMjaiEvents(List<string> jsonEvents) { }
 
     public void SendHeartbeat(long timestamp = 0)
     {
@@ -148,19 +156,188 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
         {
+            // 保存 playerId 以便后续按房间清理（等待阶段）
+            var pid = playerId;
             RemovePlayer(playerId);
             serverCore.HandlePlayerDisconnect(playerId);
             BroadcastPlayerStatus(new PlayerStatusDto { PlayerId = playerId, Online = false });
+
+            // 仅在等待阶段移除该玩家的房间成员与 ACK 记录；进行中保持
+            foreach (var kv in rooms)
+            {
+                var rs = kv.Value;
+                lock (rs.Lock)
+                {
+                    if (rs.Status == RoomStatus.Waiting)
+                    {
+                        rs.Members.Remove(pid);
+                        rs.AckSeq.TryRemove(pid, out _);
+                    }
+                }
+            }
         }
     }
 
     // 由 Facade 统一注册服务器 Handler
     public void RegisterHandlers(MessageRouter router, WebSocketTransport transport)
     {
-        router.Register(new MjaiEventsHandler(this));
         router.Register(new HeartbeatHandler(this));
         router.Register(new CreateRoomHandler(this, transport));
         router.Register(new RegisterHandler(this, transport));
         router.Register(new LoginHandler(this, transport));
+        router.Register(new MjaiActionHandler(this, transport));
+        router.Register(new MjaiAckHandler(this, transport));
+        router.Register(new MjaiSyncHandler(this, transport));
+    }
+
+    // ===== 新增：可靠事件流相关 =====
+    private RoomState GetOrCreateRoom(string roomId)
+    {
+        return rooms.GetOrAdd(roomId ?? "default-room", _ => new RoomState());
+    }
+
+    private List<int> GetRoomClientList(RoomState rs)
+    {
+        var list = new List<int>();
+        lock (rs.Lock)
+        {
+            foreach (var pid in rs.Members)
+            {
+                if (playerIdToClientId.TryGetValue(pid, out var cid))
+                    list.Add((int)cid);
+            }
+        }
+        return list;
+    }
+
+    public MjaiActionResp ProcessMjaiAction(int clientId, MjaiActionReq req)
+    {
+        // 校验 playerId
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new MjaiActionResp { Ok = false, Msg = "Player not bound", NewSeq = 0 };
+
+        var room = GetOrCreateRoom(req.RoomId);
+        // 加入成员集合（按 playerId 维持房间成员）
+        lock (room.Lock) room.Members.Add(playerId);
+
+        long expect;
+        lock (room.Lock) expect = room.Seq + 1;
+        if (req.ExpectedSeq != expect)
+            return new MjaiActionResp { Ok = false, Msg = $"Seq mismatch, expect {expect}", NewSeq = room.Seq };
+
+        // 领域校验与应用（若不合法直接拒绝）
+        if (!serverCore.ValidateAndApplyAction(playerId, req.ActionJson, out var generatedEvents))
+        {
+            return new MjaiActionResp { Ok = false, Msg = "Action invalid", NewSeq = room.Seq };
+        }
+
+        // 采纳事件：为每个事件分配 seq，并广播一个批（From=old+1, To=new）
+        long fromSeq, toSeq;
+        lock (room.Lock)
+        {
+            fromSeq = room.Seq + 1;
+            foreach (var evJson in generatedEvents)
+            {
+                room.Seq++;
+                room.Log.Add(evJson);
+            }
+            toSeq = room.Seq;
+            if (room.Status == RoomStatus.Waiting && toSeq > 0)
+                room.Status = RoomStatus.InGame; // 首次产生事件，标记进入对局
+        }
+
+        var batch = new MjaiBatchDto
+        {
+            RoomId = req.RoomId ?? "default-room",
+            FromSeq = fromSeq,
+            ToSeq = toSeq,
+            JsonEvents = generatedEvents.ToList()
+        };
+        var clients = GetRoomClientList(room);
+        if (clients.Count > 0)
+            ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.Mjai, JToken.FromObject(batch));
+
+        return new MjaiActionResp { Ok = true, Msg = "OK", NewSeq = toSeq };
+    }
+
+    public void OnMjaiAck(int clientId, MjaiAckReq req)
+    {
+        var room = GetOrCreateRoom(req.RoomId);
+        if (clientIdToPlayerId.TryGetValue((ulong)clientId, out var pid))
+        {
+            room.AckSeq[pid] = req.LastSeq;
+        }
+        lock (room.Lock)
+        {
+            // 清理：当所有成员的 AckSeq 均 >= 某值时，可清理日志头部（简化：先不做清理，保留 TODO）
+        }
+    }
+
+    public MjaiBatchDto SyncFrom(MjaiSyncReq req)
+    {
+        var room = GetOrCreateRoom(req.RoomId);
+        long from = req.FromSeq;
+        long to;
+        lock (room.Lock) to = room.Seq;
+        if (from >= to) // 无需补发
+        {
+            return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = from, ToSeq = from, JsonEvents = new List<string>() };
+        }
+        // 取 (from, to] 的事件（seq 从 1 开始，对应索引 seq-1）
+        var startIdx = (int)from; // from 对应索引 from
+        var count = (int)(to - from);
+        List<string> slice;
+        lock (room.Lock)
+            slice = room.Log.Skip(startIdx).Take(count).ToList();
+        return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = from + 1, ToSeq = to, JsonEvents = slice };
+    }
+
+    private System.Collections.IEnumerator ResendLoop()
+    {
+        var wait = new WaitForSeconds(2f);
+        while (true)
+        {
+            yield return wait;
+            foreach (var kv in rooms)
+            {
+                var roomId = kv.Key;
+                var rs = kv.Value;
+                long cur;
+                lock (rs.Lock) cur = rs.Seq;
+                if (cur == 0) continue;
+                List<string> memberSnapshot;
+                lock (rs.Lock) memberSnapshot = new List<string>(rs.Members);
+                if (memberSnapshot.Count == 0) continue;
+
+                foreach (var pid in memberSnapshot)
+                {
+                    var ack = rs.AckSeq.TryGetValue(pid, out var a) ? a : 0;
+                    if (ack < cur)
+                    {
+                        // 补发 (ack, cur]
+                        var startIdx = (int)ack;
+                        int count;
+                        List<string> slice;
+                        lock (rs.Lock)
+                        {
+                            count = (int)(rs.Seq - ack);
+                            slice = rs.Log.Skip(startIdx).Take(count).ToList();
+                        }
+                        var batch = new MjaiBatchDto
+                        {
+                            RoomId = roomId,
+                            FromSeq = ack + 1,
+                            ToSeq = cur,
+                            JsonEvents = slice
+                        };
+                        // 单播给该玩家当前在线的客户端
+                        if (playerIdToClientId.TryGetValue(pid, out var cid))
+                        {
+                            ServerTransportHost.Instance.SendEventToClient(cid, RoutesDefs.Events.Mjai, JToken.FromObject(batch));
+                        }
+                    }
+                }
+            }
+        }
     }
 }
