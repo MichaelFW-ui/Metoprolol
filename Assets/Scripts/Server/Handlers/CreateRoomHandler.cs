@@ -25,16 +25,16 @@ public sealed class CreateRoomHandler : IMessageHandler
             // 1) 解析请求
             var p = (env.Payload as JObject) ?? new JObject();
             var roomName = p.Value<string>("name") ?? "Room";
-            var mode = p.Value<string>("mode") ?? "normal";
+            var settings = p.Value<string>("settings") ?? "{}";
 
             // 2) 调业务（回到 Facade/ServerCore 查询/创建）
             var data = await facade.CreateRoomAsync(
-                new RoomCreateReq { Name = roomName, Settings = mode }, ownerClientId: senderId, ct);
+                new RoomCreateReq { Name = roomName, Settings = settings }, ownerClientId: senderId, ct);
 
             // 3) 统一回复（成功）
             MessageRouter.Reply(
                 transport, senderId, env,
-                new ResultDto<CreateRoomResp>(true, data, null),
+                data,
                 ok: true);
 
             return true;
@@ -43,7 +43,7 @@ public sealed class CreateRoomHandler : IMessageHandler
         {
             MessageRouter.Reply(
                 transport, senderId, env,
-                new ResultDto<CreateRoomResp>(false, null, new ErrObj("Cancelled", "请求被取消")),
+                new ErrObj("Cancelled", "请求被取消"),
                 ok: false);
             return false;
         }
@@ -52,7 +52,7 @@ public sealed class CreateRoomHandler : IMessageHandler
             // 统一错误回复（避免把内部异常细节透传）
             MessageRouter.Reply(
                 transport, senderId, env,
-                new ResultDto<CreateRoomResp>(false, null, new ErrObj("InternalError", ex.Message)),
+                new ErrObj("InternalError", ex.Message),
                 ok: false);
             return true;
         }
