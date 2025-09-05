@@ -37,14 +37,14 @@ public class GameCoreHost : MonoBehaviour
             bridge.BindFacade(facade);
 #else
             GameObject facadeGo = new GameObject("ClientNetworkFacade");
-            var facade = facadeGo.AddComponent<ClientNetworkFacade>();
+            facadeGo.AddComponent<ClientNetworkFacade>();
             GameObject bridgeGo = new GameObject("ClientNetworkBridge");
             var bridge = bridgeGo.AddComponent<ClientNetworkBridge>();
 
             GameObject go = new GameObject("ClientCore");
             clientCore = go.AddComponent<ClientGameCore>();
-            facade.BindClientCore(clientCore);
-            bridge.BindFacade(facade);
+            ClientNetworkFacade.Instance.BindClientCore(clientCore);
+            bridge.BindFacade(ClientNetworkFacade.Instance);
 #endif
 
 #if !UNITY_SERVER

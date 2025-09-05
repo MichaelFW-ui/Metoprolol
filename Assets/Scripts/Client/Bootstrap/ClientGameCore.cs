@@ -20,17 +20,16 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
 
-    ClientGameStatus status;
-     public IAuthService Auth { get; }
+    private ClientGameStatus status;
+    public IAuthService Auth { get; private set; }
     // public ILobbyService Lobby { get; }
     // public IMatchService Match { get; }
     // public IChatService Chat { get; }
 
-
-    public ClientGameCore()
+    void Awake()
     {
         status = new ClientGameStatus();
-        Auth  = new AuthCore(status);
+        Auth = new AuthCore(status);
         // TODO: HEARTBEAT
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
         // lastHeartbeatTime = Time.time;
