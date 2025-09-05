@@ -42,7 +42,8 @@ public sealed class ClientPlayerStatusHandler : IMessageHandler
     private readonly ClientNetworkFacade facade;
     public ClientPlayerStatusHandler(ClientNetworkFacade facade) => this.facade = facade;
 
-    public IEnumerable<string> Routes => new[] { Routes.Events.PlayerStatus };
+    // public IEnumerable<string> Routes => new[] { Routes.Events.PlayerStatus };
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.PlayerStatus };
 
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {

@@ -37,7 +37,7 @@ public class ServerNetworkBridge : MonoBehaviour
         facade = f;
         router.Register(new MjaiEventsHandler(f));
         router.Register(new HeartbeatHandler(f));
-        router.Register(new CreateRoomHandler(transport));
+        // router.Register(new CreateRoomHandler(transport));
         transport.StartServer(7777);
     }
 
@@ -88,7 +88,7 @@ public class ServerNetworkBridge : MonoBehaviour
         {
             Ver = 1,
             Type = MsgType.Event,
-            Route = Routes.Events.PlayerStatus,
+            Route = RoutesDefs.Events.PlayerStatus,
             Payload = JToken.FromObject(status)
         };
         transport.Broadcast(JsonConvert.SerializeObject(env));

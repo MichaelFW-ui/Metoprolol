@@ -26,7 +26,7 @@ public sealed class WebSocketTransport : INetworkTransport, IAsyncDisposable
     // 服务器 HttpListener
     private HttpListener _listener;
     private Task _acceptLoopTask;
-    private int _nextId = 0;                 // 服务器给新连接分配的ID（1,2,3,...）
+    private int _nextId = 14;                 // 服务器给新连接分配的ID（1,2,3,...）
 
     // 客户端保存服务器分配的本地ID（仅用于上层业务，网络收发不依赖它）
     private int? _localClientId;

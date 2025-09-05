@@ -1,6 +1,6 @@
 namespace Networking.Protocol
 {
-    public static class Routes
+    public static class RoutesDefs
     {
         public static class Lobby
         {
@@ -25,6 +25,15 @@ namespace Networking.Protocol
             public const string PlayerStatus = "lobby/player/status";
             public const string ProfileInfo = "lobby/profile/info";
             public const string PlayerGamesInfo = "lobby/profile/games";
+        }
+
+        public static class InGame
+        {
+            public const string Li = "match/li/toggle";
+            public const string hu = "match/hu/toggle";
+            public const string ming = "match/ming/toggle";
+            public const string qie = "match/qie/toggle";
+            
         }
     }
 }

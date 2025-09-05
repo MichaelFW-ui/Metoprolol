@@ -31,14 +31,14 @@ namespace Networking.Protocol
     public sealed class RoomCreateReq
     {
         public string Name { get; set; }
-        public string Mode { get; set; }
+        public string Settings { get; set; }
     }
 
     public sealed class RoomCreateResp
     {
         public string RoomId { get; set; }
         public string Name { get; set; }
-        public string Mode { get; set; }
+        public string Settings { get; set; }
         public int OwnerId { get; set; }
     }
 

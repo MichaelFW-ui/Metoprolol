@@ -29,7 +29,7 @@ public class PlayerLobbyState
     {
         var api = ClientNetworkFacade.Instance.Api;
         var req = new LoginReq { Account = PlayerId, Password = PasswordInput };
-        await api.RequestAsync<LoginReq, PlayerProfileDto>(Routes.Lobby.Login, req,
+        await api.RequestAsync<LoginReq, PlayerProfileDto>(RoutesDefs.Lobby.Login, req,
             TimeSpan.FromSeconds(5), CancellationToken.None);
     }
 

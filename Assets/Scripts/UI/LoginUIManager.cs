@@ -45,7 +45,7 @@ public class LoginUIManager : MonoBehaviour
             var api = ClientNetworkFacade.Instance.Api;
             var req = new LoginReq { Account = username, Password = password };
             var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
-                Routes.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+                RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
             messageText.text = ok ? "登录成功" : err?.Msg;
         }
     }
@@ -63,7 +63,7 @@ public class LoginUIManager : MonoBehaviour
             var api = ClientNetworkFacade.Instance.Api;
             var req = new RegisterReq { Nick = username, Password = password };
             var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
-                Routes.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+                RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
             messageText.text = ok ? "注册成功" : err?.Msg;
         }
     }

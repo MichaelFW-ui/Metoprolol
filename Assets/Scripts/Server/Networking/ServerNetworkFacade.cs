@@ -1,6 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json.Linq;
+
 
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 {
@@ -67,6 +72,34 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         ServerNetworkBridge.Instance.BroadcastPlayerStatus(status);
     }
 
+     public async Task<RoomCreateResp> CreateRoomAsync(RoomCreateReq req, int ownerClientId, CancellationToken ct)
+    {
+        // 1) 最小校验（复杂规则可放到 ServerGameCore/Domain）
+        // var name = string.IsNullOrWhiteSpace(req.Name) ? "Room" : req.Name.Trim();
+        // var mode = string.IsNullOrWhiteSpace(req.Mode) ? "normal" : req.Mode.Trim();
+
+        // 2) 生成房间ID（或调用 Core 内部生成）
+        // var roomId = System.Guid.NewGuid().ToString("N");
+
+        // 3) 调用核心逻辑（根据你的 ServerGameCore 实际 API 调整）
+        // 下面两种二选一：
+
+        // 3a) 如果 ServerGameCore 有异步创建：
+        // await serverCore.CreateRoomAsync(roomId, name, mode, ownerClientId, ct);
+
+        // 3b) 如果只有同步创建：
+        var message = serverCore.CreateRoom(clientIdToPlayerId[(ulong)ownerClientId]);
+
+        // 4) 返回 DTO（Handler 会打包成统一 ResultDto）
+        // 临时实现 - 待 ServerGameCore.CreateRoom 实现后替换
+        return await Task.FromResult(new RoomCreateResp {
+            RoomId = "temp-room-id",
+            Name = "临时房间",
+            Settings = "{}",
+            OwnerId = ownerClientId
+        });
+    }
+
     // ===== IServerNetworkHandler =====
     public void OnMjaiEvents(ulong clientId, string mjai)
     {
@@ -101,5 +134,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             BroadcastPlayerStatus(new PlayerStatusDto { PlayerId = playerId, Online = false });
         }
     }
+
+    
 }
 
