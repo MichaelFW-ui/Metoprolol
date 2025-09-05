@@ -16,7 +16,7 @@ public sealed class CreateRoomHandler : IMessageHandler
         this.transport = transport;
     }
 
-    public IEnumerable<string> Routes => new[] { "lobby/room/create" };
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomCreate };
 
     public async Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
