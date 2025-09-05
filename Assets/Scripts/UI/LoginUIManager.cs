@@ -5,6 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Networking.Protocol;
+using Unity.VisualScripting;
 
 public class LoginUIManager : MonoBehaviour
 {
@@ -19,8 +20,19 @@ public class LoginUIManager : MonoBehaviour
     [Header("提示文本（可选）")]
     public TMP_Text messageText; // 用于显示提示信息
 
+    private IAuthService auth;
     void Start()
     {
+        var clientGameCore = FindFirstObjectByType<ClientGameCore>();
+        if (clientGameCore != null)
+        {
+            auth = clientGameCore.Auth;
+        }
+        else
+        {
+            Debug.LogError("ClientGameCore not found in scene!");
+            // 可以选择禁用登录功能或使用备用方案
+        }
         // 注册按钮点击事件
         loginButton.onClick.AddListener(() =>
             MainThreadDispatcher.Post(async () =>
@@ -66,19 +78,17 @@ public class LoginUIManager : MonoBehaviour
             Debug.Log($"尝试登录：{username} / {password}");
             messageText.text = "正在登录...";
 
-            var api = ClientNetworkFacade.Instance.Api;
-            var req = new LoginReq { Username = username, PasswordMD5 = password };
             try
             {
-                var (ok, _, err) = await api.RequestAsync<LoginReq, PlayerProfileDto>(
-                    RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(5), CancellationToken.None);
-                messageText.text = ok ? "登录成功" : err?.Msg;
+                var (ok, err) = await auth.LoginAsync(username, password);
+                messageText.text = ok ? "登录成功" : err;
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
                 messageText.text = $"登录失败: {ex.Message}";
             }
+
         }
     }
 
@@ -92,13 +102,11 @@ public class LoginUIManager : MonoBehaviour
             Debug.Log($"尝试注册：{username} / {password}");
             messageText.text = "正在注册...";
 
-            var api = ClientNetworkFacade.Instance.Api;
-            var req = new RegisterReq { Username = username, PasswordMD5 = password };
+
             try
             {
-                var (ok, _, err) = await api.RequestAsync<RegisterReq, PlayerProfileDto>(
-                    RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(5), CancellationToken.None);
-                messageText.text = ok ? "注册成功" : err?.Msg;
+                var (ok, err) = await auth.RegisterAsync(username, password);
+                messageText.text = ok ? "注册j功" : err;
             }
             catch (Exception ex)
             {

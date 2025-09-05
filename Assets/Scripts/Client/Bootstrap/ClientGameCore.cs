@@ -29,6 +29,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 
     public ClientGameCore()
     {
+        status = new ClientGameStatus();
         Auth  = new AuthCore(status);
         // TODO: HEARTBEAT
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
