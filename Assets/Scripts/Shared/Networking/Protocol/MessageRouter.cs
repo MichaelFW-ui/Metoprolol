@@ -105,17 +105,20 @@ namespace Networking.Protocol
                     if (!string.IsNullOrEmpty(env.RequestId))
                         _pending.TryRemove(env.RequestId, out tcs);
 
-                    lock (_handlersLock)
-                        _handlers.TryGetValue(env.Route ?? string.Empty, out hs);
-
-                    if (hs != null)
-                    {
-                        foreach (var h in hs.ToArray())
-                        {
-                            var handled = await h.HandleAsync(senderId, env, ct);
-                            if (handled) break;
-                        }
-                    }
+                    // NOTE: Response 应该一发一收，直接完成 pending 即可；
+                    // 之前这里还会把 Response 也分发给注册的 handlers，可能造成语义混淆与重复处理。
+                    // 根据当前设计，注释掉 Response 的 handler 分发逻辑，保留代码以便必要时快速恢复。
+                    //
+                    // lock (_handlersLock)
+                    //     _handlers.TryGetValue(env.Route ?? string.Empty, out hs);
+                    // if (hs != null)
+                    // {
+                    //     foreach (var h in hs.ToArray())
+                    //     {
+                    //         var handled = await h.HandleAsync(senderId, env, ct);
+                    //         if (handled) break;
+                    //     }
+                    // }
 
                     tcs?.TrySetResult(env);
                     break;

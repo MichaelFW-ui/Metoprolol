@@ -1,8 +1,17 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Linq;
+using System;
+
 public class ServerGameCore : MonoBehaviour
 {
     private readonly ServerStoredInfo storedInfo = new();
+
+    // ========== 应用层：房间管理 ==========
+    private readonly object _roomLock = new();
+    private readonly Dictionary<string, GameRoom> _roomsById = new();
+    private readonly Dictionary<string, string> _playerToRoom = new();
+    private int _nextRoomId = 1;
 
     public bool TryRegister(string playerId, string passwordMd5)
     {
@@ -29,15 +38,142 @@ public class ServerGameCore : MonoBehaviour
 
     public void HandlePlayerDisconnect(string playerId)
     {
+        // 等待阶段掉线：移出房间；进行中：保留以便重连继续。
+        lock (_roomLock)
+        {
+            if (!_playerToRoom.TryGetValue(playerId, out var rid)) return;
+            if (!_roomsById.TryGetValue(rid, out var room)) return;
+
+            if (room.State == GameRoomState.WaitingForPlayers || room.State == GameRoomState.ReadyToStart)
+            {
+                // 等待阶段：直接移除
+                room.RemovePlayer(playerId);
+                _playerToRoom.Remove(playerId);
+
+                // 房间空了可以考虑清理
+                if (!room.Players.Any())
+                {
+                    _roomsById.Remove(rid);
+                }
+            }
+            else
+            {
+                // 对局中：保留
+            }
+        }
     }
 
-    public string CreateRoom(string playerId)
+    // 创建房间并让创建者加入
+    public string CreateRoom(string ownerPlayerId)
     {
-        return "NOT IMPLEMENTED";
+        lock (_roomLock)
+        {
+            var idInt = _nextRoomId++;
+            var rid = idInt.ToString();
+            var room = new GameRoom(idInt);
+            room.SetState(GameRoomState.WaitingForPlayers);
+            _roomsById[rid] = room;
+
+            // 让创建者加入
+            if (room.AddPlayer(ownerPlayerId))
+            {
+                _playerToRoom[ownerPlayerId] = rid;
+            }
+            return rid;
+        }
     }
 
-    // 新增：校验并应用玩家动作。这里先做最小实现：总是通过，并把动作原样作为事件返回。
-    // 未来可在此处做出牌/吃碰杠/和牌等规则校验与状态推进。
+    // 玩家加入指定房间
+    public bool JoinRoom(string playerId, string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (_playerToRoom.TryGetValue(playerId, out var cur) && cur == roomId)
+                return true;
+
+            if (!_roomsById.TryGetValue(roomId, out var room)) return false;
+
+            // 如果在其它房间，先离开
+            if (_playerToRoom.TryGetValue(playerId, out var oldRid) && _roomsById.TryGetValue(oldRid, out var oldRoom))
+            {
+                oldRoom.RemovePlayer(playerId);
+                _playerToRoom.Remove(playerId);
+                if (!oldRoom.Players.Any()) _roomsById.Remove(oldRid);
+            }
+
+            if (!room.AddPlayer(playerId)) return false;
+            _playerToRoom[playerId] = roomId;
+            return true;
+        }
+    }
+
+    public void LeaveRoom(string playerId)
+    {
+        lock (_roomLock)
+        {
+            if (!_playerToRoom.TryGetValue(playerId, out var rid)) return;
+            if (_roomsById.TryGetValue(rid, out var room))
+            {
+                room.RemovePlayer(playerId);
+                if (!room.Players.Any()) _roomsById.Remove(rid);
+            }
+            _playerToRoom.Remove(playerId);
+        }
+    }
+
+    public string GetRoomIdForPlayer(string playerId)
+    {
+        lock (_roomLock)
+        {
+            return _playerToRoom.TryGetValue(playerId, out var rid) ? rid : null;
+        }
+    }
+
+    public bool IsMemberOfRoom(string playerId, string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room)) return false;
+            return room.Players.Contains(playerId);
+        }
+    }
+
+    public List<string> GetRoomMembers(string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room)) return new List<string>();
+            return room.Players.ToList();
+        }
+    }
+
+    public int GetSeatInRoom(string playerId, string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room)) return -1;
+            return room.GetInGameId(playerId);
+        }
+    }
+
+    public void SetPlayerReady(string playerId, bool isReady)
+    {
+        lock (_roomLock)
+        {
+            if (_playerToRoom.TryGetValue(playerId, out var rid) && _roomsById.TryGetValue(rid, out var room))
+            {
+                room.SetPlayerReady(playerId, isReady);
+                if (room.IsFull() && room.GetReadyPlayers().Count == 4)
+                {
+                    room.AssignInGameIds();
+                    room.SetState(GameRoomState.InProgress);
+                }
+            }
+        }
+    }
+
+    // ========== 对局规则与动作应用 ==========
+    // 最小实现：总是通过，并把动作原样作为事件返回。
     public bool ValidateAndApplyAction(string playerId, string actionJson, out List<string> generatedEvents)
     {
         generatedEvents = new List<string> { actionJson };

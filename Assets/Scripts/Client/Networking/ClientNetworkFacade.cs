@@ -11,7 +11,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     public static ClientNetworkFacade Instance;
 
     private IClientNetworkHandler clientCore;
-    private string currentRoomId = "default-room";
+    private string currentRoomId = "";
     private long lastAppliedSeq = 0;
 
     void Awake()
@@ -66,6 +66,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         router.Register(new ClientMjaiHandler(this));
         router.Register(new ClientHeartbeatHandler(this));
         router.Register(new ClientPlayerStatusHandler(this));
+        router.Register(new ClientRoomJoinedHandler(this));
     }
 
     // 新：接收服务器下行的批量事件
@@ -155,6 +156,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     // 重连后由 Host 触发的快速拉齐
     public async Task TriggerMjaiSyncAsync()
     {
+        if (string.IsNullOrEmpty(currentRoomId)) return;
         var req = new MjaiSyncReq { RoomId = currentRoomId, FromSeq = lastAppliedSeq };
         var (ok, resp, err) = await Api.RequestAsync<MjaiSyncReq, MjaiBatchDto>(
             RoutesDefs.InGame.MjaiSync, req, TimeSpan.FromSeconds(5), CancellationToken.None);
@@ -162,5 +164,36 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         {
             await ProcessMjaiBatchAsync(resp);
         }
+    }
+
+    // ===== Lobby：Join/Leave =====
+    public async Task<(bool ok, string err)> JoinRoomAsync(string roomId, CancellationToken ct = default)
+    {
+        var req = new RoomJoinReq { RoomId = roomId };
+        var (ok, resp, err) = await Api.RequestAsync<RoomJoinReq, RoomJoinResp>(RoutesDefs.Lobby.RoomJoin, req, TimeSpan.FromSeconds(5), ct);
+        if (!ok || resp == null) return (false, err?.Msg ?? "join failed");
+
+        // 更新本地房间状态
+        currentRoomId = resp.RoomId;
+        lastAppliedSeq = 0; // 进入新房间，从 0 开始
+        // 加入后做一次 Sync 拉齐
+        try { await TriggerMjaiSyncAsync(); } catch { }
+        return (true, "OK");
+    }
+
+    public async Task<(bool ok, string err)> LeaveRoomAsync(string roomId = null, CancellationToken ct = default)
+    {
+        var rid = string.IsNullOrEmpty(roomId) ? currentRoomId : roomId;
+        var req = new RoomLeaveReq { RoomId = rid };
+        var (ok, resp, err) = await Api.RequestAsync<RoomLeaveReq, RoomLeaveResp>(RoutesDefs.Lobby.RoomLeave, req, TimeSpan.FromSeconds(5), ct);
+        if (!ok || resp == null || !resp.Ok) return (false, err?.Msg ?? resp?.Msg ?? "leave failed");
+
+        // 清空本地状态
+        if (rid == currentRoomId)
+        {
+            currentRoomId = string.Empty;
+            lastAppliedSeq = 0;
+        }
+        return (true, "OK");
     }
 }

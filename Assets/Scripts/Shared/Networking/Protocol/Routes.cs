@@ -9,6 +9,7 @@ namespace Networking.Protocol
             public const string ProfileGet = "lobby/profile/get";
             public const string RoomCreate = "lobby/room/create";
             public const string RoomJoin = "lobby/room/join";
+            public const string RoomLeave = "lobby/room/leave";
             public const string RoomReady = "lobby/room/ready";
             public const string StartGame = "match/start";
             public const string RecentGames = "lobby/recent/list";
