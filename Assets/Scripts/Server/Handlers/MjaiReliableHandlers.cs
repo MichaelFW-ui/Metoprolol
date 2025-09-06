@@ -35,8 +35,6 @@ public sealed class MjaiAckHandler : IMessageHandler
     {
         var req = ((env.Payload as JObject) ?? new JObject()).ToObject<MjaiAckReq>() ?? new MjaiAckReq();
         facade.OnMjaiAck(senderId, req);
-        // 简单确认
-        MessageRouter.Reply(transport, senderId, env, new { ok = true }, ok: true);
         return Task.FromResult(true);
     }
 }
@@ -53,9 +51,9 @@ public sealed class MjaiSyncHandler : IMessageHandler
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
         var req = ((env.Payload as JObject) ?? new JObject()).ToObject<MjaiSyncReq>() ?? new MjaiSyncReq();
-        var resp = facade.SyncFrom(req);
+        // 安全：仅向房间成员提供增量，非成员返回空批
+        var resp = facade.SyncFromForSender(senderId, req);
         MessageRouter.Reply(transport, senderId, env, resp, ok: true);
         return Task.FromResult(true);
     }
 }
-

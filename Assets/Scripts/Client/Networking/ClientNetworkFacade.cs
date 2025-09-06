@@ -85,7 +85,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         // 重复或过时：丢弃
         if (batch.ToSeq <= lastAppliedSeq) return;
 
-        // 正常：从 lastAppliedSeq+1 开始紧接
+        // 情况A：批次与本地相邻（理想路径）
         if (batch.FromSeq == lastAppliedSeq + 1)
         {
             var events = new List<string>(batch.JsonEvents ?? new List<string>());
@@ -98,7 +98,25 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
             return;
         }
 
-        // 存在缺口：先同步
+        // 情况B：批次部分重叠（FromSeq <= lastAppliedSeq < ToSeq）→ 裁剪前缀，仅应用未应用的尾部
+        if (batch.FromSeq <= lastAppliedSeq && batch.ToSeq > lastAppliedSeq)
+        {
+            var skip = (int)(lastAppliedSeq + 1 - batch.FromSeq);
+            if (skip < 0) skip = 0;
+            var list = batch.JsonEvents ?? new List<string>();
+            if (skip < list.Count)
+            {
+                var tail = list.GetRange(skip, list.Count - skip);
+                clientCore?.OnMjaiEventsReceived(tail);
+            }
+            lastAppliedSeq = batch.ToSeq;
+
+            var ack = new MjaiAckReq { RoomId = currentRoomId, LastSeq = lastAppliedSeq };
+            await Api.PublishAsync(RoutesDefs.InGame.MjaiAck, ack);
+            return;
+        }
+
+        // 情况C：存在缺口（FromSeq > lastAppliedSeq + 1）→ 先同步
         if (batch.FromSeq > lastAppliedSeq + 1)
         {
             var syncReq = new MjaiSyncReq { RoomId = currentRoomId, FromSeq = lastAppliedSeq };
@@ -132,5 +150,17 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     public void OnPlayerStatusReceived(PlayerStatusDto status)
     {
         MainThreadDispatcher.Post(() => clientCore?.OnPlayerStatusReceived(status));
+    }
+
+    // 重连后由 Host 触发的快速拉齐
+    public async Task TriggerMjaiSyncAsync()
+    {
+        var req = new MjaiSyncReq { RoomId = currentRoomId, FromSeq = lastAppliedSeq };
+        var (ok, resp, err) = await Api.RequestAsync<MjaiSyncReq, MjaiBatchDto>(
+            RoutesDefs.InGame.MjaiSync, req, TimeSpan.FromSeconds(5), CancellationToken.None);
+        if (ok && resp != null)
+        {
+            await ProcessMjaiBatchAsync(resp);
+        }
     }
 }
