@@ -69,6 +69,13 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         router.Register(new ClientRoomJoinedHandler(this));
     }
 
+    // 断线回调：交由 Core 切回登录界面
+    public void OnTransportDisconnected()
+    {
+        try { clientCore?.OnNetworkDisconnected(); }
+        catch (Exception ex) { Debug.LogException(ex); }
+    }
+
     // 新：接收服务器下行的批量事件
     public void OnMjaiEventsBatchReceived(MjaiBatchDto batch)
     {

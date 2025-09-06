@@ -52,10 +52,10 @@ public class ClientTransportHost : MonoBehaviour
 
     private void OnDisconnected(int _)
     {
-        // 在主线程串行执行重建 + 重新注册 + 重连
-        MainThreadDispatcher.Post(async () =>
+        // 断线后不再自动重连，交由 Facade/Core 切回登录界面
+        MainThreadDispatcher.Post(() =>
         {
-            try { await ReconnectAsync(); } catch (Exception ex) { Debug.LogException(ex); }
+            try { facade?.OnTransportDisconnected(); } catch (Exception ex) { Debug.LogException(ex); }
         });
     }
 

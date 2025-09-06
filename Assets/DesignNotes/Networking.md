@@ -21,7 +21,7 @@
 
 - TransportHost（承载层：MonoBehaviour）
   - 客户端：`ClientTransportHost`
-    - 职责：持有 `WebSocketTransport` 与 `MessageRouter`；注册断线回调；断线重建与重注册；统一事件上行入口。
+    - 职责：持有 `WebSocketTransport` 与 `MessageRouter`；注册断线回调；统一事件上行入口；断线时转发到 Facade，由 Core 切回登录界面（不自动重连）。
   - 服务端：`ServerTransportHost`
     - 职责：持有 `WebSocketTransport` 与 `MessageRouter`；统一事件下行的单播/广播入口；断线通知业务。
   - 位置：
@@ -67,6 +67,8 @@
   - 使用场景：心跳、Mjai 事件、玩家在线状态广播等。
 
 选择建议：能确定结果、需要超时控制 → Request；仅告知/同步 → Event。
+
+备注：`MsgType.Response` 仅用于完成请求配对（pending），不再分发给 handlers；handlers 只处理 Request 和 Event。
 
 ### RouterClient 的“简化路线”（Request 专用）
 
@@ -169,7 +171,7 @@ sequenceDiagram
   - 应用完成立即发送 `MjaiAck{LastSeq}`（当前不与心跳合并，不做节流）。
   - 至少一次送达：服务端按客户端 ACK 进行超时重发（当前每 2 秒扫描），重发批与 `ToSeq` 在同一锁内构造，避免载荷/元数据不一致。
   - 安全：`MjaiSync` 仅对房间成员返回增量，非成员返回空批。
-  - 注意：房间与加入/离开（Join/Leave）路由存在（`RoutesDefs.Lobby.RoomJoin`、`RoutesDefs.Events.RoomJoined` 等），但 Handler 尚未实现；当前暂由首次动作/登录触发加入成员集合。
+  - 注意：房间加入/离开（Join/Leave）路由与 Handler 已实现（`RoomJoinHandler`/`RoomLeaveHandler`）；加入成功会按房间广播 `RoutesDefs.Events.RoomJoined` 事件以便刷新 UI。
 
 ### 路由与 DTO
 
@@ -198,10 +200,10 @@ sequenceDiagram
 - 批处理三分支：相邻 → 全量应用；部分重叠 → 裁剪尾部应用；缺口 → 先 Sync。
 - 重复包丢弃；应用完成立即发送 `MjaiAckReq`（当前不与心跳合并，不做节流）。
 
-### 重连逻辑
+### 断线后的同步
 
-- 客户端：`ClientTransportHost` 自动重连后会重新注册处理器，并主动调用 `TriggerMjaiSyncAsync()` 发起 `MjaiSyncReq{FromSeq=lastAppliedSeq}` 拉齐缺失事件。
-- 服务端：由于房间成员与 ACK 按 `playerId` 维持，断线期间成员状态保留；玩家重新登录后 `playerId → clientId` 映射刷新，房间定时重发即可把缺失事件推送给该玩家（若尚未登录，客户端的主动 Sync 亦可拿到增量）。
+- 客户端：断线后回到登录界面；用户重新登录成功后，再进入房间并按需触发 `MjaiSyncReq{FromSeq=lastAppliedSeq}` 拉齐缺失事件。
+- 服务端：房间成员与 ACK 按 `playerId` 维持；用户重新登录后 `playerId → clientId` 映射刷新，服务端定时补发与客户端主动 Sync 共同保证拉齐。
 
 ### 领域校验
 
@@ -220,15 +222,12 @@ sequenceDiagram
   - `MjaiSync` 仅对房间成员返回增量（服务端校验 `senderId → playerId ∈ room.Members`）；
   - ACK 为事件（无应答），服务器不回包，降低噪声。
 
-## 断线重连与处理器重注册（客户端）
+## 断线处理（客户端）
 
 - 断线回调：`ClientTransportHost` 在 `Awake` 中注册 `RegisterDisconnectHandler(OnDisconnected)`。
-- 重连流程：
-  1) Dispose 旧 Transport；
-  2) 重建 Transport 并挂回现有 Router；
-  3) `router.ClearHandlers()` → `ClientNetworkFacade.RegisterHandlers(router)` 重新注册；
-  4) 刷新 `Api = new RouterClient(transport, router)`；
-  5) `StartClient(uri)` 重新连接。
+- 处理逻辑：不自动重连；转发到 `ClientNetworkFacade.OnTransportDisconnected()`，再由 `ClientGameCore.OnNetworkDisconnected()` 切回登录界面，等待网络恢复与用户重新登录。
+
+注：应用层心跳目前尚无业务实现；传输层心跳负责连接保活与超时裁决。
 
 ## 编码规范（Do & Don’t）
 
