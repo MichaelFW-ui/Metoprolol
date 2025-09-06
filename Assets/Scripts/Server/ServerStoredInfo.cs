@@ -69,11 +69,11 @@ public class ServerStoredInfo
     }
 
     // 登录验证
-    public bool TryLogin(string playerId, string password, out PlayerRecord record)
+    public bool TryLogin(string playerId, string passwordMd5, out PlayerRecord record)
     {
         if (records.TryGetValue(playerId, out record))
         {
-            return record.PasswordHash == HashUtil.Md5(password);
+            return record.PasswordHash == passwordMd5;
         }
 
         record = null;
@@ -112,6 +112,6 @@ public class PlayerRecord
     public string IPAddress { get; set; }
     public string PasswordHash { get; set; }
 
-    public List<int> playedGames { get; set; }
+    public List<string> playedGames { get; set; }
 }
 

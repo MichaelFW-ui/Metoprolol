@@ -1,10 +1,6 @@
-using System.Collections;
-using Unity.Collections;
-using System.Collections.Generic;
-using UnityEngine;
 using Networking.Protocol;
 
-public class ClientGameStatus : MonoBehaviour
+public class ClientGameStatus
 {
 
     OnlinePlayer me;    // 单纯记录登录信息
