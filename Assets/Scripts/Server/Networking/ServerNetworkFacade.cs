@@ -24,6 +24,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         public readonly object Lock = new();
         public long Seq = 0;
+        public long BaseSeq = 0; // Log[0] 对应的序号 = BaseSeq + 1
         public readonly List<string> Log = new(); // index: seq-1
         public readonly HashSet<string> Members = new(); // playerIds
         public readonly ConcurrentDictionary<string, long> AckSeq = new(); // playerId -> last ack
@@ -269,7 +270,29 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
         lock (room.Lock)
         {
-            // 清理：当所有成员的 AckSeq 均 >= 某值时，可清理日志头部（简化：先不做清理，保留 TODO）
+            // 清理：当所有在线成员的 AckSeq 均 >= 某值时，清理日志头部
+            long minAck = long.MaxValue;
+            bool hasOnline = false;
+            foreach (var member in room.Members)
+            {
+                if (!playerIdToClientId.ContainsKey(member)) continue; // 仅在线成员
+                hasOnline = true;
+                var a = room.AckSeq.TryGetValue(member, out var v) ? v : 0;
+                if (a < minAck) minAck = a;
+            }
+            if (hasOnline && minAck >= room.BaseSeq)
+            {
+                var removeCountLong = minAck - room.BaseSeq;
+                if (removeCountLong > 0)
+                {
+                    var removeCount = (int)System.Math.Min(removeCountLong, room.Log.Count);
+                    if (removeCount > 0)
+                    {
+                        room.Log.RemoveRange(0, removeCount);
+                        room.BaseSeq += removeCount;
+                    }
+                }
+            }
         }
     }
 
@@ -278,18 +301,43 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         var room = GetOrCreateRoom(req.RoomId);
         long from = req.FromSeq;
         long to;
-        lock (room.Lock) to = room.Seq;
-        if (from >= to) // 无需补发
-        {
-            return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = from, ToSeq = from, JsonEvents = new List<string>() };
-        }
-        // 取 (from, to] 的事件（seq 从 1 开始，对应索引 seq-1）
-        var startIdx = (int)from; // from 对应索引 from
-        var count = (int)(to - from);
         List<string> slice;
         lock (room.Lock)
+        {
+            to = room.Seq;
+            if (from >= to)
+            {
+                return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = from, ToSeq = from, JsonEvents = new List<string>() };
+            }
+            // 取 (from, to]，索引起点 = from - BaseSeq
+            var start = from - room.BaseSeq;
+            if (start < 0) start = 0;
+            if (start > int.MaxValue) start = int.MaxValue;
+            var startIdx = (int)start;
+            var cnt = to - from;
+            if (cnt > int.MaxValue) cnt = int.MaxValue;
+            var count = (int)cnt;
             slice = room.Log.Skip(startIdx).Take(count).ToList();
+        }
         return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = from + 1, ToSeq = to, JsonEvents = slice };
+    }
+
+    // 仅向房间成员返回增量；非成员返回空批，避免数据泄露
+    public MjaiBatchDto SyncFromForSender(int senderId, MjaiSyncReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)senderId, out var pid))
+        {
+            return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
+        }
+        var room = GetOrCreateRoom(req.RoomId);
+        lock (room.Lock)
+        {
+            if (!room.Members.Contains(pid))
+            {
+                return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
+            }
+        }
+        return SyncFrom(req);
     }
 
     private System.Collections.IEnumerator ResendLoop()
@@ -314,20 +362,26 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                     var ack = rs.AckSeq.TryGetValue(pid, out var a) ? a : 0;
                     if (ack < cur)
                     {
-                        // 补发 (ack, cur]
-                        var startIdx = (int)ack;
-                        int count;
+                        // 补发 (ack, cur]，在同一把锁中确定 ToSeq 与切片
                         List<string> slice;
+                        long toSeq;
                         lock (rs.Lock)
                         {
-                            count = (int)(rs.Seq - ack);
+                            toSeq = rs.Seq;
+                            var start = ack - rs.BaseSeq;
+                            if (start < 0) start = 0;
+                            if (start > int.MaxValue) start = int.MaxValue;
+                            var startIdx = (int)start;
+                            var cnt = toSeq - ack;
+                            if (cnt > int.MaxValue) cnt = int.MaxValue;
+                            var count = (int)cnt;
                             slice = rs.Log.Skip(startIdx).Take(count).ToList();
                         }
                         var batch = new MjaiBatchDto
                         {
                             RoomId = roomId,
                             FromSeq = ack + 1,
-                            ToSeq = cur,
+                            ToSeq = toSeq,
                             JsonEvents = slice
                         };
                         // 单播给该玩家当前在线的客户端
