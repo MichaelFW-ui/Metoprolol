@@ -72,7 +72,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
     // 断线回调：交由 Core 切回登录界面
     public void OnTransportDisconnected()
     {
-        try { clientCore?.OnNetworkDisconnected(); }
+        try { clientCore?.OnTransportDisconnected(); }
         catch (Exception ex) { Debug.LogException(ex); }
     }
 

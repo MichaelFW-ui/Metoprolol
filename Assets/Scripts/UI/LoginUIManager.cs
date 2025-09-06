@@ -76,17 +76,26 @@ public class LoginUIManager : MonoBehaviour
         if (ValidateInput(username, password))
         {
             Debug.Log($"尝试登录：{username} / {password}");
-            messageText.text = "正在登录...";
+            if (messageText != null) messageText.text = "正在登录...";
 
             try
             {
                 var (ok, err) = await auth.LoginAsync(username, password);
-                messageText.text = ok ? "登录成功" : err;
+                if (ok)
+                {
+                    if (messageText != null) messageText.text = "登录成功";
+                    // 发事件：登录成功 -> GameCore 改状态
+                    GameEvents.RaiseLoginSucceeded();
+                }
+                else
+                {
+                    if (messageText != null) messageText.text = err;
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                messageText.text = $"登录失败: {ex.Message}";
+                if (messageText != null) messageText.text = $"登录失败: {ex.Message}";
             }
 
         }
@@ -100,18 +109,18 @@ public class LoginUIManager : MonoBehaviour
         if (ValidateInput(username, password))
         {
             Debug.Log($"尝试注册：{username} / {password}");
-            messageText.text = "正在注册...";
+            if (messageText != null) messageText.text = "正在注册...";
 
 
             try
             {
                 var (ok, err) = await auth.RegisterAsync(username, password);
-                messageText.text = ok ? "注册j功" : err;
+                if (messageText != null) messageText.text = ok ? "注册成功" : err;
             }
             catch (Exception ex)
             {
                 Debug.LogException(ex);
-                messageText.text = $"注册失败: {ex.Message}";
+                if (messageText != null) messageText.text = $"注册失败: {ex.Message}";
             }
         }
     }
@@ -131,7 +140,17 @@ public class LoginUIManager : MonoBehaviour
         // 输入为空时禁用按钮
         bool canClick = !string.IsNullOrEmpty(usernameInput.text.Trim()) &&
                         !string.IsNullOrEmpty(passwordInput.text.Trim());
-        loginButton.interactable = canClick;
-        registerButton.interactable = canClick;
+        if (loginButton != null) loginButton.interactable = canClick;
+        if (registerButton != null) registerButton.interactable = canClick;
+    }
+
+    public void Show()
+    {
+        gameObject.SetActive(true);
+    }
+
+    public void Hide()
+    {
+        gameObject.SetActive(false);
     }
 }

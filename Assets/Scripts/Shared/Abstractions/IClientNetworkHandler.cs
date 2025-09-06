@@ -7,4 +7,5 @@ public interface IClientNetworkHandler
     void OnSyncTimerReceived(float timerLeft);
     void OnHeartbeatReceived(long timestamp);
     void OnPlayerStatusReceived(PlayerStatusDto status);
+    void OnTransportDisconnected();
 }

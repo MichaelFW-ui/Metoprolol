@@ -5,7 +5,7 @@ using UnityEngine;
 using Networking.Protocol;
 using UnityEngine.SceneManagement;
 
-enum ClientGameState
+public enum ClientGameState
 {
     InLogin,
     InLobby,
@@ -22,6 +22,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private ClientTimerManager clientTimerManager;
 
     private ClientGameStatus status;
+    private ClientGameState _state = ClientGameState.InLogin;
     public IAuthService Auth { get; private set; }
     // public ILobbyService Lobby { get; }
     // public IMatchService Match { get; }
@@ -31,6 +32,8 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     {
         status = new ClientGameStatus();
         Auth = new AuthCore(status);
+        // Subscribe to login success to switch game state
+        GameEvents.LoginSucceeded += OnLoginSucceeded;
         // TODO: HEARTBEAT
         // heartbeatCoroutine = StartCoroutine(HeartbeatRoutine());
         // lastHeartbeatTime = Time.time;
@@ -83,6 +86,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 
     private void OnDestroy()
     {
+        GameEvents.LoginSucceeded -= OnLoginSucceeded;
         if (heartbeatCoroutine != null)
         {
             StopCoroutine(heartbeatCoroutine);
@@ -94,8 +98,15 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         // clientTimerManager.Update();
     }
 
+    private void OnLoginSucceeded()
+    {
+        // Update internal state and broadcast to UI
+        _state = ClientGameState.InLobby;
+        GameEvents.RaiseGameStateChanged(_state);
+    }
+
     // 被 Facade 在断线时调用：切回主界面等待重新登录
-    public void OnNetworkDisconnected()
+    public void OnTransportDisconnected()
     {
         try
         {
