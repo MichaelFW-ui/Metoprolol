@@ -52,3 +52,26 @@ public sealed class ClientPlayerStatusHandler : IMessageHandler
         return Task.FromResult(true);
     }
 }
+
+public sealed class ClientRoomJoinedHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientRoomJoinedHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.RoomJoined };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        // 目前仅日志，可在此处更新 UI 或本地缓存
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<RoomJoinedEvt>();
+            if (dto != null)
+            {
+                UnityEngine.Debug.Log($"[RoomJoined] room={dto.RoomId} player={dto.PlayerId} seat={dto.Seat}");
+            }
+        }
+        catch { }
+        return Task.FromResult(true);
+    }
+}

@@ -26,7 +26,6 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         public long Seq = 0;
         public long BaseSeq = 0; // Log[0] 对应的序号 = BaseSeq + 1
         public readonly List<string> Log = new(); // index: seq-1
-        public readonly HashSet<string> Members = new(); // playerIds
         public readonly ConcurrentDictionary<string, long> AckSeq = new(); // playerId -> last ack
         public RoomStatus Status = RoomStatus.Waiting;
     }
@@ -113,17 +112,16 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         // await serverCore.CreateRoomAsync(roomId, name, mode, ownerClientId, ct);
 
         // 3b) 如果只有同步创建：
+        string rid = null;
         if (clientIdToPlayerId.TryGetValue((ulong)ownerClientId, out var playerId))
         {
-            serverCore.CreateRoom(playerId);
+            rid = serverCore.CreateRoom(playerId);
         }
 
-        // 4) 返回 DTO（Handler 会写入 Envelope）
-        // 临时实现 - 待 ServerGameCore.CreateRoom 实现后替换
         return await Task.FromResult(new RoomCreateResp {
-            RoomId = "temp-room-id",
-            Name = "临时房间",
-            Settings = "{}",
+            RoomId = rid ?? string.Empty,
+            Name = req?.Name ?? "",
+            Settings = req?.Settings ?? "{}",
             OwnerId = ownerClientId
         });
     }
@@ -163,19 +161,20 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             serverCore.HandlePlayerDisconnect(playerId);
             BroadcastPlayerStatus(new PlayerStatusDto { PlayerId = playerId, Online = false });
 
-            // 仅在等待阶段移除该玩家的房间成员与 ACK 记录；进行中保持
-            foreach (var kv in rooms)
-            {
-                var rs = kv.Value;
-                lock (rs.Lock)
-                {
-                    if (rs.Status == RoomStatus.Waiting)
-                    {
-                        rs.Members.Remove(pid);
-                        rs.AckSeq.TryRemove(pid, out _);
-                    }
-                }
-            }
+            // 房间成员关系改由 ServerGameCore 统一管理；
+            // 以下旧逻辑（在 Waiting 阶段从 RoomState.Members 移除）已不再适用，保留注释以供参考。
+            // foreach (var kv in rooms)
+            // {
+            //     var rs = kv.Value;
+            //     lock (rs.Lock)
+            //     {
+            //         if (rs.Status == RoomStatus.Waiting)
+            //         {
+            //             rs.Members.Remove(pid);
+            //             rs.AckSeq.TryRemove(pid, out _);
+            //         }
+            //     }
+            // }
         }
     }
 
@@ -186,6 +185,8 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         router.Register(new CreateRoomHandler(this, transport));
         router.Register(new RegisterHandler(this, transport));
         router.Register(new LoginHandler(this, transport));
+        router.Register(new RoomJoinHandler(this, transport));
+        router.Register(new RoomLeaveHandler(this, transport));
         router.Register(new MjaiActionHandler(this, transport));
         router.Register(new MjaiAckHandler(this, transport));
         router.Register(new MjaiSyncHandler(this, transport));
@@ -197,16 +198,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         return rooms.GetOrAdd(roomId ?? "default-room", _ => new RoomState());
     }
 
-    private List<int> GetRoomClientList(RoomState rs)
+    private List<int> GetRoomClientList(string roomId)
     {
         var list = new List<int>();
-        lock (rs.Lock)
+        var members = serverCore?.GetRoomMembers(roomId) ?? new List<string>();
+        foreach (var pid in members)
         {
-            foreach (var pid in rs.Members)
-            {
-                if (playerIdToClientId.TryGetValue(pid, out var cid))
-                    list.Add((int)cid);
-            }
+            if (playerIdToClientId.TryGetValue(pid, out var cid))
+                list.Add((int)cid);
         }
         return list;
     }
@@ -217,9 +216,12 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
             return new MjaiActionResp { Ok = false, Msg = "Player not bound", NewSeq = 0 };
 
-        var room = GetOrCreateRoom(req.RoomId);
-        // 加入成员集合（按 playerId 维持房间成员）
-        lock (room.Lock) room.Members.Add(playerId);
+        // 解析房间：优先校验应用层的真实房间关系
+        var roomId = string.IsNullOrEmpty(req.RoomId) ? serverCore.GetRoomIdForPlayer(playerId) : req.RoomId;
+        if (string.IsNullOrEmpty(roomId) || !serverCore.IsMemberOfRoom(playerId, roomId))
+            return new MjaiActionResp { Ok = false, Msg = "Player not in room", NewSeq = 0 };
+
+        var room = GetOrCreateRoom(roomId);
 
         long expect;
         lock (room.Lock) expect = room.Seq + 1;
@@ -249,16 +251,53 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
         var batch = new MjaiBatchDto
         {
-            RoomId = req.RoomId ?? "default-room",
+            RoomId = roomId ?? "default-room",
             FromSeq = fromSeq,
             ToSeq = toSeq,
             JsonEvents = generatedEvents.ToList()
         };
-        var clients = GetRoomClientList(room);
+        var clients = GetRoomClientList(roomId);
         if (clients.Count > 0)
             ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.Mjai, JToken.FromObject(batch));
 
         return new MjaiActionResp { Ok = true, Msg = "OK", NewSeq = toSeq };
+    }
+
+    // ===== 房间：Join/Leave =====
+    public RoomJoinResp RoomJoin(int clientId, RoomJoinReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomJoinResp { RoomId = req?.RoomId ?? string.Empty, Seat = -1 };
+
+        var ok = serverCore.JoinRoom(playerId, req.RoomId);
+        var seat = ok ? serverCore.GetSeatInRoom(playerId, req.RoomId) : -1;
+
+        // 广播房间内：有人加入（包括自己），用于刷新 UI
+        var members = serverCore.GetRoomMembers(req.RoomId);
+        var clients = new List<int>();
+        foreach (var pid in members)
+        {
+            if (playerIdToClientId.TryGetValue(pid, out var cid)) clients.Add((int)cid);
+        }
+        if (clients.Count > 0)
+        {
+            var evt = new RoomJoinedEvt { RoomId = req.RoomId, PlayerId = playerId, Seat = seat };
+            ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomJoined, JToken.FromObject(evt));
+        }
+
+        return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
+    }
+
+    public RoomLeaveResp RoomLeave(int clientId, RoomLeaveReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomLeaveResp { Ok = false, Msg = "Player not bound" };
+
+        var rid = string.IsNullOrEmpty(req?.RoomId) ? serverCore.GetRoomIdForPlayer(playerId) : req.RoomId;
+        if (string.IsNullOrEmpty(rid)) return new RoomLeaveResp { Ok = true, Msg = "Not in room" };
+
+        serverCore.LeaveRoom(playerId);
+        return new RoomLeaveResp { Ok = true, Msg = "OK" };
     }
 
     public void OnMjaiAck(int clientId, MjaiAckReq req)
@@ -273,7 +312,8 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             // 清理：当所有在线成员的 AckSeq 均 >= 某值时，清理日志头部
             long minAck = long.MaxValue;
             bool hasOnline = false;
-            foreach (var member in room.Members)
+            var members = serverCore?.GetRoomMembers(req.RoomId) ?? new List<string>();
+            foreach (var member in members)
             {
                 if (!playerIdToClientId.ContainsKey(member)) continue; // 仅在线成员
                 hasOnline = true;
@@ -329,13 +369,10 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         {
             return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
         }
-        var room = GetOrCreateRoom(req.RoomId);
-        lock (room.Lock)
+        // 仅房间成员可拉增量
+        if (!serverCore.IsMemberOfRoom(pid, req.RoomId))
         {
-            if (!room.Members.Contains(pid))
-            {
-                return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
-            }
+            return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
         }
         return SyncFrom(req);
     }
@@ -343,6 +380,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     private System.Collections.IEnumerator ResendLoop()
     {
         var wait = new WaitForSeconds(2f);
+        const int MaxBatchBytes = 32 * 1024; // 单批最大字节数（UTF8 近似）
         while (true)
         {
             yield return wait;
@@ -353,8 +391,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                 long cur;
                 lock (rs.Lock) cur = rs.Seq;
                 if (cur == 0) continue;
-                List<string> memberSnapshot;
-                lock (rs.Lock) memberSnapshot = new List<string>(rs.Members);
+                var memberSnapshot = serverCore?.GetRoomMembers(roomId) ?? new List<string>();
                 if (memberSnapshot.Count == 0) continue;
 
                 foreach (var pid in memberSnapshot)
@@ -377,12 +414,28 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                             var count = (int)cnt;
                             slice = rs.Log.Skip(startIdx).Take(count).ToList();
                         }
+                        // 根据字节上限打包
+                        var packed = new List<string>();
+                        int bytes = 0;
+                        foreach (var ev in slice)
+                        {
+                            int inc = System.Text.Encoding.UTF8.GetByteCount(ev);
+                            if (bytes > 0 && bytes + inc > MaxBatchBytes) break;
+                            packed.Add(ev);
+                            bytes += inc;
+                        }
+                        if (packed.Count == 0 && slice.Count > 0)
+                        {
+                            // 至少发一个，避免卡死
+                            packed.Add(slice[0]);
+                        }
+                        var batchCount = packed.Count;
                         var batch = new MjaiBatchDto
                         {
                             RoomId = roomId,
                             FromSeq = ack + 1,
-                            ToSeq = toSeq,
-                            JsonEvents = slice
+                            ToSeq = ack + batchCount,
+                            JsonEvents = packed
                         };
                         // 单播给该玩家当前在线的客户端
                         if (playerIdToClientId.TryGetValue(pid, out var cid))

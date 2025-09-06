@@ -65,6 +65,24 @@ namespace Networking.Protocol
         public int Seat { get; set; }
     }
 
+    public sealed class RoomLeaveReq
+    {
+        public string RoomId { get; set; }
+    }
+
+    public sealed class RoomLeaveResp
+    {
+        public bool Ok { get; set; }
+        public string Msg { get; set; }
+    }
+
+    public sealed class RoomJoinedEvt
+    {
+        public string RoomId { get; set; }
+        public string PlayerId { get; set; }
+        public int Seat { get; set; }
+    }
+
     // Events
     public sealed class PlayerStatusDto
     {
