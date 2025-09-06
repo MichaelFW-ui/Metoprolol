@@ -3,6 +3,7 @@ using Unity.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
+using UnityEngine.SceneManagement;
 
 enum ClientGameState
 {
@@ -91,5 +92,23 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     public void Update()
     {
         // clientTimerManager.Update();
+    }
+
+    // 被 Facade 在断线时调用：切回主界面等待重新登录
+    public void OnNetworkDisconnected()
+    {
+        try
+        {
+            if (heartbeatCoroutine != null)
+            {
+                StopCoroutine(heartbeatCoroutine);
+                heartbeatCoroutine = null;
+            }
+        }
+        catch { }
+
+        Debug.Log("[Network] Disconnected. Returning to login screen.");
+        // 注意：请将 "Login" 替换为你的登录场景名称或索引
+        SceneManager.LoadScene("Login");
     }
 }
