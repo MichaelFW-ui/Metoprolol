@@ -5,19 +5,19 @@ using System.Collections.Generic;
 public class UIManager : MonoBehaviour
 {
     public static UIManager Instance;
-    private LobbyUIManager lobbyUIManager;
-    private InGameUIManager inGameUIManager;
+    private LobbyUIScreen lobbyUIManager;
+    private InGameUIScreen inGameUIManager;
 
-    private LoginUIManager loginUIManager;
+    private LoginUIScreen loginUIManager;
 
 
     void Awake()
     {
         Instance = this;
 
-        loginUIManager = FindFirstObjectByType<LoginUIManager>();
-        lobbyUIManager = FindFirstObjectByType<LobbyUIManager>();
-        inGameUIManager = FindFirstObjectByType<InGameUIManager>();
+        loginUIManager = FindFirstObjectByType<LoginUIScreen>();
+        lobbyUIManager = FindFirstObjectByType<LobbyUIScreen>();
+        inGameUIManager = FindFirstObjectByType<InGameUIScreen>();
 
         GameEvents.GameStateChanged += OnGameStateChanged;
 

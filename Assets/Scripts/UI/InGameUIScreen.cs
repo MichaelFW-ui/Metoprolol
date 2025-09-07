@@ -2,9 +2,9 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 
-public class InGameUIManager : MonoBehaviour
+public class InGameUIScreen : MonoBehaviour
 {
-    public static InGameUIManager Instance;
+    public static InGameUIScreen Instance;
 
     void Awake()
     {
