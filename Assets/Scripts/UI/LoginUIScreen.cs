@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Networking.Protocol;
 using Unity.VisualScripting;
 
-public class LoginUIManager : MonoBehaviour
+public class LoginUIScreen : MonoBehaviour
 {
     [Header("输入框")]
     public TMP_InputField usernameInput;

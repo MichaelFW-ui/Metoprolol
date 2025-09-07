@@ -2,9 +2,9 @@ using UnityEngine;
 using System;
 using System.Collections.Generic;
 
-public class LobbyUIManager : MonoBehaviour
+public class LobbyUIScreen : MonoBehaviour
 {
-    public static LobbyUIManager Instance;
+    public static LobbyUIScreen Instance;
 
     public event Action OnReadyButtonClicked;
     public event Action OnStartButtonClicked;
