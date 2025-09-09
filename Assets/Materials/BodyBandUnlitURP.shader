@@ -174,56 +174,36 @@ Shader "Mahjong/BodyBandUnlitURP"
             ENDHLSL
         }
 
-        // ====== ShadowCaster（方便投射阴影；不新增任何属性） ======
-        Pass
-        {
-            Name "ShadowCaster"
-            Tags { "LightMode"="ShadowCaster" }
+        // ====== ShadowCaster Pass (Unity 6 / URP 官方实现) ======
+Pass
+{
+    Name "ShadowCaster"
+    Tags { "LightMode"="ShadowCaster" }
 
-            ZWrite On
-            ZTest LEqual
-            Cull Back
+    ZWrite On
+    ZTest LEqual
+    Cull Back
 
-            HLSLPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma target 3.0
-            #pragma multi_compile_instancing
-            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+    HLSLPROGRAM
+    #pragma target 3.0
+    #pragma multi_compile_instancing
+    #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ShadowCasterPass.hlsl"
+    // 用 URP 内置的顶点/片元，别自己实现
+    #pragma vertex   ShadowPassVertex
+    #pragma fragment ShadowPassFragment
 
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float3 normalOS   : NORMAL;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-            };
-            struct Varyings
-            {
-                float4 positionHCS : SV_POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-                UNITY_VERTEX_OUTPUT_STEREO
-            };
+    // 基础依赖
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+    // 某些平台上 Shadows 会依赖 LerpWhiteTo，提前给到
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+    #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
 
-            Varyings vert (Attributes IN)
-            {
-                Varyings OUT;
-                UNITY_SETUP_INSTANCE_ID(IN);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(OUT);
-                float3 posWS = TransformObjectToWorld(IN.positionOS.xyz);
-                float3 nrmWS = TransformObjectToWorldNormal(IN.normalOS);
-                OUT.positionHCS = GetShadowPositionHClip(posWS, nrmWS);
-                return OUT;
-            }
+    // ✅ Unity 6 把文件放在 Shaders 目录（注意不是 ShaderLibrary）
+    #include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
+    ENDHLSL
+}
 
-            float4 frag(Varyings IN) : SV_Target
-            {
-                return 0;
-            }
-            ENDHLSL
-        }
     }
     FallBack Off
 }
