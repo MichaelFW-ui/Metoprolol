@@ -12,6 +12,7 @@ public sealed class AuthCore : IAuthService
         _state = _s;
     }
 
+
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
         var req = new RegisterReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
