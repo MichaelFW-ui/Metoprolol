@@ -20,4 +20,9 @@ public class TileView : MonoBehaviour
         else
             Debug.LogWarning($"Unknown tile code: {code}");
     }
+
+    public void SetActive(bool ac)
+    {
+        gameObject.SetActive(ac);
+    }
 }
