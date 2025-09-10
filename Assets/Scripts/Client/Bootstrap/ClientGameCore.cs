@@ -24,6 +24,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private ClientGameStatus status;
     private ClientGameState _state = ClientGameState.InLogin;
     public IAuthService Auth { get; private set; }
+    private LoginPresenter loginPresenter;
     // public ILobbyService Lobby { get; }
     // public IMatchService Match { get; }
     // public IChatService Chat { get; }
@@ -32,6 +33,16 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     {
         status = new ClientGameStatus();
         Auth = new AuthCore(status);
+        var loginView = FindFirstObjectByType<LoginUIScreen>();
+        if (loginView != null)
+        {
+            loginPresenter = new LoginPresenter(Auth, loginView);
+            loginView.SetPresenter(loginPresenter);
+        }
+        else
+        {
+            Debug.LogError("LoginUIScreen not found in scene!");
+        }
         // Subscribe to login success to switch game state
         GameEvents.LoginSucceeded += OnLoginSucceeded;
         // TODO: HEARTBEAT
