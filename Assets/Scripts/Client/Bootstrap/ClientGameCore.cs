@@ -40,7 +40,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         }
         else
         {
-            Debug.LogError("LoginUIScreen not found in scene!");
+            // Debug.LogError("LoginUIScreen not found in scene!");
         }
         // Subscribe to login success to switch game state
         GameEvents.LoginSucceeded += OnLoginSucceeded;
