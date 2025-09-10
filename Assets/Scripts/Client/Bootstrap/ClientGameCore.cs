@@ -18,7 +18,6 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private float lastHeartbeatTime;
     private Coroutine heartbeatCoroutine;
 
-    private UIManager uIManager;
     private ClientTimerManager clientTimerManager;
 
     private ClientGameStatus status;
