@@ -9,5 +9,6 @@ public interface IPlayerTehaiView
 
     void SetTsumoTile(Tile tile);
 
+    void ClearAll();
 
 }

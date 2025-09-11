@@ -21,7 +21,7 @@ public class TileView : MonoBehaviour
         tileMeshRenderer = tileblock.GetComponentInChildren<MeshRenderer>();
         if (tileMeshRenderer != null)
         {
-            Debug.Log("[TileView] Found MeshRenderer in tile: " + tileMeshRenderer.gameObject.name);
+            // Debug.Log("[TileView] Found MeshRenderer in tile: " + tileMeshRenderer.gameObject.name);
         }
         else
         {

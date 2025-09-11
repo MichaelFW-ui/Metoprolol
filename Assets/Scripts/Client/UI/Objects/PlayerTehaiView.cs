@@ -118,4 +118,9 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 
     }
 
+    public void ClearAll()
+    {
+
+    }
+
 }
