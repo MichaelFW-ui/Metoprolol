@@ -14,7 +14,7 @@ public enum AxisSource { LocalAxisOfSelf, LocalAxisOfTransform, WorldVector }
 public enum LocalAxis { X, Y, Z }
 
 [ExecuteAlways]
-public sealed class MeldStripLayout3D : MonoBehaviour
+public sealed class MeldStripLayout3D : MonoBehaviour, IMeldStripLayout3D
 {[Header("Fuuro Prefabs")]
     public GameObject fuuroPonLeftPrefab;
     public GameObject fuuroPonMiddlePrefab;

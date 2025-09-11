@@ -31,15 +31,19 @@ public class FuuroAnkan : Fuuro, IEnumerable<Tile>
         var reds = Tiles.Where(t => t.IsRed).ToList();
         var normals = Tiles.Where(t => !t.IsRed).OrderBy(t => t.To34Index()).ToList();
 
-        if (Tiles[0].Number == 5 || Tiles.Any(t => t.Number == 5))
+        if (reds.Count == 1)
         {
-            // ✅ 5 的暗杠，红宝牌固定在第 3 和第 4
-            _orderedTiles.AddRange(normals.Take(2)); // 前两张普通牌
-            _orderedTiles.AddRange(reds.Take(2));    // 红宝排后面（双红则占3、4）
+            _orderedTiles.AddRange(normals.Take(2));
+            _orderedTiles.AddRange(reds.Take(1));
+            _orderedTiles.AddRange(normals.Skip(2).Take(1));
+        }
+        else if (reds.Count == 2)
+        {
+            _orderedTiles.AddRange(normals.Take(2));
+            _orderedTiles.AddRange(reds.Take(2));
         }
         else
         {
-            // ✅ 普通暗杠，按 To34Index 排序
             _orderedTiles.AddRange(normals);
             _orderedTiles.AddRange(reds);
         }
@@ -48,6 +52,11 @@ public class FuuroAnkan : Fuuro, IEnumerable<Tile>
     public override string ToString()
     {
         return $"Ankan {string.Join("", _orderedTiles)}";
+    }
+
+    public string ToViewString()
+    {
+        return $"{string.Join("", _orderedTiles)}";
     }
 
     public bool IsYaokyuu() => _orderedTiles[0].IsYaokyuu();

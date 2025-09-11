@@ -1,6 +1,14 @@
 using System.Collections.Generic;
 using UnityEngine;
 using System;
+
+// 牌放倒方向枚举
+public enum LayDownDirection
+{
+    Forward,    // 向前放倒 (z轴-90度)
+    Backward    // 向后放倒 (z轴+90度)
+}
+
 public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 {
     // 存储14张手牌的列表
@@ -8,6 +16,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     [SerializeField] private bool useLocalSpace = true;     // 用父物体的本地坐标做判定与位移更稳
     [SerializeField] private bool activateAllExceptLast = true; // true=只激活前13张；false=全部激活
     [SerializeField] private float orderEpsilon = 1e-4f;    // 顺序判定的容差
+    [SerializeField] private Transform targetTransformObject;     // 目标Transform对象，用于牌放倒时的参考
 
 
 
@@ -121,6 +130,65 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     public void ClearAll()
     {
 
+    }
+
+    /// <summary>
+    /// 将targetTransformObject放倒（手牌会跟随旋转）
+    /// </summary>
+    /// <param name="direction">放倒方向</param>
+    public void LayDown(LayDownDirection direction)
+    {
+        if (targetTransformObject == null)
+        {
+            Debug.LogWarning("Target Transform Object 未设置，无法执行LayDown操作");
+            return;
+        }
+
+        float zRotation = direction switch
+        {
+            LayDownDirection.Forward => -90f,
+            LayDownDirection.Backward => 90f,
+            _ => 0f
+        };
+
+        // 直接旋转targetTransformObject，手牌会自动跟随
+        targetTransformObject.localRotation = Quaternion.Euler(0f, 0f, zRotation);
+
+        Debug.Log($"Target Transform Object已放倒，方向: {direction}，Z轴旋转: {zRotation}度");
+    }
+
+    /// <summary>
+    /// 将targetTransformObject立起（手牌会跟随恢复）
+    /// </summary>
+    public void StandUp()
+    {
+        if (targetTransformObject == null)
+        {
+            Debug.LogWarning("Target Transform Object 未设置，无法执行StandUp操作");
+            return;
+        }
+
+        // 恢复targetTransformObject的旋转，手牌会自动跟随
+        targetTransformObject.localRotation = Quaternion.Euler(0f, 0f, 0f);
+
+        Debug.Log("Target Transform Object已立起");
+    }
+
+    /// <summary>
+    /// 获取当前targetTransformObject
+    /// </summary>
+    public Transform GetTargetTransformObject()
+    {
+        return targetTransformObject;
+    }
+
+    /// <summary>
+    /// 设置targetTransformObject
+    /// </summary>
+    public void SetTargetTransformObject(Transform newTarget)
+    {
+        targetTransformObject = newTarget;
+        Debug.Log($"Target Transform Object 已设置为: {newTarget?.name ?? "null"}");
     }
 
 }

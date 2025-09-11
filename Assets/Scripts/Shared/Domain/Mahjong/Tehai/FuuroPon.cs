@@ -51,6 +51,24 @@ public class FuuroPon : Fuuro, IEnumerable<Tile>
         return $"Pon {string.Join("", _orderedTiles)} ← Player{FromPlayerId}";
     }
 
+    public string ToViewString(int thisId)
+    {
+        var relativePosition = (FromPlayerId - thisId + 4) % 4;
+        var otherTiles = _orderedTiles.Where(t => !ReferenceEquals(t, CalledTile)).ToList();
+        
+        switch (relativePosition)
+        {
+            case 1: // 下家 - CalledTile放在第三张
+                return $"{otherTiles[0]}{otherTiles[1]}{CalledTile}";
+            case 2: // 对家 - CalledTile放在第二张
+                return $"{otherTiles[0]}{CalledTile}{otherTiles[1]}";
+            case 3: // 上家 - CalledTile放在第一张
+                return $"{CalledTile}{otherTiles[0]}{otherTiles[1]}";
+            default: // 不可能的情况
+                throw new ArgumentException("无法碰自己的牌");
+        }
+    }
+
     public bool IsYaokyuu() => Tiles[0].IsYaokyuu();
 
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
