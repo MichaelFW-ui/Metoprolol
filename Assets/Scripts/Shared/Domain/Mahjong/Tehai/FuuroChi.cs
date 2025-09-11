@@ -46,7 +46,7 @@ public class FuuroChi : Fuuro, IEnumerable<Tile>
             _ => throw new Exception("找不到 calledTile")
         };
 
-        // ✅ 按固定顺序存储：0 = CalledTile, 后面两张按顺序
+        // 按固定顺序存储：0 = CalledTile, 后面两张按顺序
         _orderedTiles.Add(CalledTile);
         _orderedTiles.AddRange(Tiles.Where(t => t.To34Index() != CalledTile.To34Index())
                                    .OrderBy(t => t.To34Index()));
@@ -64,7 +64,12 @@ public class FuuroChi : Fuuro, IEnumerable<Tile>
         return $"Chi {string.Join("", Tiles)} ← {CalledTile} {kindStr}";
     }
 
-    // ✅ 实现 IEnumerable<Tile>
+    public string ToViewString()
+    {
+        return $"{string.Join("", Tiles)}";
+        
+    }
+
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
