@@ -189,7 +189,6 @@ Pass
     #pragma multi_compile_instancing
     #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
-    // 用 URP 内置的顶点/片元，别自己实现
     #pragma vertex   ShadowPassVertex
     #pragma fragment ShadowPassFragment
 
