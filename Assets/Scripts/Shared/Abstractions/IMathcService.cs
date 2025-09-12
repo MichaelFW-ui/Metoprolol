@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Networking.Protocol;
 public interface IMatchService
 {
-    void OnMjaiEventsReceived(List<string> mjaiEvents);
+    void OnMjaiBatchReceived(MjaiBatchDto batch);
     void OnMatchEventsReceived(List<string> matchEvents);
 
         Task<(bool ok, string err)> DiceRequest(CancellationToken ct = default);

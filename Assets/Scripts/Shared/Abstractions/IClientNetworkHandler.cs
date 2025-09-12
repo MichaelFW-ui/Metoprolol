@@ -1,9 +1,8 @@
-using System.Collections.Generic;
 using Networking.Protocol;
 
 public interface IClientNetworkHandler
 {
-    void OnMjaiEventsReceived(List<string> mjaiEvents);
+    void OnMjaiBatchReceived(MjaiBatchDto batch);
     void OnSyncTimerReceived(float timerLeft);
     void OnHeartbeatReceived(long timestamp);
     void OnPlayerStatusReceived(PlayerStatusDto status);
