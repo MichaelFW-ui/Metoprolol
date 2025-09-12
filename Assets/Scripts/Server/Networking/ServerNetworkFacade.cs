@@ -53,14 +53,41 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
     }
 
-    public void BroadcastMjaiBatch(string roomId, MjaiBatchDto batch)
+    // ===== 房间：Join/Leave =====
+    public RoomJoinResp RoomJoin(int clientId, RoomJoinReq req)
     {
-        var members = serverCore?.GetRoomMembers(roomId);
-        if (members == null) return;
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomJoinResp { RoomId = req?.RoomId ?? string.Empty, Seat = -1 };
+
+        var ok = serverCore.JoinRoom(playerId, req.RoomId);
+        var seat = ok ? serverCore.GetSeatInRoom(playerId, req.RoomId) : -1;
+
+        // 广播房间内：有人加入（包括自己），用于刷新 UI
+        var members = serverCore.GetRoomMembers(req.RoomId);
+        var clients = new List<int>();
         foreach (var pid in members)
         {
-            SendMjaiBatch(pid, batch);
+            if (playerIdToClientId.TryGetValue(pid, out var cid)) clients.Add((int)cid);
         }
+        if (clients.Count > 0)
+        {
+            var evt = new RoomJoinedEvt { RoomId = req.RoomId, PlayerId = playerId, Seat = seat };
+            ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomJoined, JToken.FromObject(evt));
+        }
+
+        return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
+    }
+
+    public RoomLeaveResp RoomLeave(int clientId, RoomLeaveReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomLeaveResp { Ok = false, Msg = "Player not bound" };
+
+        var rid = string.IsNullOrEmpty(req?.RoomId) ? serverCore.GetRoomIdForPlayer(playerId) : req.RoomId;
+        if (string.IsNullOrEmpty(rid)) return new RoomLeaveResp { Ok = true, Msg = "Not in room" };
+
+        serverCore.LeaveRoom(playerId);
+        return new RoomLeaveResp { Ok = true, Msg = "OK" };
     }
 
     public void SendHeartbeat(long timestamp = 0)
