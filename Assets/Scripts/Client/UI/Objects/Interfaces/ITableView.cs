@@ -10,11 +10,11 @@ public interface ITableView
 
     void SetDice(int dice);
 
-    void DrawInitialTiles();
+    void YamaDrawInitialTiles();
 
-    void DrawOneTile();
+    void YamaDrawOneTile();
 
-    void DrawOneTileFromRinnshan();
+    void YamaDrawOneTileFromRinnshan();
 
     void RevealDoraIndicator(int idx, Tile tile);
 
