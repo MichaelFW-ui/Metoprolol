@@ -74,3 +74,4 @@ public sealed class ClientRoomJoinedHandler : IMessageHandler
         return Task.FromResult(true);
     }
 }
+
