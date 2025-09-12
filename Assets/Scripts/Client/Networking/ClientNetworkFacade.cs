@@ -156,4 +156,25 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.QieGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
         return ok && resp != null && resp.On;
     }
+
+    // ===== 认证相关方法 =====
+    public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
+    {
+        var req = new RegisterReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
+        var (ok, data, err) = await Api.RequestAsync<RegisterReq, RegisterResp>(
+            RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(8), ct);
+
+        if (!ok || data == null) return (false, err?.Msg ?? "网络错误");
+        return (data.Ok, data.Msg);
+    }
+
+    public async Task<(bool ok, string err)> LoginAsync(string username, string passwordPlain, CancellationToken ct = default)
+    {
+        var req = new LoginReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
+        var (ok, data, err) = await Api.RequestAsync<LoginReq, LoginResp>(
+            RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(8), ct);
+
+        if (!ok || data == null) return (false, err?.Msg ?? "网络错误");
+        return (data.Ok, data.Msg);
+    }
 }

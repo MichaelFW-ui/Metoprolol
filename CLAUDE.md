@@ -70,6 +70,7 @@ From `Packages/manifest.json`:
 Assets/Scripts/
 ├── Client/                 # Client-side code
 │   ├── Bootstrap/         # Client initialization and game state
+│   │   ├── AuthCore.cs           # Authentication service and presenter (merged)
 │   │   ├── ClientGameStatus.cs  # Game state management
 │   │   └── DontDestroy.cs       # Persistent object management
 │   ├── UI/               # User interface components
@@ -118,7 +119,8 @@ Assets/Scripts/
 │   │   ├── LoginHandler.cs           # Login authentication
 │   │   ├── MjaiReliableHandlers.cs   # Mjai protocol handlers
 │   │   ├── RoomHandlers.cs           # Room management
-│   │   └── RegisterHandler.cs        # Player registration
+│   │   ├── RegisterHandler.cs        # Player registration
+│   │   └── ToggleHandlers.cs         # Toggle state management (Li/Hu/Ming/Qie)
 │   ├── Networking/      # Server networking layer
 │   │   ├── ServerNetworkFacade.cs    # Server network abstraction
 │   │   └── ServerTransportHost.cs    # Server transport host
@@ -179,7 +181,7 @@ Assets/Scripts/
 │   │   ├── KyoutakuManager.cs      # Kyoutaku (riichi stick) management
 │   │   └── SimplePriorityQueue.cs   # Priority queue for ordering
 │   ├── Abstractions/    # Interface definitions
-│   │   ├── IAuthService.cs          # Authentication service interface
+│   │   ├── IAuthService.cs          # Authentication service & presenter interface
 │   │   ├── INetworkTransport.cs      # Network transport interface
 │   │   ├── IClientNetworkHandler.cs # Client network handler interface
 │   │   ├── IServerNetworkHandler.cs # Server network handler interface
@@ -189,6 +191,7 @@ Assets/Scripts/
 │   │   │   ├── Envelope.cs        # Message envelope
 │   │   │   ├── LobbyDtos.cs       # Lobby data transfer objects
 │   │   │   ├── MjaiDtos.cs        # Mjai protocol DTOs
+│   │   │   ├── ToggleDtos.cs      # Toggle state management DTOs
 │   │   │   ├── MessageRouter.cs   # Message routing
 │   │   │   ├── RouterClient.cs    # Client-side routing
 │   │   │   └── Routes.cs           # Route definitions
@@ -307,9 +310,11 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
 - Responsible for UI display and user input handling
 
 **Presenter Components:**
-- `LoginPresenter.cs` - Independent presenter classes handling business logic
-- Receive view events, coordinate with model/services, update view state
-- Not implemented in UI components - separate classes with proper separation
+- `AuthCore.cs` - 统一的认证服务与Presenter，合并了Service和Presenter职责
+  - 实现IAuthService接口，包含网络调用方法和UI交互方法
+  - 管理View绑定（BindView）、用户输入处理（OnInputChanged）、登录注册流程
+  - 通过ClientNetworkFacade统一处理网络调用，避免直接API调用
+- View通过接口与Presenter交互，符合MVP模式设计原则
 
 **Model Components:**
 - `PlayerState.cs` - Core game state management with complex business logic (1346 lines)
@@ -382,13 +387,21 @@ Based on git history and recent commits:
 - **认证相关**: `LoginHandler`, `RegisterHandler` 
 - **房间管理**: `CreateRoomHandler`, `RoomJoinHandler`, `RoomLeaveHandler`
 - **游戏事件**: `MjaiActionHandler`, `MjaiSyncHandler`, `HeartbeatHandler`
+- **Toggle状态管理**: `ToggleHandlers.cs` 包含Li/Hu/Ming/Qie状态处理器
 - **事件处理**: `EventHandlers.cs` 包含Mjai和心跳事件处理器
 
 #### Usage Patterns
 ```csharp
 // Client Request (login, register, room operations)
-var (ok, data, err) = await ClientNetworkFacade.Instance.Api
-    .RequestAsync<LoginReq, LoginResp>(RoutesDefs.Lobby.Login, req, timeout, ct);
+// 统一通过IAuthService接口处理（AuthCore实现）
+var (ok, err) = await authService.LoginAsync(username, password);
+var (ok, err) = await authService.RegisterAsync(username, password);
+
+// UI交互通过IAuthService接口的Presenter方法
+authService.BindView(loginView);
+await authService.OnLoginClicked();
+await authService.OnRegisterClicked();
+authService.OnInputChanged();
 
 // Client Event (heartbeat, status updates)
 ClientTransportHost.Instance.SendEventToServer(route, payload);
@@ -397,6 +410,8 @@ ClientTransportHost.Instance.SendEventToServer(route, payload);
 ServerNetworkFacade.Instance.BroadcastPlayerStatus(status);
 
 // NEVER call MessageRouter methods directly - use Host/RouterClient
+// NEVER call ClientNetworkFacade.Instance.Api.RequestAsync directly - use IAuthService interface
+// NEVER call ClientNetworkFacade login/register methods directly - use IAuthService interface
 ```
 
 
