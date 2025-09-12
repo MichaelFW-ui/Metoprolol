@@ -81,10 +81,5 @@ public class ClientTransportHost : MonoBehaviour
         // 5) 重连
         transport.StartClient(serverUri);
 
-        // 6) 重连后主动同步当前房间缺失事件
-        if (facade != null)
-        {
-            try { await facade.TriggerMjaiSyncAsync(); } catch { /* ignore sync errors on reconnect */ }
-        }
     }
 }

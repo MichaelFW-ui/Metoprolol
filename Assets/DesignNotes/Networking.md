@@ -155,72 +155,12 @@ sequenceDiagram
   CFA->>UI: 转发到 ClientGameCore
 ```
 
-## 可靠事件流（Mjai，多房间）
+## Mjai事件
 
-- 目标：游戏事件强一致、不可丢、可补发，支持多房间并行。
-- 语义：至少一次传输 + 客户端去重裁剪，达到“至多一次应用”。
-- 基本规则：
-  - 客户端动作上送必须是 Request，并携带 `ExpectedSeq = lastAppliedSeq + 1`。
-  - 服务端按房间维护单调递增 `Seq` 与事件日志 `Log`（带 `BaseSeq` 作为日志偏移，避免无界增长）。
-  - 服务端下行广播为批 `MjaiBatchDto{RoomId, FromSeq, ToSeq, JsonEvents}`。
-  - 客户端处理批：
-    - 若 `FromSeq == lastAppliedSeq + 1`，直接按序应用整个批；
-    - 若 `FromSeq <= lastAppliedSeq < ToSeq`，自动裁剪前缀，应用未应用的尾部；
-    - 若 `FromSeq > lastAppliedSeq + 1`，先发 `Sync(from=lastAppliedSeq)` 拉齐缺口；
-    - 若 `ToSeq <= lastAppliedSeq`，视为重复包，丢弃。
-  - 应用完成立即发送 `MjaiAck{LastSeq}`（当前不与心跳合并，不做节流）。
-  - 至少一次送达：服务端按客户端 ACK 进行超时重发（当前每 2 秒扫描），重发批与 `ToSeq` 在同一锁内构造，避免载荷/元数据不一致。
-  - 安全：`MjaiSync` 仅对房间成员返回增量，非成员返回空批。
-  - 注意：房间加入/离开（Join/Leave）路由与 Handler 已实现（`RoomJoinHandler`/`RoomLeaveHandler`）；加入成功会按房间广播 `RoutesDefs.Events.RoomJoined` 事件以便刷新 UI。
-
-### 路由与 DTO
-
-- Client → Server：
-  - `RoutesDefs.InGame.MjaiAction`（Request）: `MjaiActionReq{RoomId, ExpectedSeq, ActionJson}` → `MjaiActionResp{Ok, Msg, NewSeq}`
-  - `RoutesDefs.InGame.MjaiAck`（Publish）：`MjaiAckReq{RoomId, LastSeq}`
-  - `RoutesDefs.InGame.MjaiSync`（Request）：`MjaiSyncReq{RoomId, FromSeq}` → `MjaiBatchDto`
-- Server → Client：
-  - `RoutesDefs.Events.Mjai`（Event）：`MjaiBatchDto{RoomId, FromSeq, ToSeq, List<string> JsonEvents}`
-
-### 多房间实现要点
-
-- 服务端按 `roomId` 维护 `RoomState{Seq, BaseSeq, Log, Members, AckSeq, Status}`；其中 `Members` 与 `AckSeq` 基于 `playerId` 维护（而非 `clientId`）。
-- 广播与补发：按房间成员列表（playerId），映射到当前在线的 `clientId` 发送；离线玩家被跳过但不移除。
-- 断线处理：
-  - 若房间 `Status=Waiting`（等待阶段）：掉线玩家将从 `Members` 与 `AckSeq` 移除（被踢出房间）。
-  - 若房间 `Status=InGame`（进行阶段）：不移除，保留成员与 ACK，重连后可继续；房间按 `playerId → clientId` 映射向在线端补发。
-- 清理策略：当所有“在线成员”的 ACK 均 ≥ 某序号 `minAck` 时，执行
-  - `removeCount = minAck - BaseSeq`，从 `Log` 头部 `RemoveRange(0, removeCount)`；
-  - 将 `BaseSeq += removeCount`，维持 `Log[0]` 对应序号 `BaseSeq + 1`；
-  - 所有切片索引统一使用 `start = from - BaseSeq`。
-
-### 客户端处理要点
-
-- 维护 `lastAppliedSeq` 与 `currentRoomId`。
-- 批处理三分支：相邻 → 全量应用；部分重叠 → 裁剪尾部应用；缺口 → 先 Sync。
-- 重复包丢弃；应用完成立即发送 `MjaiAckReq`（当前不与心跳合并，不做节流）。
-
-### 断线后的同步
-
-- 客户端：断线后回到登录界面；用户重新登录成功后，再进入房间并按需触发 `MjaiSyncReq{FromSeq=lastAppliedSeq}` 拉齐缺失事件。
-- 服务端：房间成员与 ACK 按 `playerId` 维持；用户重新登录后 `playerId → clientId` 映射刷新，服务端定时补发与客户端主动 Sync 共同保证拉齐。
-
-### 领域校验
-
-- 动作先由 `ServerGameCore.ValidateAndApplyAction(...)` 校验，合法才分配序号并广播，且返回 `MjaiActionResp.Ok=true`；否则拒绝。
-- 后续可在该方法中实现完整麻将规则、回放事件生成等。
-
-> 说明：客户端也保持对称结构（Handler 调 Facade，再转 Core），尽管理论上可以直接调 Core。
-
-### 可靠性与安全性补充
-
-- 可靠性：
-  - 传输层采用“至少一次”语义；
-  - 客户端基于 `FromSeq/ToSeq` 与 `lastAppliedSeq` 的裁剪与去重，保证“至多一次应用”；
-  - 服务端重发批构造在同一锁内完成，确保 `JsonEvents.Count == ToSeq - (FromSeq - 1)` 对齐。
-- 安全性：
-  - `MjaiSync` 仅对房间成员返回增量（服务端校验 `senderId → playerId ∈ room.Members`）；
-  - ACK 为事件（无应答），服务器不回包，降低噪声。
+Mjai 事件以 `MjaiBatchDto` 形式通过 `RoutesDefs.Events.Mjai` 下行，批次包含 `FromSeq`、`ToSeq` 及 `JsonEvents`。
+客户端在应用完批次后取 `ToSeq = P`，并通过 `RoutesDefs.InGame.MjaiAction` 发送 `MjaiActionReq`（`ExpectedSeq = P+1`）。
+服务器收齐四家 `P+1` 后交由核心处理，可能生成连续 `MjaiBatchDto` 并通过 `BroadcastMjaiBatch(roomId, batch)` 分别下发给房间内玩家。
+无需 ACK，TCP 已保证可靠性；断线时可向 `RoutesDefs.InGame.MjaiSync` 发送 `MjaiSyncReq` 请求从指定序号补发。
 
 ## 断线处理（客户端）
 

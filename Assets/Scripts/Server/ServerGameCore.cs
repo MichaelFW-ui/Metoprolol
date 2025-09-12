@@ -2,6 +2,7 @@ using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 using System;
+using Networking.Protocol;
 
 public class ServerGameCore : MonoBehaviour
 {
@@ -23,9 +24,14 @@ public class ServerGameCore : MonoBehaviour
         return storedInfo.TryLogin(playerId, passwordMd5, out _);
     }
 
-    public void OnMjaiEvents(string playerId, string json)
+    public void OnMjaiAction(string playerId, MjaiActionReq req)
     {
-        // TODO: handle game events
+        // TODO: handle player action
+    }
+
+    public MjaiBatchDto SyncMjai(string playerId, MjaiSyncReq req)
+    {
+        return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
     }
 
     public void OnSyncTimerReceived(string playerId, float timerLeft)

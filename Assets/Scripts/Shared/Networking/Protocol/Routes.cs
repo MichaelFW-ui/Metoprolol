@@ -36,11 +36,10 @@ namespace Networking.Protocol
             public const string Hu = "match/hu/toggle";
             public const string Ming = "match/ming/toggle";
             public const string Qie = "match/qie/toggle";
-            public const string MjaiAction = "match/mjai/action";   // Client → Server: 玩家动作（Request）
-            public const string MjaiAck = "match/mjai/ack";      // Client → Server: 批量确认（Request or Publish）
-            public const string MjaiSync = "match/mjai/sync";     // Client → Server: 断线补发（Request）
+            public const string MjaiAction = "match/mjai/action";
+            public const string MjaiSync = "match/mjai/sync";
             public const string Dice = "match/dice";
-            
+
         }
     }
 }

@@ -57,9 +57,9 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         // inGameHandler = FindFirstObjectByType<ClientInGame>();
 
     }
-    public void OnMjaiEventsReceived(List<string> mjaiEvents)
+    public void OnMjaiBatchReceived(MjaiBatchDto batch)
     {
-        Match.OnMjaiEventsReceived(mjaiEvents);
+        Match.OnMjaiBatchReceived(batch);
     }
     public void OnMatchEventsReceived(List<string> matchEvents)
     {
