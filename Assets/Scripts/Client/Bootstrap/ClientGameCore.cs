@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using Networking.Protocol;
 using UnityEngine.SceneManagement;
+using System;
+using Unity.Mathematics;
 
 public enum ClientGameState
 {
@@ -25,7 +27,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     public IAuthService Auth { get; private set; }
     private LoginPresenter loginPresenter;
     // public ILobbyService Lobby { get; }
-    // public IMatchService Match { get; }
+    public IMatchService Match { get; }
     // public IChatService Chat { get; }
 
     void Awake()
@@ -57,7 +59,11 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     }
     public void OnMjaiEventsReceived(List<string> mjaiEvents)
     {
-        // inGameHandler?.HandleMjaiEvents(mjaiEvents);
+        Match.OnMjaiEventsReceived(mjaiEvents);
+    }
+    public void OnMatchEventsReceived(List<string> matchEvents)
+    {
+        Match.OnMatchEventsReceived(matchEvents);
     }
 
     public void OnSyncTimerReceived(float timerLeft)

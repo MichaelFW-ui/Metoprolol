@@ -68,7 +68,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void DrawInitialTiles()
+    public void YamaDrawInitialTiles()
     {
         // 初始发牌：每个玩家13张牌
         if (yamaView != null)
@@ -80,7 +80,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void DrawOneTile()
+    public void YamaDrawOneTile()
     {
         // 摸一张牌
         if (yamaView != null)
@@ -89,7 +89,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void DrawOneTileFromRinnshan()
+    public void YamaDrawOneTileFromRinnshan()
     {
         // 岭上摸牌（杠后摸牌）
         if (yamaView != null)
@@ -121,7 +121,7 @@ public class TableView : MonoBehaviour, ITableView
             playerTehaiViews[playerIdUIDomain].SetTsumoTile(tile);
         }
     }
-    
+
     public void Dahai(int playerIdUIDomain, Tile tile, bool riichi)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
@@ -129,19 +129,10 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"Dahai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
+
+        var tv = kawaViews[playerIdUIDomain];
+        tv.AddTile(tile, riichi);
         
-        // // 从手牌中移除最后一张牌
-        // if (playerTehaiViews[playerIdUIDomain] != null)
-        // {
-        //     // 注意：这里可能需要在PlayerTehaiView中实现RemoveLastTile方法
-        //     playerTehaiViews[playerIdUIDomain].SendMessage("RemoveLastTile");
-        // }
-        
-        // // 添加到牌河
-        // if (kawaViews[playerIdUIDomain] != null)
-        // {
-        //     kawaViews[playerIdUIDomain].AddTile(tile, riichi);
-        // }
     }
     
     public void RemoveLastPai(int playerIdUIDomain)
