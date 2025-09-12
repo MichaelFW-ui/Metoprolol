@@ -87,6 +87,7 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         MainThreadDispatcher.Post(() => clientCore?.OnPlayerStatusReceived(status));
     }
 
+
     // ===== Lobby：Join/Leave =====
     public async Task<(bool ok, string err)> JoinRoomAsync(string roomId, CancellationToken ct = default)
     {
@@ -110,5 +111,49 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
             currentRoomId = string.Empty;
         }
         return (true, "OK");
+    }
+
+    public void SetHu(bool on)
+    {
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.HuSet, JToken.FromObject(new ToggleDto { On = on }));
+    }
+
+    public async Task<bool> GetHuAsync(CancellationToken ct = default)
+    {
+        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.HuGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
+        return ok && resp != null && resp.On;
+    }
+
+    public void SetLi(bool on)
+    {
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.LiSet, JToken.FromObject(new ToggleDto { On = on }));
+    }
+
+    public async Task<bool> GetLiAsync(CancellationToken ct = default)
+    {
+        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.LiGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
+        return ok && resp != null && resp.On;
+    }
+
+    public void SetMing(bool on)
+    {
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.MingSet, JToken.FromObject(new ToggleDto { On = on }));
+    }
+
+    public async Task<bool> GetMingAsync(CancellationToken ct = default)
+    {
+        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.MingGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
+        return ok && resp != null && resp.On;
+    }
+
+    public void SetQie(bool on)
+    {
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.QieSet, JToken.FromObject(new ToggleDto { On = on }));
+    }
+
+    public async Task<bool> GetQieAsync(CancellationToken ct = default)
+    {
+        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.QieGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
+        return ok && resp != null && resp.On;
     }
 }
