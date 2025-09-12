@@ -475,6 +475,7 @@ public class BoardState
                     ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
                     yaku = yaku.Compress()
                 };
+                this.Broadcast(horaEv);
                 this.AddLog(horaEv);
             }
             else
@@ -503,6 +504,7 @@ public class BoardState
                     ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
                     yaku = yaku.Compress()
                 };
+                this.Broadcast(horaEv);
                 this.AddLog(horaEv);
             }
 
@@ -768,6 +770,7 @@ public class BoardState
             {
                 deltas = deltas
             };
+            this.Broadcast(ryukyoku);
             this.AddLog(ryukyoku);
             return true;
         }

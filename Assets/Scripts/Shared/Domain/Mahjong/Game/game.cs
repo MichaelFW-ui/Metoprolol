@@ -25,17 +25,17 @@ public class Game
     public BoardState Board;
     public MjaiEvent[] LastReactions = new MjaiEvent[4];
 
-    public void Poll(MjaiEvent[] reactions)
+    public List<MjaiEvent> Poll(MjaiEvent[] reactions)
     {
-        if (Ended) return;
+        if (Ended) return new List<MjaiEvent>();
 
         if (!KyokuStarted)
         {
-            if (Kyoku >= Length + 4 || 
+            if (Kyoku >= Length + 4 ||
                 (Kyoku >= Length && !InRenchan && Scores.Any(s => s >= 30000)))
             {
                 Ended = true;
-                return;
+                return new List<MjaiEvent>();
             }
 
             var nextBoard = new Board();
@@ -54,7 +54,7 @@ public class Game
             case BoardState.PollResult.InGame:
                 // 游戏进行中，不需要特殊处理
                 // 在libriichi里面，这里应当是为agents设置状态。但是我们并不移植AI。
-                break;
+                return responses;
 
             case BoardState.PollResult.End:
                 KyokuStarted = false;
@@ -68,13 +68,13 @@ public class Game
                 if (Scores.Any(s => s < 0))
                 {
                     Ended = true;
-                    return;
+                    return responses;
                 }
 
                 if (kyokuResult.hasAbortiveRyukyoku)
                 {
                     Honba++;
-                    return;
+                    return responses;
                 }
 
                 if (!kyokuResult.canRenchan)
@@ -84,7 +84,7 @@ public class Game
                         Honba = 0;
                     else
                         Honba++;
-                    return;
+                    return responses;
                 }
 
                 int oya = kyokuResult.kyoku % 4;
@@ -96,7 +96,7 @@ public class Game
                     if (top == oya)
                     {
                         Ended = true;
-                        return;
+                        return responses;
                     }
                 }
 
@@ -104,6 +104,7 @@ public class Game
                 Honba++;
                 break;
         }
+        return responses;
     }
 
 

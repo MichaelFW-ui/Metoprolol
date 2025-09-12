@@ -38,9 +38,51 @@ public class ServerGameCore : MonoBehaviour
     public void SetQie(string playerId, bool on) => _qie[playerId] = on;
     public bool GetQie(string playerId) => _qie.TryGetValue(playerId, out var v) && v;
 
-    public void OnMjaiAction(string playerId, MjaiActionReq req)
+    public void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId)
     {
-        // TODO: handle player action
+        try
+        {
+            // 验证房间ID（如果提供）
+            if (!string.IsNullOrEmpty(roomId))
+            {
+                var playerRoomId = GetRoomIdForPlayer(playerId);
+                if (playerRoomId != roomId)
+                {
+                    Debug.LogWarning($"[ServerGameCore] Player {playerId} room mismatch: expected {roomId}, actual {playerRoomId}");
+                    return;
+                }
+            }
+            else
+            {
+                // 如果没有提供房间ID，获取玩家所在的房间
+                roomId = GetRoomIdForPlayer(playerId);
+                if (string.IsNullOrEmpty(roomId))
+                {
+                    Debug.LogWarning($"[ServerGameCore] Player {playerId} not in any room");
+                    return;
+                }
+            }
+
+            // 获取房间实例
+            lock (_roomLock)
+            {
+                if (_roomsById.TryGetValue(roomId, out var room))
+                {
+                    // 将Mjai事件转发到房间处理
+                    room.UpdatePlayerAction(playerId, mjaiEvent, expectedSeq);
+                    
+                    Debug.Log($"[ServerGameCore] Player {playerId} sent {mjaiEvent.Type} action in room {roomId} (seq: {expectedSeq})");
+                }
+                else
+                {
+                    Debug.LogWarning($"[ServerGameCore] Room {roomId} not found for player {playerId}");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[ServerGameCore] Failed to process MjaiAction for player {playerId}: {ex.Message}");
+        }
     }
 
     public MjaiBatchDto SyncMjai(string playerId, MjaiSyncReq req)

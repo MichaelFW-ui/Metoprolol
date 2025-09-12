@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.ComponentModel;
+using System;
 public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 {
     public static ServerNetworkFacade Instance;
@@ -206,7 +207,34 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
         {
-            serverCore?.OnMjaiAction(playerId, req);
+            try
+            {
+                // 解包MjaiActionReq中的ActionJson
+                if (string.IsNullOrEmpty(req.ActionJson))
+                {
+                    Debug.LogWarning($"[ServerNetworkFacade] MjaiActionReq.ActionJson is empty for player {playerId}");
+                    return;
+                }
+
+                // 解析Mjai事件
+                var mjaiEvent = MjaiEvent.Parse(req.ActionJson);
+                
+                // 验证事件序号
+                if (req.ExpectedSeq <= 0)
+                {
+                    Debug.LogWarning($"[ServerNetworkFacade] Invalid ExpectedSeq {req.ExpectedSeq} for player {playerId}");
+                    return;
+                }
+
+                // 将解包后的MjaiEvent发送给ServerGameCore
+                serverCore?.OnMjaiAction(playerId, mjaiEvent, req.ExpectedSeq, req.RoomId);
+                
+                Debug.Log($"[ServerNetworkFacade] Player {playerId} sent {mjaiEvent.Type} action (seq: {req.ExpectedSeq})");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[ServerNetworkFacade] Failed to process MjaiAction for player {playerId}: {ex.Message}");
+            }
         }
     }
 
@@ -214,7 +242,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
         {
-            return serverCore?.SyncMjai(playerId, req) ?? new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
+            return serverCore.SyncMjai(playerId, req) ?? new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
         }
         return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
     }
