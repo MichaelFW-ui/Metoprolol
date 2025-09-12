@@ -64,7 +64,7 @@ public class TableView : MonoBehaviour, ITableView
         {
             // 假设YamaView有一个方法可以设置当前庄家位置
             // 这里可能需要修改YamaView来支持设置庄家
-            yamaView.SendMessage("SimulateDiceAt", dice);
+            // yamaView.SendMessage("SimulateDiceAt", dice);
         }
     }
     
@@ -107,101 +107,86 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void TsumoTile(int playerId, Tile tile)
+    public void TsumoTile(int playerIdUIDomain, Tile tile)
     {
-        if (playerId < 0 || playerId > 3)
+        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
-            Debug.LogError($"TsumoTile: playerId必须在0-3之间，当前值: {playerId}");
+            Debug.LogError($"TsumoTile: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
         
         // 为指定玩家添加摸牌
-        if (playerTehaiViews[playerId] != null)
+        if (playerTehaiViews[playerIdUIDomain] != null)
         {
-            playerTehaiViews[playerId].SetTsumoTile(tile);
+            playerTehaiViews[playerIdUIDomain].SetTsumoTile(tile);
         }
     }
     
-    public void Dahai(int playerId, Tile tile, bool riichi)
+    public void Dahai(int playerIdUIDomain, Tile tile, bool riichi)
     {
-        if (playerId < 0 || playerId > 3)
+        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
-            Debug.LogError($"Dahai: playerId必须在0-3之间，当前值: {playerId}");
+            Debug.LogError($"Dahai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
         
-        // 从手牌中移除最后一张牌
-        if (playerTehaiViews[playerId] != null)
-        {
-            // 注意：这里可能需要在PlayerTehaiView中实现RemoveLastTile方法
-            playerTehaiViews[playerId].SendMessage("RemoveLastTile");
-        }
+        // // 从手牌中移除最后一张牌
+        // if (playerTehaiViews[playerIdUIDomain] != null)
+        // {
+        //     // 注意：这里可能需要在PlayerTehaiView中实现RemoveLastTile方法
+        //     playerTehaiViews[playerIdUIDomain].SendMessage("RemoveLastTile");
+        // }
         
-        // 添加到牌河
-        if (kawaViews[playerId] != null)
-        {
-            kawaViews[playerId].AddTile(tile, riichi);
-        }
+        // // 添加到牌河
+        // if (kawaViews[playerIdUIDomain] != null)
+        // {
+        //     kawaViews[playerIdUIDomain].AddTile(tile, riichi);
+        // }
     }
     
-    public void RemoveLastPai(int playerId)
+    public void RemoveLastPai(int playerIdUIDomain)
     {
-        if (playerId < 0 || playerId > 3)
+        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
-            Debug.LogError($"RemoveLastPai: playerId必须在0-3之间，当前值: {playerId}");
+            Debug.LogError($"RemoveLastPai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
         
         // 移除牌河中的最后一张牌（比如吃碰杠操作时）
-        if (kawaViews[playerId] != null)
+        if (kawaViews[playerIdUIDomain] != null)
         {
-            kawaViews[playerId].TakeLastTile();
+            kawaViews[playerIdUIDomain].TakeLastTile();
         }
     }
     
-    public void AddFuuro(int playerId, Fuuro fuuro)
+    public void AddFuuro(int playerIdUIDomain, Fuuro fuuroTranslated)
     {
-        if (playerId < 0 || playerId > 3)
+        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
-            Debug.LogError($"AddFuuro: playerId必须在0-3之间，当前值: {playerId}");
+            Debug.LogError($"AddFuuro: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
         
-        if (meldStripLayouts[playerId] != null)
+        if (meldStripLayouts[playerIdUIDomain] != null)
         {
             // 将Fuuro转换为对应的类型和字符串表示
-            FuuroType fuuroType = ConvertFuuroType(fuuro, playerId);
-            string fuuroString = ConvertFuuroToString(fuuro, playerId);
+            FuuroType fuuroType = ConvertFuuroType(fuuroTranslated, playerIdUIDomain);
+            string fuuroString = ConvertFuuroToString(fuuroTranslated, playerIdUIDomain);
             
             // 添加到副露区域
-            meldStripLayouts[playerId].AddFuuro(fuuroType, fuuroString);
+            meldStripLayouts[playerIdUIDomain].AddFuuro(fuuroType, fuuroString);
         }
     }
     
-    public void TehaiLayDown(int playerId, LayDownDirection direction)
+    public void TehaiLayDownAnim(int playerId, LayDownDirection direction)
     {
-        if (playerId < 0 || playerId > 3)
-        {
-            Debug.LogError($"TehaiLayDown: playerId必须在0-3之间，当前值: {playerId}");
-            return;
-        }
-        
-        if (playerTehaiViews[playerId] != null)
-        {
-            playerTehaiViews[playerId].LayDown(direction);
-            Debug.Log($"玩家{playerId}的手牌已{direction}放倒");
-        }
-        else
-        {
-            Debug.LogWarning($"TehaiLayDown: 玩家{playerId}的PlayerTehaiView未设置");
-        }
     }
     
     // 辅助方法：将Fuuro转换为FuuroType
-    private FuuroType ConvertFuuroType(Fuuro fuuro, int currentPlayerId)
+    private FuuroType ConvertFuuroType(Fuuro fuuroTranslated, int currentPlayerIdUIDomain)
     {
         // 根据Fuuro的具体类型来转换
-        if (fuuro is FuuroChi chi)
+        if (fuuroTranslated is FuuroChi chi)
         {
             // 根据吃的位置确定类型
             return chi.ChiKind switch
@@ -212,10 +197,10 @@ public class TableView : MonoBehaviour, ITableView
                 _ => FuuroType.PonMiddle
             };
         }
-        else if (fuuro is FuuroPon pon)
+        else if (fuuroTranslated is FuuroPon pon)
         {
             // 根据来的玩家确定碰的位置
-            var relativePosition = (pon.FromPlayerId - currentPlayerId + 4) % 4;
+            var relativePosition = (pon.FromPlayerId - currentPlayerIdUIDomain + 4) % 4;
             return relativePosition switch
             {
                 1 => FuuroType.PonLeft,   // 下家：左边
@@ -224,10 +209,10 @@ public class TableView : MonoBehaviour, ITableView
                 _ => FuuroType.PonMiddle
             };
         }
-        else if (fuuro is FuuroKan kan)
+        else if (fuuroTranslated is FuuroKan kan)
         {
             // 根据来的玩家确定杠的位置
-            var relativePosition = (kan.FromPlayerId - currentPlayerId + 4) % 4;
+            var relativePosition = (kan.FromPlayerId - currentPlayerIdUIDomain + 4) % 4;
             return relativePosition switch
             {
                 1 => FuuroType.MinKanLeft,   // 下家：左边
@@ -236,14 +221,14 @@ public class TableView : MonoBehaviour, ITableView
                 _ => FuuroType.MinKanMiddle
             };
         }
-        else if (fuuro is FuuroAnkan)
+        else if (fuuroTranslated is FuuroAnkan)
         {
             // 暗杠
             return FuuroType.Ankan;
         }
         else
         {
-            Debug.LogWarning($"未知的Fuuro类型: {fuuro.GetType().Name}");
+            Debug.LogWarning($"未知的Fuuro类型: {fuuroTranslated.GetType().Name}");
             return FuuroType.PonMiddle;
         }
     }
@@ -314,36 +299,9 @@ public class TableView : MonoBehaviour, ITableView
         return currentDice;
     }
     
-    // 便捷方法：将指定玩家的手牌立起
-    public void TehaiStandUp(int playerId)
+
+    public void SetTehai(int playerIdUIDomain, Tehai tehai)
     {
-        if (playerId < 0 || playerId > 3)
-        {
-            Debug.LogError($"TehaiStandUp: playerId必须在0-3之间，当前值: {playerId}");
-            return;
-        }
-        
-        if (playerTehaiViews[playerId] != null)
-        {
-            playerTehaiViews[playerId].StandUp();
-            Debug.Log($"玩家{playerId}的手牌已立起");
-        }
-        else
-        {
-            Debug.LogWarning($"TehaiStandUp: 玩家{playerId}的PlayerTehaiView未设置");
-        }
-    }
-    
-    // 便捷方法：将所有玩家的手牌立起
-    public void AllTehaiStandUp()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            if (playerTehaiViews[i] != null)
-            {
-                playerTehaiViews[i].StandUp();
-            }
-        }
-        Debug.Log("所有玩家的手牌已立起");
+        throw new System.NotImplementedException();
     }
 }
