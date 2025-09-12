@@ -368,11 +368,10 @@ Based on git history and recent commits:
 - **Request**: Requires response, uses `requestId`, handled by RouterClient
 - **Event**: Fire-and-forget, no response, uses TransportHost methods
 
-#### Reliable Event Flow (Mjai Protocol)
-- Client actions must be Requests with `ExpectedSeq = lastAppliedSeq + 1`
-- Server maintains per-room `Seq`, `Log`, and `AckSeq` tracking
-- Broadcast as `MjaiBatchDto{RoomId, FromSeq, ToSeq, JsonEvents}`
-- Client handles gaps, overlaps, and duplicates via sequence comparison
+#### Mjai Events
+- Client actions are sent as plain events via `RoutesDefs.Events.Mjai`
+- Server simply broadcasts received events to other players
+- No sequence or ACK mechanism is implemented
 
 #### Usage Patterns
 ```csharp
