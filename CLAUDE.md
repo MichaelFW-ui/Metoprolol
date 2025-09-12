@@ -2,14 +2,42 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## CRITICAL: Always Read Design Documentation First
+
+**Before starting any task, you MUST read the relevant design documentation in `Assets/DesignNotes/`**. This contains critical architectural decisions, implementation patterns, and requirements that must be followed.
+
+### Required Reading Areas:
+
+1. **Network Architecture** (`Assets/DesignNotes/Networking.md`)
+   - Network layer architecture and responsibilities
+   - Request vs Event message patterns
+   - Reliable event flow implementation
+   - Facade vs TransportHost usage patterns
+   - Multi-room implementation details
+
+### Implementation Mandates:
+
+- **Never skip design documentation review**
+- **Follow established patterns from design notes**
+- **Use specified routes, DTOs, and message flows**
+- **Adhere to architectural separation (Facade → Host → Router → Transport)**
+- **Implement proper error handling and reliability mechanisms**
+
+### Task Workflow:
+
+1. **READ** relevant design documentation first
+2. **UNDERSTAND** the established patterns and requirements
+3. **IMPLEMENT** following the documented approach
+4. **VERIFY** compliance with design specifications
+
 ## Language Preference
 
 **When communicating with users, prefer using Chinese (中文)** for all conversations, explanations, and documentation unless specifically requested otherwise in English.
 
-- 使用中文与用户进行对话
-- 代码注释和文档也建议使用中文
-- 技术术语可以保留英文，但解释用中文
-- 如果用户明确要求使用英文，则按用户要求执行
+- Use Chinese when communicating with users
+- Code comments and documentation should also be in Chinese
+- Technical terms can remain in English with explanations in Chinese
+- If users explicitly request English, follow their requirements
 
 ## Project Overview
 
@@ -42,31 +70,162 @@ From `Packages/manifest.json`:
 Assets/Scripts/
 ├── Client/                 # Client-side code
 │   ├── Bootstrap/         # Client initialization and game state
+│   │   ├── ClientGameStatus.cs  # Game state management
+│   │   └── DontDestroy.cs       # Persistent object management
 │   ├── UI/               # User interface components
-│   │   ├── Objects/      # UI objects (PlayerTehaiView, TileView, etc.)
+│   │   ├── Objects/      # UI objects (PlayerTehaiView, TileView, TableView, etc.)
+│   │   │   ├── Interfaces/ # UI interface definitions
+│   │   │   │   ├── IPlayerTehaiView.cs  # Player hand view interface
+│   │   │   │   ├── ITableView.cs         # Table view interface
+│   │   │   │   ├── IKawaView.cs          # Discard area view interface
+│   │   │   │   ├── IYamaView.cs          # Wall view interface
+│   │   │   │   └── IMeldStripLayout3D.cs # Meld layout interface
+│   │   │   ├── FuuroView/ # Meld view components
+│   │   │   │   ├── AnKanView.cs     # Concealed kan view
+│   │   │   │   ├── MinKanView.cs    # Melded kan view
+│   │   │   │   └── PonView.cs       # Pon meld view
+│   │   │   ├── PlayerTehaiView.cs   # Main player hand display (MVP View)
+│   │   │   ├── TileView.cs          # Individual tile component
+│   │   │   ├── TableView.cs          # Main table view managing all UI
+│   │   │   ├── KawaView.cs          # Discard tile area
+│   │   │   ├── YamaView.cs          # Wall (draw pile) view
+│   │   │   ├── TileFace.cs          # Tile face orientation management
+│   │   │   ├── TileAtlasDB.cs       # Tile sprite database
+│   │   │   ├── WorldMeasureUtil.cs  # World space measurement utilities
+│   │   │   ├── MeldView3D.cs        # 3D meld view base
+│   │   │   └── MeldStripLayout3D.cs # Meld strip layout manager
 │   │   └── Timers/       # Timer management
+│   │       ├── ClientTimerManager.cs  # Client-side timer coordination
+│   │       ├── PlayerTimer.cs         # Individual player timer
+│   │       └── TimerUIManager.cs      # Timer UI management
 │   ├── Networking/       # Client networking layer
+│   │   ├── ClientNetworkFacade.cs    # Network abstraction layer
+│   │   ├── ClientForwardHandlers.cs  # Message forwarding handlers
+│   │   └── ClientTransportHost.cs    # Transport layer host
 │   ├── Data/            # Client data structures
+│   │   └── PlayerProfile.cs          # Player profile data
+│   ├── Rendering/       # Client rendering utilities
+│   │   └── CameraFit.cs             # Camera fitting utilities
 │   └── Utils/           # Client utilities
+│       ├── LocalStorage.cs          # Local storage management
+│       └── NetworkUtil.cs           # Network utilities
 ├── Server/               # Server-side code
 │   ├── GameRoom.cs      # Game room management
 │   ├── ServerLobby.cs   # Lobby management
 │   ├── Handlers/        # Message handlers
-│   └── Networking/      # Server networking layer
+│   │   ├── CreateRoomHandler.cs     # Room creation requests
+│   │   ├── ForwardHandlers.cs        # Message forwarding
+│   │   ├── LoginHandler.cs           # Login authentication
+│   │   ├── MjaiReliableHandlers.cs   # Mjai protocol handlers
+│   │   ├── RoomHandlers.cs           # Room management
+│   │   └── RegisterHandler.cs        # Player registration
+│   ├── Networking/      # Server networking layer
+│   │   ├── ServerNetworkFacade.cs    # Server network abstraction
+│   │   └── ServerTransportHost.cs    # Server transport host
+│   ├── OnlinePlayer.cs  # Online player representation
+│   ├── ServerGameCore.cs # Server game core logic
+│   ├── ServerStoredInfo.cs # Server persistent data
+│   ├── GameRecord.cs    # Game record management
+│   └── Timers/          # Server timers
+│       └── ServerTimerManager.cs    # Server timer coordination
 ├── Shared/              # Shared domain logic
 │   ├── Domain/Mahjong/  # Mahjong game logic
-│   │   ├── Tiles/       # Tile representation (Tile.cs, TileDefs.cs)
-│   │   ├── Tehai/       # Hand management (Tehai.cs, Fuuro.cs)
+│   │   ├── Tiles/       # Tile representation
+│   │   │   ├── Tile.cs              # Core tile representation
+│   │   │   ├── TileDefs.cs         # Static tile definitions
+│   │   │   ├── TileConverter.cs     # Tile conversion utilities
+│   │   │   ├── TileUtils.cs         # Tile utility functions
+│   │   │   ├── KawaItem.cs          # Discard tile item
+│   │   │   └── Sutehai.cs           # Discarded tile representation
+│   │   ├── Tehai/       # Hand management
+│   │   │   ├── Tehai.cs             # Main hand class (IEnumerable<Tile>)
+│   │   │   ├── Fuuro.cs             # Base meld class
+│   │   │   ├── FuuroChi.cs          # Chi meld implementation
+│   │   │   ├── FuuroPon.cs          # Pon meld implementation
+│   │   │   ├── FuuroKan.cs          # Kan meld base
+│   │   │   ├── FuuroAnkan.cs        # Concealed kan implementation
+│   │   │   ├── Mentsu.cs            # Mentsu (completed set) logic
+│   │   │   └── Menzen.cs            # Menzen (concealed) hand logic
 │   │   ├── Agari/       # Winning logic
+│   │   │   ├── Agari.cs             # Winning hand determination
+│   │   │   ├── AgariCalculator.cs   # Point calculation
+│   │   │   ├── AgariPoint.cs        # Point representation
+│   │   │   └── AgariTableLoader.cs  # Agari table data loading
 │   │   ├── Shanten/     # Hand efficiency calculation
+│   │   │   └── Shanten.cs           # Shanten (efficiency) calculation
 │   │   ├── Game/        # Game state management
-│   │   └── Rules/       # Game rules and scoring
+│   │   │   ├── Game.cs              # Main game logic
+│   │   │   ├── Board.cs             # Game board state
+│   │   │   └── BoardState.cs        # Board state representation
+│   │   ├── Player/       # Player-related logic
+│   │   │   ├── PlayerState.cs       # Player state management
+│   │   │   ├── ActionCandidate.cs   # Available actions for player
+│   │   │   └── AgentContext.cs      # AI/Agent context
+│   │   ├── Rules/       # Game rules and scoring
+│   │   │   ├── MahjongSettings.cs   # Game settings
+│   │   │   ├── YakuResult.cs        # Yaku (pattern) results
+│   │   │   └── YakuResultCompressed.cs # Compressed yaku results
+│   │   ├── ChiPon.cs     # Chi/Pon logic utilities
+│   │   ├── KyokuResult.cs # Round result handling
+│   │   └── Rankings.cs   # Player rankings and scoring
 │   ├── Points/          # Points and scoring system
+│   │   ├── PlayerPoints.cs          # Individual player points
+│   │   ├── PointStick.cs           # Point stick representation
+│   │   ├── PointsTransferContext.cs # Points transfer context
+│   │   ├── TablePointsTransfer.cs   # Table-level points transfer
+│   │   ├── TablePointsTransferWithDebt.cs # Points transfer with debt
+│   │   ├── NormalPointsTransferRule.cs    # Standard points transfer
+│   │   ├── DebtPointsTransferRule.cs      # Debt-based points transfer
+│   │   ├── KyoutakuManager.cs      # Kyoutaku (riichi stick) management
+│   │   └── SimplePriorityQueue.cs   # Priority queue for ordering
 │   ├── Abstractions/    # Interface definitions
-│   └── Networking/      # Shared networking utilities
+│   │   ├── IAuthService.cs          # Authentication service interface
+│   │   ├── INetworkTransport.cs      # Network transport interface
+│   │   ├── IClientNetworkHandler.cs # Client network handler interface
+│   │   ├── IServerNetworkHandler.cs # Server network handler interface
+│   │   └── IPointsTransferRule.cs   # Points transfer rule interface
+│   ├── Networking/      # Shared networking utilities
+│   │   ├── Protocol/             # Protocol definitions
+│   │   │   ├── Envelope.cs        # Message envelope
+│   │   │   ├── LobbyDtos.cs       # Lobby data transfer objects
+│   │   │   ├── MjaiDtos.cs        # Mjai protocol DTOs
+│   │   │   ├── MessageRouter.cs   # Message routing
+│   │   │   ├── RouterClient.cs    # Client-side routing
+│   │   │   └── Routes.cs           # Route definitions
+│   │   └── WebSocketTransport.cs   # WebSocket transport implementation
+│   ├── Protocol/Mjai/  # Mjai protocol event definitions
+│   │   ├── MjaiEvent.cs           # Base Mjai event
+│   │   ├── StartGameEvent.cs      # Game start event
+│   │   ├── StartKyokuEvent.cs     # Round start event
+│   │   ├── EndKyokuEvent.cs       # Round end event
+│   │   ├── EndGameEvent.cs        # Game end event
+│   │   ├── TsumoEvent.cs          # Tile draw event
+│   │   ├── DahaiEvent.cs          # Tile discard event
+│   │   ├── ChiEvent.cs            # Chi meld event
+│   │   ├── PonEvent.cs            # Pon meld event
+│   │   ├── KanEvent.cs            # Kan meld events
+│   │   │   ├── KakanEvent.cs      # Melded kan
+│   │   │   ├── DaiminkanEvent.cs  # Great concealed kan
+│   │   │   └── AnkanEvent.cs      # Concealed kan
+│   │   ├── ReachEvent.cs          # Riichi declaration event
+│   │   ├── ReachAcceptedEvent.cs  # Riichi acceptance event
+│   │   ├── HoraEvent.cs           # Winning hand event
+│   │   ├── RyukyokuEvent.cs       # Exhaustive draw event
+│   │   ├── DoraEvent.cs           # Dora indicator event
+│   │   └── NoneEvent.cs           # No action event
+│   ├── GameCoreHost.cs # Shared game core host
+│   └── Utils/           # Shared utilities
+│       └── ArrayUtils.cs          # Array manipulation utilities
 └── Editor/              # Editor tools and test utilities
-    ├── Helpers/         # Editor utilities (PivotTools.cs)
-    └── Testers/         # Test tools for game logic
+    ├── Testers/         # Test tools for game logic
+    │   ├── TileTestEditor.cs           # Tile system testing
+    │   ├── TehaiEditorTester.cs        # Hand system testing
+    │   ├── ShantenEditorTest.cs        # Shanten calculation testing
+    │   ├── AgariCalculatorTester.cs    # Winning calculation testing
+    │   ├── AgariTableLoaderTester.cs   # Agari table testing
+    │   └── PointsTransferRuleTester.cs  # Points transfer testing
+    └── Helpers/         # Editor utilities
+        └── PivotTools.cs              # Pivot manipulation tools
 ```
 
 ### Key Components
@@ -85,7 +244,11 @@ Assets/Scripts/
 #### UI System (`Client/UI/Objects/`)
 - `PlayerTehaiView.cs`: MVP view for displaying player hands
 - `TileView.cs`: Individual tile display component
-- `IPlayerTehaiView.cs`: Interface for tile view implementations
+- `TableView.cs`: Main table view managing all UI components
+- `IPlayerTehaiView.cs`, `ITableView.cs`: Interface definitions
+- `FuuroView/`: Subdirectory for meld (Chi, Pon, Kan) views
+- `KawaView.cs`: Discard tile area view
+- `YamaView.cs`: Wall (draw pile) view
 
 #### Networking Architecture
 - Uses Unity Netcode for GameObjects
@@ -122,23 +285,110 @@ Standard Unity build process through Unity Editor:
 - **136-index**: Individual tile identification (4 instances of each tile type)
 - Conversion methods available in `Tile.cs`
 
+### UI Components Features
+- **PlayerTehaiView**: 14-tile hand display and management
+  - Automatic tile arrangement direction detection
+  - Local and world coordinate system support
+  - Tile lay-down direction control (Forward/Backward)
+  - Last tile special handling mechanism
+- **TileFace**: Tile face orientation management
+  - Face direction control through rotation
+  - Support for different player perspectives tile flipping
+- **TableView**: Overall table view management
+  - Management of 4 players' hands, rivers, and meld areas
+  - Dealer position and dice roll management
+
 ### MVP Pattern
-The UI follows MVP (Model-View-Presenter) pattern:
-- **View**: `PlayerTehaiView.cs` and related UI components
-- **Model**: Domain objects like `Tehai`, `Tile`
-- **Presenter**: Implemented in UI components for business logic separation
+The UI follows MVP (Model-View-Presenter) pattern with clear separation of concerns:
+
+**View Components:**
+- `PlayerTehaiView.cs`, `LoginUIScreen.cs` - Unity UI components implementing view interfaces
+- `IPlayerTehaiView.cs`, `ILoginView.cs` - View interface definitions
+- Responsible for UI display and user input handling
+
+**Presenter Components:**
+- `LoginPresenter.cs` - Independent presenter classes handling business logic
+- Receive view events, coordinate with model/services, update view state
+- Not implemented in UI components - separate classes with proper separation
+
+**Model Components:**
+- `PlayerState.cs` - Core game state management with complex business logic (1346 lines)
+  - Manages player hands, game state, action validation
+  - Handles all mahjong rules and calculations
+  - Event-driven state updates via `Update()` method
+  - Action candidate computation and agari (winning) calculation
+- `ActionCandidate.cs` - Available actions for players
+- `AgentContext.cs` - AI/Agent context data
+- Domain objects like `Tehai`, `Tile` - Data structures (part of Model)
+- Service interfaces like `IAuthService` and their implementations
+- Business logic, data management, and game rule enforcement
+
+**Assembly Pattern:**
+- Presenters are independent classes (not MonoBehaviour)
+- Dependency injection used for component assembly
+- `ClientGameCore.cs` acts as entry point for MVP setup
 
 ### Current Development Focus
 Based on git history and recent commits:
 - UI/UX improvements and refactoring
+  - Fuuro (meld) view components completion
+  - TableView main table view implementation
+  - TileFace orientation issue resolution
 - Multiplayer networking implementation
 - Game logic implementation (tiles, hands, scoring)
 - Scene setup and prefabs
+- Table UI component architecture design (MVP pattern)
 
 ## Testing Strategy
 - Editor test tools available via `Tools/Mahjong/` menu
 - Test files in `Editor/Testers/` provide quick validation of core game logic
 - No external test runner configuration - use Unity Test Framework
+
+## Development Standards and Patterns
+
+### Network Implementation Standards
+
+**CRITICAL**: Always follow `Assets/DesignNotes/Networking.md` specifications:
+
+#### Architecture Flow
+```
+出站: Facade → Host → Router → Transport → (Wire)
+入站: Transport → Router → Handler → Facade → Core
+```
+
+#### Network Component Responsibilities
+- **WebSocketTransport**: Pure IO layer (connection, send/receive, heartbeat)
+- **MessageRouter**: Request/Response matching and route dispatch
+- **RouterClient**: Client-side Request/Response API wrapper
+- **TransportHost**: Lifecycle management and cross-cutting concerns
+- **NetworkFacade**: Business gateway with player mapping and broadcasting
+- **Handlers**: Message payload processing and Facade delegation
+
+#### Message Types
+- **Request**: Requires response, uses `requestId`, handled by RouterClient
+- **Event**: Fire-and-forget, no response, uses TransportHost methods
+
+#### Reliable Event Flow (Mjai Protocol)
+- Client actions must be Requests with `ExpectedSeq = lastAppliedSeq + 1`
+- Server maintains per-room `Seq`, `Log`, and `AckSeq` tracking
+- Broadcast as `MjaiBatchDto{RoomId, FromSeq, ToSeq, JsonEvents}`
+- Client handles gaps, overlaps, and duplicates via sequence comparison
+
+#### Usage Patterns
+```csharp
+// Client Request (login, register, room operations)
+var (ok, data, err) = await ClientNetworkFacade.Instance.Api
+    .RequestAsync<LoginReq, LoginResp>(RoutesDefs.Lobby.Login, req, timeout, ct);
+
+// Client Event (heartbeat, status updates)
+ClientTransportHost.Instance.SendEventToServer(route, payload);
+
+// Server Broadcasting (through Facade)
+ServerNetworkFacade.Instance.BroadcastPlayerStatus(status);
+
+// NEVER call MessageRouter methods directly - use Host/RouterClient
+```
+
 
 ## Unity-Specific Development Rules
 
@@ -157,3 +407,10 @@ Based on git history and recent commits:
 - Add `*.meta` files to git tracking when Unity creates them
 - Don't manually edit meta file contents in commits
 - Unity meta files should be committed to version control to maintain asset references
+
+### Code Quality Standards
+- **Route Constants**: Use `RoutesDefs` constants, never hardcode route strings
+- **Handler Registration**: Implement in Facade's `RegisterHandlers()` method
+- **Error Handling**: Always implement proper error handling and timeout management
+- **Async Patterns**: Use CancellationToken for all async operations
+- **Message Serialization**: Use existing DTOs and Newtonsoft.Json for serialization

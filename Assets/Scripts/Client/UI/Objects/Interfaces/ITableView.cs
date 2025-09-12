@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// UIDomain中，自家永远是0. 下家1，对家2，上家3.
+/// </summary>
 public interface ITableView
 {
-    void SetOya(int oya);
+    void SetOya(int oyaUIDomain);
 
     void SetDice(int dice);
 
@@ -15,13 +18,15 @@ public interface ITableView
 
     void RevealDoraIndicator(int idx, Tile tile);
 
-    void TsumoTile(int playerId, Tile tile);
+    void TsumoTile(int playerIdUIDomain, Tile tile);
 
-    void Dahai(int playerId, Tile tile, bool riichi);
+    void Dahai(int playerIdUIDomain, Tile tile, bool riichi);
 
-    void RemoveLastPai(int playerId);
+    void RemoveLastPai(int playerIdUIDomain);
 
-    void AddFuuro(int playerId, Fuuro fuuro);
+    void AddFuuro(int playerIdUIDomain, Fuuro fuuroTranslated);
 
-    void TehaiLayDown(int playerId, LayDownDirection direction);
+    void SetTehai(int playerIdUIDomain, Tehai tehai);
+
+    void TehaiLayDownAnim(int playerIdUIDomain, LayDownDirection direction);
 }

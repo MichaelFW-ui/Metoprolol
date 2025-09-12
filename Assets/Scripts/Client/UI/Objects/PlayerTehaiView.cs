@@ -13,13 +13,12 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 {
     // 存储14张手牌的列表
     [SerializeField] private List<TileView> handTiles = new List<TileView>();
+    [SerializeField] private int TsumoHaiIdx = 13;
     [SerializeField] private bool useLocalSpace = true;     // 用父物体的本地坐标做判定与位移更稳
     [SerializeField] private bool activateAllExceptLast = true; // true=只激活前13张；false=全部激活
     [SerializeField] private float orderEpsilon = 1e-4f;    // 顺序判定的容差
-    [SerializeField] private Transform targetTransformObject;     // 目标Transform对象，用于牌放倒时的参考
 
-
-
+    private TileView GetTsumoHai() => handTiles[TsumoHaiIdx];
 
     void Start()
     {
@@ -77,7 +76,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         var last = handTiles[handTiles.Count - 1];
         last.transform.position += worldShift;
 
-        // 6) 激活控制：除最后一张外全激活（按你之前的要求）
+        // 6) 激活控制：除最后一张外全激活
         if (activateAllExceptLast)
         {
             for (int i = 0; i < handTiles.Count - 1; i++) handTiles[i].gameObject.SetActive(true);
@@ -98,7 +97,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             // 忽略极小差分，避免噪声扰动方向
             if (d.sqrMagnitude > 1e-8f) acc += d.normalized;
         }
-        if (acc.sqrMagnitude < 1e-8f) acc = (ps[^1] - ps[0]); // 退化：首尾向量
+        if (acc.sqrMagnitude < 1e-8f) acc = ps[^1] - ps[0]; // 退化：首尾向量
         return acc.normalized;
     }
 
@@ -115,7 +114,11 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 
     public void SetTehai(Tehai tehai)
     {
-
+        var lis = tehai.GetTiles();
+        for (int i = 0; i < lis.Count; ++i)
+        {
+            handTiles[i].SetCode(lis[i].ToString());
+        }
     }
     public  void SetFuuroNum(int num)
     {
@@ -124,7 +127,9 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 
     public void SetTsumoTile(Tile tile)
     {
-
+        var hai = GetTsumoHai();
+        hai.SetActive(true);
+        hai.SetCode(tile.ToString());
     }
 
     public void ClearAll()
@@ -132,63 +137,6 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 
     }
 
-    /// <summary>
-    /// 将targetTransformObject放倒（手牌会跟随旋转）
-    /// </summary>
-    /// <param name="direction">放倒方向</param>
-    public void LayDown(LayDownDirection direction)
-    {
-        if (targetTransformObject == null)
-        {
-            Debug.LogWarning("Target Transform Object 未设置，无法执行LayDown操作");
-            return;
-        }
 
-        float zRotation = direction switch
-        {
-            LayDownDirection.Forward => -90f,
-            LayDownDirection.Backward => 90f,
-            _ => 0f
-        };
-
-        // 直接旋转targetTransformObject，手牌会自动跟随
-        targetTransformObject.localRotation = Quaternion.Euler(0f, 0f, zRotation);
-
-        Debug.Log($"Target Transform Object已放倒，方向: {direction}，Z轴旋转: {zRotation}度");
-    }
-
-    /// <summary>
-    /// 将targetTransformObject立起（手牌会跟随恢复）
-    /// </summary>
-    public void StandUp()
-    {
-        if (targetTransformObject == null)
-        {
-            Debug.LogWarning("Target Transform Object 未设置，无法执行StandUp操作");
-            return;
-        }
-
-        // 恢复targetTransformObject的旋转，手牌会自动跟随
-        targetTransformObject.localRotation = Quaternion.Euler(0f, 0f, 0f);
-
-        Debug.Log("Target Transform Object已立起");
-    }
-
-    /// <summary>
-    /// 获取当前targetTransformObject
-    /// </summary>
-    public Transform GetTargetTransformObject()
-    {
-        return targetTransformObject;
-    }
-
-    /// <summary>
-    /// 设置targetTransformObject
-    /// </summary>
-    public void SetTargetTransformObject(Transform newTarget)
-    {
-        targetTransformObject = newTarget;
-        Debug.Log($"Target Transform Object 已设置为: {newTarget?.name ?? "null"}");
-    }
 
 }
