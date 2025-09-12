@@ -19,6 +19,9 @@ public class GameRoom
     public HashSet<string> ReadyPlayers { get; private set; }
     public GameRoomState State { get; private set; }
 
+    public int CurSeq { get; private set; }
+
+
     public GameRoom(int roomId)
     {
         RoomId = roomId;
@@ -100,8 +103,43 @@ public class GameRoom
     private Dictionary<string, int> playerIdToInGameId = new();
     private Dictionary<int, string> inGameIdToPlayerId = new();
 
-    public void UpdatePlayerAction(MjaiEvent ev)
+    private Dictionary<string, MjaiEvent> currentReactions = new();
+
+    public void UpdatePlayerAction(string playerId, MjaiEvent ev, long expectedSeq)
+    {
+        if (expectedSeq != CurSeq + 1)
+        {
+            return;
+        }
+
+        if (!currentReactions.ContainsKey(playerId))
+        {
+            currentReactions[playerId] = ev;
+        }
+
+        if (currentReactions.Count == 4)
+        {
+            var reactions = new MjaiEvent[4];
+            for (int i = 0; i < 4; i++)
+            {
+                string pid = GetPlayerId(i);
+                reactions[i] = currentReactions[pid];
+            }
+
+            var newactions = game.Poll(reactions);
+            game.Commit(reactions);
+
+            currentReactions.Clear();
+            CurSeq++;
+            if (game.Ended)
+            {
+                FinishGame();
+            }
+        }
+    }
+    private void FinishGame()
     {
         // TODO
+        State = GameRoomState.Finished;
     }
 }

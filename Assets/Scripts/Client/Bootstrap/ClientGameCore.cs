@@ -25,9 +25,8 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private ClientGameStatus status;
     private ClientGameState _state = ClientGameState.InLogin;
     public IAuthService Auth { get; private set; }
-    private LoginPresenter loginPresenter;
     // public ILobbyService Lobby { get; }
-    public IMatchService Match { get; }
+    public IMatchService Match { get; private set; }
     // public IChatService Chat { get; }
 
     void Awake()
@@ -37,8 +36,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         var loginView = FindFirstObjectByType<LoginUIScreen>();
         if (loginView != null)
         {
-            loginPresenter = new LoginPresenter(Auth, loginView);
-            loginView.SetPresenter(loginPresenter);
+            loginView.SetAuthService(Auth);
         }
         else
         {
