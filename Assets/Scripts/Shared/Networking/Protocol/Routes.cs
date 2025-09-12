@@ -32,10 +32,10 @@ namespace Networking.Protocol
 
         public static class InGame
         {
-            public const string Li = "match/li/toggle";
-            public const string Hu = "match/hu/toggle";
-            public const string Ming = "match/ming/toggle";
-            public const string Qie = "match/qie/toggle";
+            public const string Li = "match/li";
+            public const string Hu = "match/hu";
+            public const string Ming = "match/ming";
+            public const string Qie = "match/qie";
             public const string MjaiAction = "match/mjai/action";
             public const string MjaiSync = "match/mjai/sync";
             public const string Dice = "match/dice";

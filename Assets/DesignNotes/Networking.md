@@ -45,7 +45,7 @@
   - 职责：解包 `Envelope.Payload`，调用 Facade 的业务入口（客户端/服务端对称）。
   - 位置：
     - 客户端：`Assets/Scripts/Client/Networking/ClientForwardHandlers.cs`
-    - 服务端：`Assets/Scripts/Server/Handlers/*.cs`
+    - 服务端：`Assets/Scripts/Server/Handlers/` （多个独立处理器文件）
 
 - 游戏核心（Core）
   - 客户端：`ClientGameCore` 实现 `IClientNetworkHandler`，处理 UI/客户端游戏状态。
@@ -161,6 +161,13 @@ Mjai 事件以 `MjaiBatchDto` 形式通过 `RoutesDefs.Events.Mjai` 下行，批
 客户端在应用完批次后取 `ToSeq = P`，并通过 `RoutesDefs.InGame.MjaiAction` 发送 `MjaiActionReq`（`ExpectedSeq = P+1`）。
 服务器收齐四家 `P+1` 后交由核心处理，可能生成连续 `MjaiBatchDto` 并通过 `BroadcastMjaiBatch(roomId, batch)` 分别下发给房间内玩家。
 无需 ACK，TCP 已保证可靠性；断线时可向 `RoutesDefs.InGame.MjaiSync` 发送 `MjaiSyncReq` 请求从指定序号补发。
+
+#### 当前实现状态：
+- **MjaiActionHandler**：已实现，处理客户端Mjai动作事件
+- **MjaiSyncHandler**：已实现，处理Mjai同步请求  
+- **ServerNetworkFacade.SendMjaiBatch**：已实现，向指定玩家发送Mjai事件批次
+- **ServerGameCore**：预留了Mjai相关接口，核心逻辑待完善
+- **序列支持**：支持事件序号机制，保证事件顺序性
 
 ## 断线处理（客户端）
 
@@ -278,7 +285,13 @@ public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
 - 客户端网关：`Assets/Scripts/Client/Networking/ClientNetworkFacade.cs`
 - 服务端网关：`Assets/Scripts/Server/Networking/ServerNetworkFacade.cs`
 - 客户端处理器：`Assets/Scripts/Client/Networking/ClientForwardHandlers.cs`
-- 服务端处理器：`Assets/Scripts/Server/Handlers/*.cs`
+- 服务端处理器：
+  - `Assets/Scripts/Server/Handlers/LoginHandler.cs` - 登录认证
+  - `Assets/Scripts/Server/Handlers/RegisterHandler.cs` - 用户注册
+  - `Assets/Scripts/Server/Handlers/CreateRoomHandler.cs` - 房间创建
+  - `Assets/Scripts/Server/Handlers/RoomHandlers.cs` - 房间加入/离开
+  - `Assets/Scripts/Server/Handlers/EventHandlers.cs` - Mjai和心跳事件
+  - `Assets/Scripts/Server/Handlers/ForwardHandlers.cs` - Mjai同步处理器
 - 协议常量与 DTO：`Assets/Scripts/Shared/Networking/Protocol/*.cs`
 
 ---

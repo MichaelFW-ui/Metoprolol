@@ -334,7 +334,10 @@ Based on git history and recent commits:
   - Fuuro (meld) view components completion
   - TableView main table view implementation
   - TileFace orientation issue resolution
-- Multiplayer networking implementation
+- Multiplayer networking implementation (基础架构已完成)
+  - 网络层核心组件已实现：Transport、Router、Facade、Handlers
+  - Mjai事件处理框架已就绪，支持事件批次和同步机制
+  - 认证和房间管理系统已实现
 - Game logic implementation (tiles, hands, scoring)
 - Scene setup and prefabs
 - Table UI component architecture design (MVP pattern)
@@ -368,10 +371,18 @@ Based on git history and recent commits:
 - **Request**: Requires response, uses `requestId`, handled by RouterClient
 - **Event**: Fire-and-forget, no response, uses TransportHost methods
 
-#### Mjai Events
-- Client actions are sent as plain events via `RoutesDefs.Events.Mjai`
-- Server simply broadcasts received events to other players
-- No sequence or ACK mechanism is implemented
+#### Mjai Events (当前实现状态)
+- **MjaiActionHandler**: 已实现，处理客户端Mjai动作事件 (`RoutesDefs.InGame.MjaiAction`)
+- **MjaiSyncHandler**: 已实现，处理Mjai同步请求 (`RoutesDefs.InGame.MjaiSync`)
+- **ServerNetworkFacade.SendMjaiBatch**: 已实现，向指定玩家发送Mjai事件批次
+- **序列支持**: 支持事件序号机制，保证事件顺序性
+- **ServerGameCore**: 预留了Mjai相关接口，核心游戏逻辑待完善
+
+#### 已实现的Handler类型
+- **认证相关**: `LoginHandler`, `RegisterHandler` 
+- **房间管理**: `CreateRoomHandler`, `RoomJoinHandler`, `RoomLeaveHandler`
+- **游戏事件**: `MjaiActionHandler`, `MjaiSyncHandler`, `HeartbeatHandler`
+- **事件处理**: `EventHandlers.cs` 包含Mjai和心跳事件处理器
 
 #### Usage Patterns
 ```csharp

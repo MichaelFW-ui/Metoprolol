@@ -31,6 +31,7 @@ public class ServerGameCore : MonoBehaviour
 
     public MjaiBatchDto SyncMjai(string playerId, MjaiSyncReq req)
     {
+        // TODO
         return new MjaiBatchDto { RoomId = req.RoomId, FromSeq = req.FromSeq, ToSeq = req.FromSeq, JsonEvents = new List<string>() };
     }
 
