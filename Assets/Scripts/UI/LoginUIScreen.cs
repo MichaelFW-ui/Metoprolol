@@ -17,7 +17,7 @@ public class LoginUIScreen : MonoBehaviour, ILoginView
     [Header("提示文本（可选）")]
     public TMP_Text messageText; // 用于显示提示信息
 
-    private LoginPresenter presenter;
+    private IAuthService authService;
 
     public string Username => usernameInput.text;
     public string Password => passwordInput.text;
@@ -37,15 +37,17 @@ public class LoginUIScreen : MonoBehaviour, ILoginView
         if (registerButton != null) registerButton.interactable = interactable;
     }
 
-    public void SetPresenter(LoginPresenter presenter)
+    public void SetAuthService(IAuthService authService)
     {
-        this.presenter = presenter;
+        this.authService = authService;
+        authService.BindView(this);
+        
         loginButton.onClick.AddListener(() =>
             MainThreadDispatcher.Post(async () =>
             {
                 try
                 {
-                    await presenter.OnLoginClicked();
+                    await authService.OnLoginClicked();
                 }
                 catch (Exception ex)
                 {
@@ -57,16 +59,16 @@ public class LoginUIScreen : MonoBehaviour, ILoginView
             {
                 try
                 {
-                    await presenter.OnRegisterClicked();
+                    await authService.OnRegisterClicked();
                 }
                 catch (Exception ex)
                 {
                     Debug.LogException(ex);
                 }
             }));
-        usernameInput.onValueChanged.AddListener(_ => presenter.OnInputChanged());
-        passwordInput.onValueChanged.AddListener(_ => presenter.OnInputChanged());
-        presenter.OnInputChanged();
+        usernameInput.onValueChanged.AddListener(_ => authService.OnInputChanged());
+        passwordInput.onValueChanged.AddListener(_ => authService.OnInputChanged());
+        authService.OnInputChanged();
     }
 
     public void Show()

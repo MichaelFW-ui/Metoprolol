@@ -169,6 +169,41 @@ Mjai 事件以 `MjaiBatchDto` 形式通过 `RoutesDefs.Events.Mjai` 下行，批
 - **ServerGameCore**：预留了Mjai相关接口，核心逻辑待完善
 - **序列支持**：支持事件序号机制，保证事件顺序性
 
+## Toggle状态管理
+
+新增了麻将游戏中的玩家toggle状态管理功能，支持理（Li）、和（Hu）、鸣（Ming）、切（Qie）四种状态的设置和获取。
+
+### Toggle路由和DTO
+- **路由定义**：在`RoutesDefs.InGame`中定义
+  - `{Type}Set`: 设置状态（如`match/li/set`）
+  - `{Type}Get`: 获取状态（如`match/li/get`）
+- **DTO定义**：`ToggleDto`包含简单的`On`布尔属性
+
+### Toggle处理器
+每个状态都有对应的Set和Get处理器：
+- **Set处理器**：如`LiSetHandler`，接收`ToggleDto`，调用`ServerGameCore`设置状态
+- **Get处理器**：如`LiGetHandler`，查询状态并通过`MessageRouter.Reply`返回响应
+
+### 服务端实现
+- **ServerGameCore**：维护四个`Dictionary<string, bool>`字段存储每个玩家的toggle状态
+  - `_li`: 理状态（立直相关）
+  - `_hu`: 和状态（胡牌相关）  
+  - `_ming`: 鸣状态（鸣牌/副露相关）
+  - `_qie`: 切状态（切牌相关）
+- **ServerNetworkFacade**：提供统一的Set/Get接口，处理playerId映射
+
+### 使用示例
+```csharp
+// 客户端设置理状态
+var req = new ToggleDto { On = true };
+await ClientNetworkFacade.Instance.Api.RequestAsync<ToggleDto, ToggleResp>(
+    RoutesDefs.InGame.LiSet, req, timeout, ct);
+
+// 客户端查询理状态  
+var (ok, data, err) = await ClientNetworkFacade.Instance.Api.RequestAsync<EmptyReq, ToggleDto>(
+    RoutesDefs.InGame.LiGet, new EmptyReq(), timeout, ct);
+```
+
 ## 断线处理（客户端）
 
 - 断线回调：`ClientTransportHost` 在 `Awake` 中注册 `RegisterDisconnectHandler(OnDisconnected)`。
@@ -292,6 +327,7 @@ public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
   - `Assets/Scripts/Server/Handlers/RoomHandlers.cs` - 房间加入/离开
   - `Assets/Scripts/Server/Handlers/EventHandlers.cs` - Mjai和心跳事件
   - `Assets/Scripts/Server/Handlers/ForwardHandlers.cs` - Mjai同步处理器
+  - `Assets/Scripts/Server/Handlers/ToggleHandlers.cs` - Toggle状态管理处理器（Li/Hu/Ming/Qie）
 - 协议常量与 DTO：`Assets/Scripts/Shared/Networking/Protocol/*.cs`
 
 ---

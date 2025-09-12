@@ -6,38 +6,99 @@ using UnityEngine;
 public sealed class AuthCore : IAuthService
 {
     private ClientGameStatus _state;
+    private ILoginView _view;
 
     public AuthCore(ClientGameStatus _s)
     {
         _state = _s;
     }
 
+    public void BindView(ILoginView view)
+    {
+        _view = view;
+    }
 
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new RegisterReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
-        var api = ClientNetworkFacade.Instance.Api;
-
-        var (ok, data, err) = await api.RequestAsync<RegisterReq, RegisterResp>(
-            RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(8), ct);
-
-        if (!ok || data == null) return (false, err?.Msg ?? "网络错误");
-        return (data.Ok, data.Msg);
+        return await ClientNetworkFacade.Instance.RegisterAsync(username, passwordPlain, ct);
     }
 
     public async Task<(bool ok, string err)> LoginAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new LoginReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
-        var api = ClientNetworkFacade.Instance.Api;
-
-        var (ok, data, err) = await api.RequestAsync<LoginReq, LoginResp>(
-            RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(8), ct);
-
-        if (!ok || data == null) return (false, err?.Msg ?? "网络错误");
-
-        // if (data.Ok) _state.MarkLoggedIn(); // 副作用：标记已登录
-        return (data.Ok, data.Msg);
+        return await ClientNetworkFacade.Instance.LoginAsync(username, passwordPlain, ct);
     }
 
+    public async Task OnLoginClicked()
+    {
+        if (_view == null) return;
 
+        string username = _view.Username.Trim();
+        string password = _view.Password.Trim();
+
+        if (ValidateInput(username, password))
+        {
+            _view.SetMessage("正在登录...");
+            try
+            {
+                var (ok, err) = await LoginAsync(username, password);
+                if (ok)
+                {
+                    _view.SetMessage("登录成功");
+                    GameEvents.RaiseLoginSucceeded();
+                }
+                else
+                {
+                    _view.SetMessage(err);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                _view.SetMessage($"登录失败: {ex.Message}");
+            }
+        }
+    }
+
+    public async Task OnRegisterClicked()
+    {
+        if (_view == null) return;
+
+        string username = _view.Username.Trim();
+        string password = _view.Password.Trim();
+
+        if (ValidateInput(username, password))
+        {
+            _view.SetMessage("正在注册...");
+            try
+            {
+                var (ok, err) = await RegisterAsync(username, password);
+                _view.SetMessage(ok ? "注册成功" : err);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                _view.SetMessage($"注册失败: {ex.Message}");
+            }
+        }
+    }
+
+    public void OnInputChanged()
+    {
+        if (_view == null) return;
+
+        bool canClick = !string.IsNullOrEmpty(_view.Username.Trim()) &&
+                        !string.IsNullOrEmpty(_view.Password.Trim());
+        _view.SetLoginInteractable(canClick);
+        _view.SetRegisterInteractable(canClick);
+    }
+
+    private bool ValidateInput(string username, string password)
+    {
+        if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
+        {
+            _view?.SetMessage("用户名或密码不能为空！");
+            return false;
+        }
+        return true;
+    }
 }
