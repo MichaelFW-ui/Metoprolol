@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System;
 using Networking.Protocol;
+using UnityEditor.TestTools.TestRunner.Api;
 
 public sealed class ServerRoomCore : IServerRoomCore
 {
@@ -28,7 +29,14 @@ public sealed class ServerRoomCore : IServerRoomCore
 
     public void DistributeGameReactions(string roomId, List<MjaiEvent> reactions)
     {
-        // TODO
+        var room = _roomsById[roomId];
+        var filtered = room.EventsFilter(reactions);
+        for (int i = 0; i < 4; ++i)
+        {
+            var playerId = room.GetPlayerId(i);
+            ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq+1); 
+        }
+        room.UpdateCurSeq(filtered.Count);
     }
 
     public void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId)
@@ -58,7 +66,15 @@ public sealed class ServerRoomCore : IServerRoomCore
             {
                 if (_roomsById.TryGetValue(roomId, out var room))
                 {
-                    room.UpdatePlayerAction(playerId, mjaiEvent, expectedSeq);
+                    if (!room.ValidateInputAction(playerId, mjaiEvent, expectedSeq))
+                    {
+                        Debug.LogWarning($"[ServerGameCore] {expectedSeq} Player {playerId} sent {mjaiEvent.Type} is not allowed");
+                    }
+                    else
+                    {
+                        room.UpdatePlayerAction(playerId, mjaiEvent, expectedSeq);
+
+                    }
 
                     Debug.Log($"[ServerGameCore] Player {playerId} sent {mjaiEvent.Type} action in room {roomId} (seq: {expectedSeq})");
                 }

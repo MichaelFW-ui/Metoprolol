@@ -1,0 +1,15 @@
+这里不是PlayerState的设计理念。是我的一些别的看法。
+
+现在在客户端本地也运行了PlayerState，这就使得服务端和客户端可以只通过Mjai交流。
+
+但是另一个更好的想法是，PlayerState，客户端只需要保留PlayerStateDTO，和服务器同步即可。
+这样就需要设计数据同步的通讯以及ActionCandidate的通讯。在NetCode框架下这个非常简单。
+
+我靠当时为什么要自己写WebSocket呢？GPT说话一个比一个不负责。
+
+
+
+由于客户端可以连发Mjai了，建议立直的时候连发Reach和Discard，设计了MainThread按顺序执行，第二条收到的时候是pending到第一条处理完了的，没有问题.
+或者在MatchCore里面写ReachPending，如果收到了Reach而且ReachPending，则把前端选中的牌打出，Discard.
+都能解决这个问题。
+总之前端点击立直按钮之后，不要直接发reach。不能撤回的。要确定立直才能发，而且一次只能发一条。

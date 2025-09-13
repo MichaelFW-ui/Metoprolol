@@ -147,13 +147,31 @@ public class GameRoom
         game.Commit(reactions);
 
         currentReactions.Clear();
-        CurSeq++;
+        // CurSeq++;
         if (game.Ended)
         {
             FinishGame();
         }
         return newactions;
+    }
 
+    public List<List<MjaiEvent>> EventsFilter(List<MjaiEvent> mjais)
+    {
+        // TODO
+        // 应当保证不会有别人的配牌和摸牌被所有人广播
+        var result = new List<List<MjaiEvent>>() { new, new, new, new};
+        foreach (var mjai in mjais)
+        {
+            for (int i = 0; i < 4; ++i)
+            {
+                result[i].Add(mjai);
+            }
+        }
+        return result;
+    }
+
+    public void UpdateCurSeq(int length) {
+        CurSeq += length;
     }
 
 
@@ -162,5 +180,13 @@ public class GameRoom
     {
         // TODO
         State = GameRoomState.Finished;
+    }
+
+    public bool ValidateInputAction(string playerId, MjaiEvent ev, long expectedSeq) {
+        if (expectedSeq != CurSeq + 1)
+            return false;
+
+        return game._boardState.playerStates[GetInGameId(playerId)].ValidateReaction(ev);
+
     }
 }

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEditor.UI;
 using NUnit.Framework.Constraints;
+using Mono.Cecil.Cil;
 
 
 
@@ -57,33 +58,32 @@ public class BoardState
 
     public PollResult Poll(MjaiEvent[] reactions, out bool[] actionCandidate)
     {
-        var poll = Step(reactions);
-        actionCandidate = new bool[4];
-        for (int i = 0; i < 4; ++i)
+        while (true)
         {
-            actionCandidate[i] = playerStates[i].lastCans.CanAct;
-        }
-        switch (poll)
-        {
-            case PollResult.InGame:
-                if (this.playerStates.Any(c => c.lastCans.CanAct))
-                {
-                    return poll;
-                }
-                return PollResult.InGame;
+            var poll = Step(reactions);
+            actionCandidate = playerStates.Select(p => p.lastCans.CanAct).ToArray();
+            switch (poll)
+            {
+                case PollResult.InGame:
+                    if (this.playerStates.Any(c => c.lastCans.CanAct))
+                    {
+                        return poll;
+                    }
+                    break;
 
-            case PollResult.End:
-                var endEvent = new EndKyokuEvent();
-                this.Broadcast(endEvent);
-                this.AddLog(endEvent);
-                board.scores = board.scores.Zip(kyokuDeltas, (a, b) => a + b).ToArray();
-                if (this.hasAbortiveRyukyoku)
-                {
-                    this.canRenchan = true;
-                }
-                return poll;
+                case PollResult.End:
+                    var endEvent = new EndKyokuEvent();
+                    this.Broadcast(endEvent);
+                    this.AddLog(endEvent);
+                    board.scores = board.scores.Zip(kyokuDeltas, (a, b) => a + b).ToArray();
+                    if (this.hasAbortiveRyukyoku)
+                    {
+                        this.canRenchan = true;
+                    }
+                    return poll;
+            }
+            reactions = new MjaiEvent[1] {new NoneEvent()};
         }
-        return PollResult.InGame;
     }
 
     public bool Haipai()
@@ -133,7 +133,7 @@ public class BoardState
 
     public bool AbortiveRyukyoku()
     {
-        Broadcast(new RyukyokuEvent {deltas = new int[4]});
+        Broadcast(new RyukyokuEvent { deltas = new int[4] });
         hasAbortiveRyukyoku = true;
         return true;
     }
@@ -157,10 +157,16 @@ public class BoardState
 
     public PollResult Step(MjaiEvent[] reactions)
     {
-        if (pendingResponses.Count > 0)
+        // if (pendingResponses.Count > 0)
+        // {
+        //     throw new InvalidOperationException("There are unprocessed responses from last step");
+        // }
+        if (false)
         {
-            throw new InvalidOperationException("There are unprocessed responses from last step");
-        } else {
+
+        }
+        else
+        {
             if (tilesLeft == 70)
             {
                 Haipai();
@@ -173,9 +179,10 @@ public class BoardState
                 return PollResult.End;
             }
             // Validate reactions
-            for (int actor = 0; actor < reactions.Count(); actor++)
+            for (int i = 0; i < reactions.Count(); i++)
             {
-                var ev_ = reactions[actor];
+                var ev_ = reactions[i];
+                var actor = ev_.Actor() ?? 0;
                 var result = playerStates[actor].ValidateReaction(ev_);
 
                 if (!result)
@@ -205,7 +212,6 @@ public class BoardState
             var ev = top[0];
             switch (ev.Type)
             {
-
                 case MjaiEvent.EventTypes.None:
                     if (this.tilesLeft == 0)
                     {
@@ -415,6 +421,12 @@ public class BoardState
             .ToList();
     }
 
+    /// <summary>
+    /// 由于玩家发送Hora的时候并不知道里宝牌，因此deltas基本上可以忽略。
+    /// 这里服务器发送的才是真正的HoraEvent。
+    /// </summary>
+    /// <param name="ev"></param>
+    /// <returns></returns>
     public bool HandleHoraOnce(MjaiEvent ev)
     {
         try
@@ -434,10 +446,14 @@ public class BoardState
                 .ToList();
 
             // 获取和牌
-            Tile? winningTile = this.playerStates[hora.actor].lastSelfTsumo;
+            Tile winningTile;
             if (isRon)
             {
                 winningTile = this.playerStates[hora.target].lastKawaTile;
+            }
+            else
+            {
+                winningTile = this.playerStates[hora.actor].lastSelfTsumo;
             }
 
             if (winningTile == null)
@@ -460,7 +476,18 @@ public class BoardState
             {
                 // 处理荣和
                 var deltas = new int[4];
-                deltas[hora.target] = -point.Ron - honbaLeft * 300;
+                if (paos[hora.actor] != null)
+                {
+                    int PaoCount = yaku.Daisuushii ? 2 : yaku.Daisangen ? 1 : throw new InvalidOperationException("Did not Pao but?");
+                    point.PaoCount(PaoCount, out AgariPoint normalPoint, out int paoRon);
+                    var paoTarget = (int)paos[hora.actor];
+                    deltas[paoTarget] = -paoRon - honbaLeft * 300;
+                    deltas[hora.target] = -normalPoint.Ron;
+                }
+                else
+                {
+                    deltas[hora.target] = -point.Ron - honbaLeft * 300;
+                }
                 deltas[hora.actor] = point.Ron + kyotakuPoint + honbaLeft * 300;
 
                 for (int i = 0; i < 4; i++)
@@ -481,14 +508,34 @@ public class BoardState
             {
                 // 处理自摸
                 var deltas = new int[4];
-                if (hora.actor == this.oya)
+
+                if (paos[hora.actor] != null)
                 {
-                    Array.Fill(deltas, -point.TsumoOya - honbaLeft * 100);
+                    int PaoCount = yaku.Daisuushii ? 2 : yaku.Daisangen ? 1 : throw new InvalidOperationException("Did not Pao but?");
+                    point.PaoCount(PaoCount, out AgariPoint normalPoint, out int paoRon);
+                    if (hora.actor == this.oya)
+                    {
+                        Array.Fill(deltas, -normalPoint.TsumoOya);
+                    }
+                    else
+                    {
+                        Array.Fill(deltas, -normalPoint.TsumoKo);
+                        deltas[this.oya] = -normalPoint.TsumoOya;
+                    }
+                    var paoTarget = (int)paos[hora.actor];
+                    deltas[paoTarget] += -paoRon - honbaLeft * 300;
                 }
                 else
                 {
-                    Array.Fill(deltas, -point.TsumoKo - honbaLeft * 100);
-                    deltas[this.oya] = -point.TsumoOya - honbaLeft * 100;
+                    if (hora.actor == this.oya)
+                    {
+                        Array.Fill(deltas, -point.TsumoOya - honbaLeft * 100);
+                    }
+                    else
+                    {
+                        Array.Fill(deltas, -point.TsumoKo - honbaLeft * 100);
+                        deltas[this.oya] = -point.TsumoOya - honbaLeft * 100;
+                    }
                 }
                 deltas[hora.actor] = point.TsumoTotal(hora.actor == this.oya) + kyotakuPoint + honbaLeft * 300;
 
@@ -515,7 +562,6 @@ public class BoardState
             Debug.LogError($"HandleHora failed: {ex.Message}");
             return false;
         }
-
     }
     public bool HandleHora(List<MjaiEvent> evs)
     {
