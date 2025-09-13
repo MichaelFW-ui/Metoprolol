@@ -38,6 +38,19 @@ public class ServerGameCore : MonoBehaviour
     public void SetQie(string playerId, bool on) => _qie[playerId] = on;
     public bool GetQie(string playerId) => _qie.TryGetValue(playerId, out var v) && v;
 
+    public void OnCollectionCompleted(CollectionsCompletedArgs args)
+    {
+        var roomid = args.RoomId;
+        var room = _roomsById[roomid];
+        var reactions = room.Poll();
+        DistributeGameReactions(roomid, reactions);
+    }
+
+    public void DistributeGameReactions(string roomId, List<MjaiEvent> reactions)
+    {
+        // TODO
+
+    }
     public void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId)
     {
         try
@@ -70,7 +83,7 @@ public class ServerGameCore : MonoBehaviour
                 {
                     // 将Mjai事件转发到房间处理
                     room.UpdatePlayerAction(playerId, mjaiEvent, expectedSeq);
-                    
+
                     Debug.Log($"[ServerGameCore] Player {playerId} sent {mjaiEvent.Type} action in room {roomId} (seq: {expectedSeq})");
                 }
                 else
@@ -84,6 +97,7 @@ public class ServerGameCore : MonoBehaviour
             Debug.LogError($"[ServerGameCore] Failed to process MjaiAction for player {playerId}: {ex.Message}");
         }
     }
+    
 
     public MjaiBatchDto SyncMjai(string playerId, MjaiSyncReq req)
     {
@@ -133,8 +147,9 @@ public class ServerGameCore : MonoBehaviour
         {
             var idInt = _nextRoomId++;
             var rid = idInt.ToString();
-            var room = new GameRoom(idInt);
+            var room = new GameRoom(idInt.ToString());
             room.SetState(GameRoomState.WaitingForPlayers);
+            room.Completed += OnCollectionCompleted;
             _roomsById[rid] = room;
 
             // 让创建者加入

@@ -9,20 +9,32 @@ public enum GameRoomState
     InProgress,         // 游戏进行中
     Finished            // 游戏结束
 }
-
+public struct CollectionsCompletedArgs
+{
+    public string RoomId { get; }
+    public CollectionsCompletedArgs(string roomId)
+    {
+        RoomId = roomId;
+    }
+}
 public class GameRoom
 {
     private Game game;
-    public int RoomId { get; private set; }  // 房间唯一标识符
+    public string RoomId { get; private set; }  // 房间唯一标识符
     public string GameId { get; set; }       // 游戏实例ID (预留UUID支持)
     public HashSet<string> Players { get; private set; }
     public HashSet<string> ReadyPlayers { get; private set; }
     public GameRoomState State { get; private set; }
 
+    public bool[] canActs;
+
     public int CurSeq { get; private set; }
 
+    public event Action<CollectionsCompletedArgs> Completed;
 
-    public GameRoom(int roomId)
+
+
+    public GameRoom(string roomId)
     {
         RoomId = roomId;
         GameId = string.Empty; // 初始为空，游戏开始时分配
@@ -119,24 +131,33 @@ public class GameRoom
 
         if (currentReactions.Count == 4)
         {
-            var reactions = new MjaiEvent[4];
-            for (int i = 0; i < 4; i++)
-            {
-                string pid = GetPlayerId(i);
-                reactions[i] = currentReactions[pid];
-            }
-
-            var newactions = game.Poll(reactions);
-            game.Commit(reactions);
-
-            currentReactions.Clear();
-            CurSeq++;
-            if (game.Ended)
-            {
-                FinishGame();
-            }
+            Completed?.Invoke(new CollectionsCompletedArgs(RoomId));
         }
     }
+    public List<MjaiEvent> Poll()
+    {
+        var reactions = new MjaiEvent[4];
+        for (int i = 0; i < 4; i++)
+        {
+            string pid = GetPlayerId(i);
+            reactions[i] = currentReactions[pid];
+        }
+
+        var newactions = game.Poll(reactions, out canActs);
+        game.Commit(reactions);
+
+        currentReactions.Clear();
+        CurSeq++;
+        if (game.Ended)
+        {
+            FinishGame();
+        }
+        return newactions;
+
+    }
+
+
+
     private void FinishGame()
     {
         // TODO

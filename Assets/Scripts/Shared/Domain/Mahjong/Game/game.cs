@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine.Animations;
 
 public class GameResult
 {
@@ -25,9 +26,13 @@ public class Game
     public BoardState Board;
     public MjaiEvent[] LastReactions = new MjaiEvent[4];
 
-    public List<MjaiEvent> Poll(MjaiEvent[] reactions)
+    public List<MjaiEvent> Poll(MjaiEvent[] reactions, out bool[] actionCandidate)
     {
-        if (Ended) return new List<MjaiEvent>();
+        if (Ended)
+        {
+            actionCandidate = new bool[4]{false , false, false, false};
+            return new List<MjaiEvent>();
+        }
 
         if (!KyokuStarted)
         {
@@ -35,6 +40,7 @@ public class Game
                 (Kyoku >= Length && !InRenchan && Scores.Any(s => s >= 30000)))
             {
                 Ended = true;
+                actionCandidate = new bool[4]{false , false, false, false};
                 return new List<MjaiEvent>();
             }
 
@@ -44,7 +50,7 @@ public class Game
             KyokuStarted = true;
         }
 
-        var pollResult = Board.Poll(reactions);
+        var pollResult = Board.Poll(reactions, out actionCandidate);
         var responses = Board.GetPendingResponses();
 
         // TODO 必须处理responses

@@ -41,21 +41,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Unity 6000.0.48f1 project implementing a Japanese Mahjong (Riichi Mahjong) game. The project follows a client-server architecture with MVP pattern implementation and uses Netcode for GameObjects for multiplayer networking.
+This is a Unity 6000.0.48f1 project implementing a Japanese Mahjong (Riichi Mahjong) game. The project follows a client-server architecture with MVP pattern implementation and uses a custom WebSocket-based networking layer.
 
 ## Development Environment
 
 - **Unity Version**: 6000.0.48f1
 - **Language**: C#
 - **Build Target**: Windows (currently)
-- **Networking**: Unity Netcode for GameObjects (Unity.Netcode.GameObjects 2.4.3)
+- **Networking**: Custom WebSocket-based networking layer with Request/Event message patterns
 - **UI Framework**: Unity UGUI
 - **Pipeline**: Universal Render Pipeline (URP)
 
 ## Key Packages and Dependencies
 
 From `Packages/manifest.json`:
-- `com.unity.netcode.gameobjects`: 2.4.3 (Multiplayer networking)
+- `com.unity.netcode.gameobjects`: 2.4.3 (Available but not used - custom WebSocket implementation used instead)
 - `com.unity.inputsystem`: 1.14.0 (Modern input handling)
 - `com.unity.render-pipelines.universal`: 17.0.4 (URP)
 - `com.unity.test-framework`: 1.5.1 (Unit testing)
@@ -254,10 +254,12 @@ Assets/Scripts/
 - `YamaView.cs`: Wall (draw pile) view
 
 #### Networking Architecture
-- Uses Unity Netcode for GameObjects
+- Uses custom WebSocket-based networking layer (not Netcode for GameObjects)
 - `ClientNetworkFacade.cs` and `ServerNetworkFacade.cs` provide abstraction
-- WebSocket transport implementation available
+- WebSocket transport implementation with Request/Event message patterns
 - Mjai protocol support for compatibility with existing mahjong servers
+- Message routing system with envelope-based protocol
+- Request/Response and Event (fire-and-forget) message types
 
 ## Development Commands
 

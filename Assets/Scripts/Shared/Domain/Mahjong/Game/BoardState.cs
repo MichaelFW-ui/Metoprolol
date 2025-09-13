@@ -55,9 +55,14 @@ public class BoardState
             playerStates[i] = new PlayerState((byte)i);
     }
 
-    public PollResult Poll(MjaiEvent[] reactions)
+    public PollResult Poll(MjaiEvent[] reactions, out bool[] actionCandidate)
     {
         var poll = Step(reactions);
+        actionCandidate = new bool[4];
+        for (int i = 0; i < 4; ++i)
+        {
+            actionCandidate[i] = playerStates[i].lastCans.CanAct;
+        }
         switch (poll)
         {
             case PollResult.InGame:
@@ -69,6 +74,8 @@ public class BoardState
 
             case PollResult.End:
                 var endEvent = new EndKyokuEvent();
+                this.Broadcast(endEvent);
+                this.AddLog(endEvent);
                 board.scores = board.scores.Zip(kyokuDeltas, (a, b) => a + b).ToArray();
                 if (this.hasAbortiveRyukyoku)
                 {
@@ -126,14 +133,6 @@ public class BoardState
 
     public bool AbortiveRyukyoku()
     {
-        //  fn abortive_ryukyoku(&mut self) {
-        // let ryukyoku = Event::Ryukyoku {
-        //     deltas: Some([0; 4]),
-        // };
-        // self.add_log_no_meta(ryukyoku);
-        // self.has_abortive_ryukyoku = true;
-        // No need to broadcast
-        // }
         Broadcast(new RyukyokuEvent {deltas = new int[4]});
         hasAbortiveRyukyoku = true;
         return true;

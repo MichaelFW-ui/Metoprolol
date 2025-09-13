@@ -50,8 +50,6 @@ public class PlayerState
     public List<Tile>[] kawaOverview = new List<Tile>[4] { new(), new(), new(), new() };
     public List<Fuuro>[] fuuroOverview = new List<Fuuro>[4] { new(), new(), new(), new() };
     public List<FuuroAnkan>[] ankanOverview = new List<FuuroAnkan>[4] { new(), new(), new(), new() };
-    // public List<List<Tile>>[] fuuroOverview = new List<List<Tile>>[4] { new(), new(), new(), new() };
-    // public List<Tile>[] ankanOverview = new List<Tile>[4] { new(), new(), new(), new() };
     public Tile?[] lastTedashis = new Tile?[4];
     public Tile?[] riichiSutehais = new Tile?[4];
     public bool[] riichiDeclared = new bool[4];
@@ -104,47 +102,103 @@ public class PlayerState
 
     public string BriefInfo()
     {
+        // 优化等待牌显示
         string waitsStr = "[";
         for (int i = 0; i < waits.Length; i++)
         {
-            if (waits[i]) waitsStr += $" {i}";
+            if (waits[i]) waitsStr += $" {Tile.From34Index(i)}";
         }
         waitsStr += " ]";
 
-        string kawaStr = "";
-        for (int i = 0; i < 24; i++)
+        // 完善副露信息显示
+        string fuuroStr = "";
+        if (chis.Count > 0)
         {
-            string row = $"{i,2}.";
-            for (int p = 0; p < 4; p++)
+            fuuroStr += $"Chi: [{string.Join(", ", chis.Select(c => c.ToViewString()))}] ";
+        }
+        if (pons.Count > 0)
+        {
+            fuuroStr += $"Pon: [{string.Join(", ", pons.Select(p => p.ToViewString(playerId)))}] ";
+        }
+        if (minkans.Count > 0)
+        {
+            fuuroStr += $"Minkan: [{string.Join(", ", minkans.Select(m => m.ToViewString(playerId)))}] ";
+        }
+        if (fuuroStr == "") fuuroStr = "无";
+
+        // 完善暗杠信息显示
+        string ankanStr = ankans.Count > 0
+            ? $"[{string.Join(", ", ankans.Select(a => a.ToViewString()))}]"
+            : "无";
+
+        // 改进牌河显示格式
+        string kawaStr = "";
+        int maxKawaLength = kawa.Max(k => k.Count);
+        if (maxKawaLength > 0)
+        {
+            kawaStr += "玩家牌河 (相对位置):\n";
+            for (int i = 0; i < maxKawaLength; i++)
             {
-                if (i < kawa[p].Count && kawa[p][i] != null)
-                    row += $"\t{kawa[p][i]}";
-                else
-                    row += "\t-";
+                string row = $"{i + 1,2}.";
+                for (int p = 0; p < 4; p++)
+                {
+                    if (i < kawa[p].Count && kawa[p][i] != null)
+                    {
+                        var item = kawa[p][i];
+                        string tileStr = item.sutehai.tile.ToString();
+                        if (item.sutehai.isTedashi) tileStr += "*"; // 手出标记
+                        if (item.sutehai.isRiichi) tileStr += "R"; // 立直标记
+                        row += $"\t{tileStr}";
+                    }
+                    else
+                        row += "\t-";
+                }
+                kawaStr += row + "\n";
             }
-            kawaStr += row + "\n";
+        }
+        else
+        {
+            kawaStr = "牌河为空";
         }
 
-        return $"player (abs): {playerId}\n" +
-               $"oya (rel): {relOya}\n" +
-               $"kyoku: {bakaze}{kyoku + 1}-{honba}\n" +
-               $"turn: {atTurn}\n" +
-               $"jikaze: {jikaze}\n" +
-               $"score (rel): [{string.Join(", ", scores)}]\n" +
-               $"tehai: [{string.Join(", ", tehai)}]\n" +
-               $"fuuro: [未实现]\n" +
-               $"ankan: [未实现]\n" +
-               $"tehai len: {tehaiLenDiv3}\n" +
-               $"shanten: {shanten}\n" +
-               $"furiten: {atFuriten}\n" +
-               $"waits: {waitsStr}\n" +
-               $"dora indicators: [{string.Join(", ", doraIndicators)}]\n" +
-               $"doras owned: [{string.Join(", ", dorasOwned)}]\n" +
-               $"doras seen: {dorasSeen}\n" +
-               $"last self tsumo: {lastSelfTsumo}\n" +
-               $"last kawa tile: {lastKawaTile}\n" +
-               $"tiles left: {tilesLeft}\n" +
-               $"kawa:\n{kawaStr}";
+        // 添加更多游戏状态信息
+        string gameStateStr = "";
+        if (riichiAccepted[0]) gameStateStr += "立直 ";
+        if (isWRiichi) gameStateStr += "两立直 ";
+        if (atIppatsu) gameStateStr += "一发 ";
+        if (isMenzen) gameStateStr += "门清 ";
+        if (canWRiichi) gameStateStr += "可两立直 ";
+        if (gameStateStr == "") gameStateStr = "无特殊状态";
+
+        string menzenInfo = isMenzen ? "是" : "否";
+        string riichiInfo = riichiAccepted[0] ? $"是 (第{riichiSutehais[0]}张)" : "否";
+
+        return $"===== 玩家状态信息 =====\n" +
+               $"玩家ID (绝对): {playerId}\n" +
+               $"亲家 (相对): {relOya}\n" +
+               $"局数: {bakaze}{kyoku + 1}局 {honba}本场\n" +
+               $"当前回合: {atTurn}\n" +
+               $"自风: {jikaze}\n" +
+               $"分数 (相对): [{string.Join(", ", scores)}]\n" +
+               $"手牌: [{string.Join(" ", tehai)}]\n" +
+               $"副露: {fuuroStr}\n" +
+               $"暗杠: {ankanStr}\n" +
+               $"手牌组数: {tehaiLenDiv3}\n" +
+               $"向听数: {shanten}\n" +
+               $"振听: {atFuriten}\n" +
+               $"门清: {menzenInfo}\n" +
+               $"立直状态: {riichiInfo}\n" +
+               $"特殊状态: {gameStateStr}\n" +
+               $"听牌: {waitsStr}\n" +
+               $"宝牌指示牌: [{string.Join(", ", doraIndicators)}]\n" +
+               $"持有宝牌数: [{string.Join(", ", dorasOwned)}]\n" +
+               $"已见宝牌: {dorasSeen}\n" +
+               $"最后自摸: {lastSelfTsumo}\n" +
+               $"最后切牌: {lastKawaTile}\n" +
+               $"剩余牌数: {tilesLeft}\n" +
+               $"场上杠数: {kansOnBoard}\n" +
+               $"供托: {kyotaku}\n" +
+               $"\n{kawaStr}";
     }
 
     public ActionCandidate Update(MjaiEvent mjaiEvent)
@@ -459,7 +513,7 @@ public class PlayerState
 
         if (!riichiAccepted[0])
         {
-            // UpdateShantenDiscards();
+            UpdateShantenDiscards();
             //TODO
         }
 
@@ -482,7 +536,6 @@ public class PlayerState
                     pons, chis, ankans, minkans
                 );
                 lastCans.canTsumoAgari = agariCalc.HasYaku();
-
             }
         }
 
@@ -717,7 +770,6 @@ public class PlayerState
                 forbiddenTiles[smaller] = true;
             }
         }
-
         UpdateShanten();
         UpdateShantenDiscards();
     } // end of Chi
@@ -764,7 +816,6 @@ public class PlayerState
         tehaiLenDiv3--;
         lastSelfTsumo = null;
 
-        // UpdateDorasOwned(0, pai);
         //TODO
         foreach (var t in consumed)
         {
@@ -777,6 +828,7 @@ public class PlayerState
             forbiddenTiles[pai.To34Index()] = true;
         }
 
+        UpdateDorasOwned(0);
         UpdateShanten();
         UpdateShantenDiscards();
         //TODO
@@ -815,13 +867,13 @@ public class PlayerState
         isMenzen = false;
         tehaiLenDiv3--;
 
-        UpdateDorasOwned(0);
         foreach (var t in consumed)
         {
             MoveTile(t, TehaiChangeType.FuuroConsume);
         }
         minkans.Add(kan);
 
+        UpdateDorasOwned(0);
         UpdateShanten();
         UpdateWaitsAndFuriten();
     } // end of Daiminkan
@@ -839,10 +891,10 @@ public class PlayerState
 
             if (fuuro is FuuroPon pon_ && pon_[0].Deaka().Equals(pai.Deaka()))
             {
-                // ✅ 用 Pon 的 Kakan 方法生成加杠
+                // 用 Pon 的 Kakan 方法生成加杠
                 var kakan = pon_.Kakan(pai);
 
-                // ✅ 替换原来的 Pon
+                // 替换原来的 Pon
                 fuuroOverview[actorRel][i] = kakan;
                 break;
             }
@@ -1020,12 +1072,11 @@ public class PlayerState
         switch (moveType)
         {
             case TehaiChangeType.Tsumo:
-                tehai.To34Counts()[tid]++;
                 if (tile.IsAka())
                 {
                     akasInHand[typeMap[tile.Type]] = true;
                 }
-                tehaiLenDiv3++;
+                tehai.To34Counts()[tid]++;
                 break;
 
             case TehaiChangeType.Discard:
@@ -1041,7 +1092,6 @@ public class PlayerState
                     }
                 }
                 tehai.To34Counts()[tid]--;
-                tehaiLenDiv3--;
                 break;
 
             case TehaiChangeType.FuuroConsume:
@@ -1074,7 +1124,7 @@ public class PlayerState
     public void UpdateShanten()
     {
         var shantenCalculator = new Shanten();
-        shanten = shantenCalculator.CalculateShanten(tehai);
+        shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
     } // end of UpdateShanten
 
     public void UpdateWaitsAndFuriten()
@@ -1183,6 +1233,7 @@ public class PlayerState
     {
         return minkans.Count + ankans.Count;
     }
+
     public int YaokyuuKindCount()
     {
         int kindCount = 0;
@@ -1207,6 +1258,11 @@ public class PlayerState
         return tiles;
     }
 
+    /// <summary>
+    /// 这里要求shanten是摸牌前的shanten.
+    /// 弃牌之后是shantenAfter。
+    /// 只有shanterAfter < shanten才证明是进项的切牌。
+    /// </summary>
     public void UpdateShantenDiscards()
     {
         Array.Fill(nextShantenDiscards, false);
@@ -1310,7 +1366,7 @@ private int _CountDorasForTile_akaAndDora(Tile tile)
         {
             int doraCount = 0;
 
-            // ✅ 1. 统计副露中的所有牌
+            //  1. 统计副露中的所有牌
             for (int i = 0; i < fuuroOverview[actorRel].Count; i++)
             {
                 var fuuro = fuuroOverview[actorRel][i];
@@ -1320,7 +1376,7 @@ private int _CountDorasForTile_akaAndDora(Tile tile)
                 }
             }
 
-            // ✅ 2. 如果是自己（actorRel=0），还统计手牌 tehai
+            //  2. 如果是自己（actorRel=0），还统计手牌 tehai
             if (actorRel == 0 && tehai != null)
             {
                 foreach (var tile in tehai)
@@ -1329,7 +1385,7 @@ private int _CountDorasForTile_akaAndDora(Tile tile)
                 }
             }
 
-            // ✅ 3. 更新宝牌数
+            //  3. 更新宝牌数
             this.dorasOwned[actorRel] = doraCount;
         }
         catch (Exception ex)
