@@ -1,0 +1,621 @@
+╭───────────────────────────────────────────────────╮
+│ ✻ Welcome to Claude Code!                         │
+│                                                   │
+│   /help for help, /status for your current setup  │
+│                                                   │
+│   cwd: C:\Code\unity\Metoprolol                   │
+│                                                   │
+│   ─────────────────────────────────────────────── │
+│                                                   │
+│   Overrides (via env):                            │
+│                                                   │
+│   • API Base URL:                                 │
+│   https://open.bigmodel.cn/api/anthropic          │
+╰───────────────────────────────────────────────────╯
+
+> 你理解一下。MatchCore在很浅的地方，但是MatchCore需要的信息藏在很深的PlayerState里面。怎么设计MatchCore和TableView的通信？
+
+● 我需要先理解当前的代码结构，特别是MatchCore和PlayerState的实现，以及它们与TableView的关系。
+
+● Search(pattern: "MatchCore")
+  ⎿  Found 0 files 
+
+● Search(pattern: "GameCoreHost")
+  ⎿  Found 15 files (ctrl+r to expand)
+
+● Read(Assets\Scripts\Shared\GameCoreHost.cs)
+  ⎿  Read 62 lines (ctrl+r to expand)
+
+● Search(pattern: "ClientGameCore")
+  ⎿  Found 4 files (ctrl+r to expand)
+
+● Read(Assets\Scripts\Client\Bootstrap\ClientGameCore.cs)
+  ⎿  Read 140 lines (ctrl+r to expand)
+
+● Search(pattern: "IMatchService")
+  ⎿  Found 2 files (ctrl+r to expand)
+
+● Read(Assets\Scripts\Shared\Abstractions\IMathcService.cs)
+  ⎿  Read 15 lines (ctrl+r to expand)
+
+● Search(pattern: "class.*Match.*:")
+  ⎿  Found 0 files 
+
+● Bash(find "C:\Code\unity\Metoprolol\Assets\Scripts" -name "*.cs" -exec grep -l "Match.*:" {} \;)
+  ⎿  (No content)
+
+● Search(pattern: "MatchService")
+  ⎿  Found 2 files (ctrl+r to expand)
+
+● (no content
+
+● Search(pattern: "Match =", output_mode: "content")
+  ⎿  Found 0 lines 
+
+● Search(pattern: "new.*Match", output_mode: "content")
+  ⎿  Found 0 lines 
+
+● 现在我需要查找PlayerState的实现来理解深层结构：
+
+● Read(Assets\Scripts\Shared\Domain\Mahjong\Player\PlayerState.cs)
+  ⎿  Read 100 lines (ctrl+r to expand)
+
+● Read(Assets\Scripts\Shared\Domain\Mahjong\Player\PlayerState.cs)
+  ⎿  Read 100 lines (ctrl+r to expand)
+
+● (no content)
+  现在分析TableView的通信需求：
+
+● Read(Assets\Scripts\Client\UI\Objects\TableView.cs)
+  ⎿  Read 100 lines (ctrl+r to expand)
+
+● Read(Assets\Scripts\Client\UI\Objects\ITableView.cs)
+  ⎿  Error reading file
+
+● Search(pattern: "ITableView")
+  ⎿  Found 3 files (ctrl+r to expand)
+
+● Read(Assets\Scripts\Client\UI\Objects\Interfaces\ITableView.cs)
+  ⎿  Read 33 lines (ctrl+r to expand)
+
+● (no content)
+  现在我需要设计通信架构。基于分析，我了解到：
+
+  1. MatchCore位置: 目前MatchCore尚未实现，只有接口IMatchService
+  2. PlayerState结构: 包含1346行复杂逻辑，有深层的手牌、牌河、副露等信息
+  3. TableView需求: 需要牌桌状态、玩家手牌、摸牌切牌、副露等UI更新
+
+● 基于分析，我建议采用以下通信架构设计：
+
+  1. 数据访问层 (Data Access Layer)
+
+  创建一个MatchDataBridge类，作为MatchCore和PlayerState之间的桥梁：
+
+  // 数据访问接口
+  public interface IMatchDataBridge
+  {
+      // 获取UI需要的简化数据
+      TableUIDto GetTableUIState();
+      PlayerUIDto GetPlayerUIState(int playerId);
+      GameStatusDto GetGameStatus();
+  }
+
+  // 实现数据桥接
+  public class MatchDataBridge : IMatchDataBridge
+  {
+      private readonly PlayerState _playerState;
+
+      public MatchDataBridge(PlayerState playerState)
+      {
+          _playerState = playerState;
+      }
+
+      public TableUIDto GetTableUIState()
+      {
+          // 从PlayerState深层提取UI需要的简化数据
+          return new TableUIDto
+          {
+              Oya = _playerState.relOya,
+              DoraIndicators = _playerState.doraIndicators.ToList(),
+              Scores = _playerState.scores.Clone() as int[],
+              // ... 其他UI需要的简化数据
+          };
+      }
+  }
+
+  2. 事件驱动架构 (Event-Driven Architecture)
+
+  使用事件系统解耦MatchCore和TableView：
+
+  // UI事件接口
+  public interface ITableUIEvents
+  {
+      event Action<int, Tile> OnTsumo;
+      event Action<int, Tile, bool> OnDahai;
+      event Action<int, Fuuro> OnFuuroAdded;
+      event Action<int, Tehai> OnTehaiChanged;
+      event Action<List<Tile>> OnDoraIndicatorsChanged;
+  }
+
+  // 事件发布者
+  public class MatchEventPublisher : ITableUIEvents
+  {
+      public event Action<int, Tile> OnTsumo;
+      public event Action<int, Tile, bool> OnDahai;
+      public event Action<int, Fuuro> OnFuuroAdded;
+      // ... 其他事件
+
+      public void PublishTsumo(int playerId, Tile tile)
+      {
+          OnTsumo?.Invoke(playerId, tile);
+      }
+
+      public void PublishDahai(int playerId, Tile tile, bool riichi)
+      {
+          OnDahai?.Invoke(playerId, tile, riichi);
+      }
+  }
+
+  3. 适配器模式 (Adapter Pattern)
+
+  为TableView创建专门的适配器：
+
+  // TableView适配器
+  public class TableViewAdapter
+  {
+      private readonly ITableView _tableView;
+      private readonly IMatchDataBridge _dataBridge;
+      private readonly ITableUIEvents _eventSource;
+
+      public TableViewAdapter(ITableView tableView, IMatchDataBridge dataBridge, ITableUIEvents eventSource)
+      {
+          _tableView = tableView;
+          _dataBridge = dataBridge;
+          _eventSource = eventSource;
+
+          SubscribeToEvents();
+      }
+
+      private void SubscribeToEvents()
+      {
+          _eventSource.OnTsumo += HandleTsumo;
+          _eventSource.OnDahai += HandleDahai;
+          _eventSource.OnFuuroAdded += HandleFuuroAdded;
+          // ... 其他事件
+      }
+
+      private void HandleTsumo(int playerId, Tile tile)
+      {
+          _tableView.TsumoTile(playerId, tile);
+      }
+
+      private void HandleDahai(int playerId, Tile tile, bool riichi)
+      {
+          _tableView.Dahai(playerId, tile, riichi);
+      }
+  }
+
+  4. MatchCore实现
+
+  // MatchService实现
+  public class MatchService : IMatchService
+  {
+      private readonly PlayerState _playerState;
+      private readonly IMatchDataBridge _dataBridge;
+      private readonly MatchEventPublisher _eventPublisher;
+
+      public MatchService(PlayerState playerState)
+      {
+          _playerState = playerState;
+          _dataBridge = new MatchDataBridge(playerState);
+          _eventPublisher = new MatchEventPublisher();
+      }
+
+      // IMatchService接口实现
+      public void OnMjaiBatchReceived(MjaiBatchDto batch)
+      {
+          // 处理Mjai事件，更新PlayerState
+          foreach (var mjaiEvent in batch.Events)
+          {
+              ProcessMjaiEvent(mjaiEvent);
+          }
+
+          // 发布UI更新事件
+          PublishUIUpdates();
+      }
+
+      private void ProcessMjaiEvent(MjaiEvent mjaiEvent)
+      {
+          // 更新PlayerState深层逻辑
+          switch (mjaiEvent.type)
+          {
+              case "tsumo":
+                  _playerState.HandleTsumo(mjaiEvent);
+                  break;
+              case "dahai":
+                  _playerState.HandleDahai(mjaiEvent);
+                  break;
+              // ... 其他事件类型
+          }
+      }
+
+      private void PublishUIUpdates()
+      {
+          // 从PlayerState提取变化并发布UI事件
+          var uiState = _dataBridge.GetTableUIState();
+
+          // 发布相应的UI更新事件
+          // ...
+      }
+  }
+
+  5. 依赖注入组装
+
+  在ClientGameCore中组装整个架构：
+
+  // 在ClientGameCore中初始化
+  public class ClientGameCore : MonoBehaviour
+  {
+      private PlayerState _playerState;
+      private MatchService _matchService;
+      private TableViewAdapter _tableViewAdapter;
+
+      void Awake()
+      {
+          // 初始化核心组件
+          _playerState = new PlayerState(0); // 假设玩家ID为0
+          _matchService = new MatchService(_playerState);
+
+          // 获取TableView实例
+          var tableView = FindFirstObjectByType<TableView>();
+          if (tableView != null)
+          {
+              // 创建适配器连接MatchCore和TableView
+              _tableViewAdapter = new TableViewAdapter(
+                  tableView,
+                  _matchService.DataBridge,
+                  _matchService.EventPublisher
+              );
+          }
+
+          // 设置MatchService引用
+          Match = _matchService;
+      }
+  }
+
+  架构优势
+
+  1. 分层解耦: MatchCore保持简洁，通过DataBridge访问深层PlayerState
+  2. 事件驱动: TableView通过事件响应变化，避免直接依赖
+  3. 数据抽象: TableView只收到UI需要的DTO数据，不依赖复杂PlayerState
+  4. 可测试性: 每层都可独立测试
+  5. 可扩展性: 新增UI组件只需订阅相应事件
+
+  这种设计让MatchCore保持在"浅层"，同时能通过DataBridge访问PlayerState的深层信息，TableView则通过事件机制获得UI更新，形成
+  清晰的分层架构。
+
+● 基于你的问题和代码分析，我建议采用以下架构设计来解决MatchCore和TableView的通信问题：
+
+  核心问题分析
+
+  1. MatchCore位置浅: 目前只有接口IMatchService，实现缺失
+  2. PlayerState复杂: 1346行代码，包含深层麻将逻辑和状态管理
+  3. TableView需求: 需要牌桌状态、手牌更新、事件响应等UI信息
+
+  推荐架构：事件驱动 + 数据适配器
+
+  1. MatchCore实现 (MatchService.cs)
+
+  public class MatchService : IMatchService
+  {
+      private readonly PlayerState _playerState;
+      private readonly MatchEventPublisher _eventPublisher;
+      private readonly MatchDataBridge _dataBridge;
+
+      public MatchDataBridge DataBridge => _dataBridge;
+      public MatchEventPublisher EventPublisher => _eventPublisher;
+
+      public MatchService(PlayerState playerState)
+      {
+          _playerState = playerState;
+          _eventPublisher = new MatchEventPublisher();
+          _dataBridge = new MatchDataBridge(playerState);
+      }
+
+      public void OnMjaiBatchReceived(MjaiBatchDto batch)
+      {
+          foreach (var mjaiEvent in batch.Events)
+          {
+              var oldState = _dataBridge.GetCurrentUIState();
+              var actionCandidate = _playerState.Update(mjaiEvent);
+              var newState = _dataBridge.GetCurrentUIState();
+
+              // 发布状态变化事件
+              PublishStateChanges(oldState, newState, mjaiEvent, actionCandidate);
+          }
+      }
+
+      private void PublishStateChanges(TableUIState oldState, TableUIState newState, 
+                                    MjaiEvent mjaiEvent, ActionCandidate actionCandidate)
+      {
+          // 检测手牌变化
+          if (oldState.Tehais[0] != newState.Tehais[0])
+          {
+              _eventPublisher.PublishTehaiChanged(0, newState.Tehais[0]);
+          }
+
+          // 根据事件类型发布对应事件
+          switch (mjaiEvent.Type)
+          {
+              case MjaiEvent.EventTypes.Tsumo:
+                  var tsumoEvent = (TsumoEvent)mjaiEvent;
+                  _eventPublisher.PublishTsumo(tsumoEvent.Actor(), tsumoEvent.pai);
+                  break;
+              case MjaiEvent.EventTypes.Dahai:
+                  var dahaiEvent = (DahaiEvent)mjaiEvent;
+                  _eventPublisher.PublishDahai(dahaiEvent.Actor(), dahaiEvent.pai,
+                                             _playerState.riichiAccepted[dahaiEvent.Actor()]);
+                  break;
+              // ... 其他事件
+          }
+      }
+  }
+
+  2. 数据桥接器 (MatchDataBridge.cs)
+
+  public class MatchDataBridge
+  {
+      private readonly PlayerState _playerState;
+
+      public MatchDataBridge(PlayerState playerState)
+      {
+          _playerState = playerState;
+      }
+
+      // 获取当前UI状态的快照
+      public TableUIState GetCurrentUIState()
+      {
+          return new TableUIState
+          {
+              Oya = _playerState.relOya,
+              Scores = _playerState.scores.ToArray(),
+              Tehais = GetTehaisForUI(),
+              Kawas = GetKawasForUI(),
+              Fuuros = GetFuurosForUI(),
+              DoraIndicators = _playerState.doraIndicators.ToList(),
+              GameStatus = new GameStatus
+              {
+                  Kyoku = _playerState.kyoku,
+                  Honba = _playerState.honba,
+                  Kyotaku = _playerState.kyotaku,
+                  TilesLeft = _playerState.tilesLeft
+              }
+          };
+      }
+
+      private Tehai[] GetTehaisForUI()
+      {
+          var tehais = new Tehai[4];
+          tehais[0] = _playerState.tehai; // 自己的手牌
+
+          // 其他玩家的手牌数量（不显示具体牌）
+          for (int i = 1; i < 4; i++)
+          {
+              var otherPlayerTehaiCount = CalculateOtherPlayerTehaiCount(i);
+              tehais[i] = new Tehai(new string('?', otherPlayerTehaiCount));
+          }
+
+          return tehais;
+      }
+
+      private List<KawaItem>[] GetKawasForUI()
+      {
+          var kawas = new List<KawaItem>[4];
+          for (int i = 0; i < 4; i++)
+          {
+              kawas[i] = _playerState.kawa[i].ToList();
+          }
+          return kawas;
+      }
+
+      private List<Fuuro>[] GetFuurosForUI()
+      {
+          var fuuros = new List<Fuuro>[4];
+          for (int i = 0; i < 4; i++)
+          {
+              fuuros[i] = _playerState.fuuroOverview[i].ToList();
+          }
+          return fuuros;
+      }
+  }
+
+  3. 事件发布器 (MatchEventPublisher.cs)
+
+  public class MatchEventPublisher : ITableUIEvents
+  {
+      public event Action<int, Tile> OnTsumo;
+      public event Action<int, Tile, bool> OnDahai;
+      public event Action<int, Tehai> OnTehaiChanged;
+      public event Action<int, Fuuro> OnFuuroAdded;
+      public event Action<List<Tile>> OnDoraIndicatorsChanged;
+      public event Action<GameStatus> OnGameStatusChanged;
+
+      public void PublishTsumo(int playerId, Tile tile)
+      {
+          OnTsumo?.Invoke(playerId, tile);
+      }
+
+      public void PublishDahai(int playerId, Tile tile, bool riichi)
+      {
+          OnDahai?.Invoke(playerId, tile, riichi);
+      }
+
+      public void PublishTehaiChanged(int playerId, Tehai tehai)
+      {
+          OnTehaiChanged?.Invoke(playerId, tehai);
+      }
+
+      public void PublishFuuroAdded(int playerId, Fuuro fuuro)
+      {
+          OnFuuroAdded?.Invoke(playerId, fuuro);
+      }
+
+      public void PublishDoraIndicatorsChanged(List<Tile> indicators)
+      {
+          OnDoraIndicatorsChanged?.Invoke(indicators);
+      }
+
+      public void PublishGameStatusChanged(GameStatus status)
+      {
+          OnGameStatusChanged?.Invoke(status);
+      }
+  }
+
+  4. TableView适配器 (TableViewAdapter.cs)
+
+  public class TableViewAdapter
+  {
+      private readonly ITableView _tableView;
+      private readonly IMatchDataBridge _dataBridge;
+      private readonly ITableUIEvents _eventSource;
+
+      public TableViewAdapter(ITableView tableView, IMatchDataBridge dataBridge, ITableUIEvents eventSource)
+      {
+          _tableView = tableView;
+          _dataBridge = dataBridge;
+          _eventSource = eventSource;
+
+          SubscribeToEvents();
+          InitializeUI();
+      }
+
+      private void SubscribeToEvents()
+      {
+          _eventSource.OnTsumo += HandleTsumo;
+          _eventSource.OnDahai += HandleDahai;
+          _eventSource.OnTehaiChanged += HandleTehaiChanged;
+          _eventSource.OnFuuroAdded += HandleFuuroAdded;
+          _eventSource.OnDoraIndicatorsChanged += HandleDoraIndicatorsChanged;
+          _eventSource.OnGameStatusChanged += HandleGameStatusChanged;
+      }
+
+      private void InitializeUI()
+      {
+          var initialState = _dataBridge.GetCurrentUIState();
+
+          // 设置初始庄家
+          _tableView.SetOya(initialState.Oya);
+
+          // 设置初始手牌
+          for (int i = 0; i < 4; i++)
+          {
+              _tableView.SetTehai(i, initialState.Tehais[i]);
+          }
+
+          // 设置初始宝牌指示牌
+          for (int i = 0; i < initialState.DoraIndicators.Count; i++)
+          {
+              _tableView.RevealDoraIndicator(i, initialState.DoraIndicators[i]);
+          }
+      }
+
+      private void HandleTsumo(int playerId, Tile tile)
+      {
+          _tableView.TsumoTile(playerId, tile);
+      }
+
+      private void HandleDahai(int playerId, Tile tile, bool riichi)
+      {
+          _tableView.Dahai(playerId, tile, riichi);
+      }
+
+      private void HandleTehaiChanged(int playerId, Tehai tehai)
+      {
+          _tableView.SetTehai(playerId, tehai);
+      }
+
+      private void HandleFuuroAdded(int playerId, Fuuro fuuro)
+      {
+          _tableView.AddFuuro(playerId, fuuro);
+      }
+
+      private void HandleDoraIndicatorsChanged(List<Tile> indicators)
+      {
+          for (int i = 0; i < indicators.Count; i++)
+          {
+              _tableView.RevealDoraIndicator(i, indicators[i]);
+          }
+      }
+
+      private void HandleGameStatusChanged(GameStatus status)
+      {
+          // 更新游戏状态相关的UI显示
+          // 可以在ITableView接口中添加相应方法
+      }
+  }
+
+  5. 数据传输对象 (TableUIDto.cs)
+
+  public class TableUIState
+  {
+      public int Oya { get; set; }
+      public int[] Scores { get; set; } = new int[4];
+      public Tehai[] Tehais { get; set; } = new Tehai[4];
+      public List<KawaItem>[] Kawas { get; set; } = new List<KawaItem>[4];
+      public List<Fuuro>[] Fuuros { get; set; } = new List<Fuuro>[4];
+      public List<Tile> DoraIndicators { get; set; } = new List<Tile>();
+      public GameStatus GameStatus { get; set; }
+  }
+
+  public class GameStatus
+  {
+      public byte Kyoku { get; set; }
+      public byte Honba { get; set; }
+      public byte Kyotaku { get; set; }
+      public int TilesLeft { get; set; }
+  }
+
+  6. 在ClientGameCore中组装
+
+  public class ClientGameCore : MonoBehaviour
+  {
+      private PlayerState _playerState;
+      private MatchService _matchService;
+      private TableViewAdapter _tableViewAdapter;
+
+      void Awake()
+      {
+          // 初始化PlayerState
+          _playerState = new PlayerState(0); // 假设玩家ID为0
+
+          // 初始化MatchService
+          _matchService = new MatchService(_playerState);
+          Match = _matchService;
+
+          // 获取TableView并创建适配器
+          var tableView = FindFirstObjectByType<TableView>();
+          if (tableView != null)
+          {
+              _tableViewAdapter = new TableViewAdapter(
+                  tableView,
+                  _matchService.DataBridge,
+                  _matchService.EventPublisher
+              );
+          }
+      }
+
+      public IMatchService Match { get; private set; }
+  }
+
+  架构优势
+
+  1. 分层清晰: MatchCore保持简洁，通过DataBridge访问深层PlayerState
+  2. 事件驱动: TableView通过事件响应变化，避免轮询和直接依赖
+  3. 数据抽象: TableView只处理UI需要的DTO数据，不依赖复杂PlayerState
+  4. 可测试性: 每层都可独立测试
+  5. 性能优化: 只在状态变化时发布事件，避免不必要的UI更新
+  6. 可扩展性: 新增UI组件只需订阅相应事件
+
+  这种设计让MatchCore保持在"浅层"，同时能通过DataBridge访问PlayerState的深层信息，TableView则通过事件机制获得UI更新，形成
+  清晰的分层架构。
+

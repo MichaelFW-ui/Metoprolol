@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
-
+using UnityEngine;
 public class Shanten
 {
     public static int CalcKokushi(int[] tiles34)
@@ -23,6 +24,23 @@ public class Shanten
     {
         var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
         return CalculateShanten(tiles34, useChiitoitsu, useKokushi);
+    }
+
+
+    public List<int> CalculateShantenAll(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true) {
+        var len = tehai.Count();
+        if (len % 3 != 2) {
+            UnityEngine.Debug.Log("Fallback to 这里！看这里!");
+            return new List<int>() { CalculateShanten(tehai, useChiitoitsu, useKokushi) };
+        }
+        List<int> ret = new();
+        for (int i = 0; i < tehai.Count(); ++i)
+        {
+            var tile = tehai.GetTiles()[i];
+            var tiles34 = new Tehai_34((tehai-tile).GetTiles()).Counts;
+            ret.Add(CalculateShanten(tiles34, useChiitoitsu, useKokushi));
+        }
+        return ret;
     }
 
     public int CalculateShanten(int[] tiles34, bool useChiitoitsu = true, bool useKokushi = true)
