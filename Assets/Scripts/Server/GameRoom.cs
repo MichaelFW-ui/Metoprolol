@@ -124,30 +124,51 @@ public class GameRoom
             return;
         }
 
+        // 检查该玩家是否有权限行动（只有上一次Poll返回canActs为true的玩家才能行动）
+        int playerIndex = GetInGameId(playerId);
+        if (playerIndex >= 0 && playerIndex < 4 && !canActs[playerIndex])
+        {
+            return;
+        }
+
         if (!currentReactions.ContainsKey(playerId))
         {
             currentReactions[playerId] = ev;
         }
 
-        if (currentReactions.Count == 4)
+        // 检查是否所有有权限行动的玩家都已经响应
+        bool allActed = true;
+        for (int i = 0; i < 4; i++)
+        {
+            if (canActs[i] && !currentReactions.ContainsKey(GetPlayerId(i)))
+            {
+                allActed = false;
+                break;
+            }
+        }
+
+        if (allActed && currentReactions.Count > 0)
         {
             Completed?.Invoke(new CollectionsCompletedArgs(RoomId));
         }
     }
     public List<MjaiEvent> Poll()
     {
-        var reactions = new MjaiEvent[4];
+        // 只收集有行动权限且已响应的玩家
+        var actingReactions = new List<MjaiEvent>();
         for (int i = 0; i < 4; i++)
         {
-            string pid = GetPlayerId(i);
-            reactions[i] = currentReactions[pid];
+            if (canActs[i])
+            {
+                string pid = GetPlayerId(i);
+                actingReactions.Add(currentReactions[pid]);
+            }
         }
 
-        var newactions = game.Poll(reactions, out canActs);
-        game.Commit(reactions);
+        var newactions = game.Poll(actingReactions.ToArray(), out canActs);
+        game.Commit(actingReactions.ToArray());
 
         currentReactions.Clear();
-        // CurSeq++;
         if (game.Ended)
         {
             FinishGame();
@@ -159,7 +180,7 @@ public class GameRoom
     {
         // TODO
         // 应当保证不会有别人的配牌和摸牌被所有人广播
-        var result = new List<List<MjaiEvent>>() { new, new, new, new};
+        var result = new List<List<MjaiEvent>> { new(), new(), new(), new() };
         foreach (var mjai in mjais)
         {
             for (int i = 0; i < 4; ++i)
