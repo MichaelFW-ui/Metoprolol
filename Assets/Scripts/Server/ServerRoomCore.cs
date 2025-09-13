@@ -6,6 +6,13 @@ using Networking.Protocol;
 
 public sealed class ServerRoomCore : IServerRoomCore
 {
+    private readonly ServerStoredInfo storedInfo;
+
+    public ServerRoomCore(ServerStoredInfo storedInfo)
+    {
+        this.storedInfo = storedInfo;
+    }
+
     private readonly object _roomLock = new();
     private readonly Dictionary<string, GameRoom> _roomsById = new();
     private readonly Dictionary<string, string> _playerToRoom = new();

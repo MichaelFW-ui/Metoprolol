@@ -32,14 +32,8 @@ namespace Networking.Protocol
 
         public static class InGame
         {
-            public const string LiSet = "match/li/set";
-            public const string LiGet = "match/li/get";
-            public const string HuSet = "match/hu/set";
-            public const string HuGet = "match/hu/get";
-            public const string MingSet = "match/ming/set";
-            public const string MingGet = "match/ming/get";
-            public const string QieSet = "match/qie/set";
-            public const string QieGet = "match/qie/get";
+            public const string ToggleSet = "match/toggle/set"; // requires ToggleDto.Type
+            public const string ToggleGet = "match/toggle/get"; // requires ToggleDto.Type
             public const string MjaiAction = "match/mjai/action";
             public const string MjaiSync = "match/mjai/sync";
             public const string Dice = "match/dice";
