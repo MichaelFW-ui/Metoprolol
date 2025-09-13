@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using Newtonsoft.Json;
 using System.Linq;
+using Networking.Protocol;
 
 public class ServerStoredInfo
 {
@@ -11,6 +12,7 @@ public class ServerStoredInfo
 
     private Dictionary<string, PlayerRecord> records = new(); // 玩家记录
     private List<GameRecord> gameRecords = new(); // 牌谱记录
+    public Dictionary<string, Dictionary<ToggleType, bool>> Toggles { get; } = new();
 
     public ServerStoredInfo()
     {
