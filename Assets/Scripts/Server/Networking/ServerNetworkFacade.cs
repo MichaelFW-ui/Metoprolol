@@ -134,70 +134,19 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         });
     }
 
-    public void SetLi(ulong clientId, bool on)
+    public void SetToggle(ulong clientId, ToggleType type, bool on)
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
         {
-            serverCore.SetLi(pid, on);
+            serverCore.Auth.SetToggle(pid, type, on);
         }
     }
 
-    public bool GetLi(ulong clientId)
+    public bool GetToggle(ulong clientId, ToggleType type)
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
         {
-            return serverCore.GetLi(pid);
-        }
-        return false;
-    }
-
-    public void SetHu(ulong clientId, bool on)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            serverCore.SetHu(pid, on);
-        }
-    }
-
-    public bool GetHu(ulong clientId)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            return serverCore.GetHu(pid);
-        }
-        return false;
-    }
-
-    public void SetMing(ulong clientId, bool on)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            serverCore.SetMing(pid, on);
-        }
-    }
-
-    public bool GetMing(ulong clientId)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            return serverCore.GetMing(pid);
-        }
-        return false;
-    }
-
-    public void SetQie(ulong clientId, bool on)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            serverCore.SetQie(pid, on);
-        }
-    }
-
-    public bool GetQie(ulong clientId)
-    {
-        if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
-        {
-            return serverCore.GetQie(pid);
+            return serverCore.Auth.GetToggle(pid, type);
         }
         return false;
     }
@@ -284,13 +233,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         router.Register(new RoomLeaveHandler(this, transport));
         router.Register(new MjaiActionHandler(this));
         router.Register(new MjaiSyncHandler(this, transport));
-        router.Register(new LiSetHandler(this));
-        router.Register(new LiGetHandler(this, transport));
-        router.Register(new HuSetHandler(this));
-        router.Register(new HuGetHandler(this, transport));
-        router.Register(new MingSetHandler(this));
-        router.Register(new MingGetHandler(this, transport));
-        router.Register(new QieSetHandler(this));
-        router.Register(new QieGetHandler(this, transport));
+        router.Register(new ToggleSetHandler(this));
+        router.Register(new ToggleGetHandler(this, transport));
     }
 }

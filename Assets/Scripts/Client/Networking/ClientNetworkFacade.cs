@@ -113,47 +113,16 @@ public class ClientNetworkFacade : MonoBehaviour, IClientNetworkHandler
         return (true, "OK");
     }
 
-    public void SetHu(bool on)
+    public void SetToggle(ToggleType type, bool on)
     {
-        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.HuSet, JToken.FromObject(new ToggleDto { On = on }));
+        var dto = new ToggleDto { Type = type, On = on };
+        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.ToggleSet, JToken.FromObject(dto));
     }
 
-    public async Task<bool> GetHuAsync(CancellationToken ct = default)
+    public async Task<bool> GetToggleAsync(ToggleType type, CancellationToken ct = default)
     {
-        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.HuGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
-        return ok && resp != null && resp.On;
-    }
-
-    public void SetLi(bool on)
-    {
-        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.LiSet, JToken.FromObject(new ToggleDto { On = on }));
-    }
-
-    public async Task<bool> GetLiAsync(CancellationToken ct = default)
-    {
-        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.LiGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
-        return ok && resp != null && resp.On;
-    }
-
-    public void SetMing(bool on)
-    {
-        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.MingSet, JToken.FromObject(new ToggleDto { On = on }));
-    }
-
-    public async Task<bool> GetMingAsync(CancellationToken ct = default)
-    {
-        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.MingGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
-        return ok && resp != null && resp.On;
-    }
-
-    public void SetQie(bool on)
-    {
-        ClientTransportHost.Instance.SendEventToServer(RoutesDefs.InGame.QieSet, JToken.FromObject(new ToggleDto { On = on }));
-    }
-
-    public async Task<bool> GetQieAsync(CancellationToken ct = default)
-    {
-        var (ok, resp, _) = await Api.RequestAsync<EmptyReq, ToggleDto>(RoutesDefs.InGame.QieGet, new EmptyReq(), TimeSpan.FromSeconds(5), ct);
+        var req = new ToggleDto { Type = type };
+        var (ok, resp, _) = await Api.RequestAsync<ToggleDto, ToggleDto>(RoutesDefs.InGame.ToggleGet, req, TimeSpan.FromSeconds(5), ct);
         return ok && resp != null && resp.On;
     }
 
