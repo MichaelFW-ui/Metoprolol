@@ -288,6 +288,12 @@ public class PlayerState
         return (actor + 4 - playerId) % 4;
     }
 
+
+    /// <summary>
+    /// 这是检验来自**玩家**的Reaction的。来自系统的，不需要Valid.
+    /// </summary>
+    /// <param name="ev"></param>
+    /// <returns></returns>
     public bool ValidateReaction(MjaiEvent ev)
     {
         try
@@ -300,6 +306,18 @@ public class PlayerState
 
             switch (ev.Type)
             {
+                // 出牌时不能返回None
+                case MjaiEvent.EventTypes.None:
+                    return !lastCans.canDiscard;
+
+                // 反了你了
+                case MjaiEvent.EventTypes.StartGame:
+                case MjaiEvent.EventTypes.StartKyoku:
+                case MjaiEvent.EventTypes.EndGame:
+                case MjaiEvent.EventTypes.EndKyoku:
+                case MjaiEvent.EventTypes.ReachAccepted:
+                    return false;
+                
                 case MjaiEvent.EventTypes.Ryukyoku:
                     return lastCans.canRyukyoku;
 
@@ -990,6 +1008,12 @@ public class PlayerState
         }
     } // end of Ankan
 
+/// <summary>
+/// 由于客户端可以连发Mjai了，建议立直的时候连发Reach和Discard.
+/// 或者在MatchCore里面写ReachPending，如果收到了Reach而且ReachPending，则把前端选中的牌打出，Discard.
+/// 都能解决这个问题。
+/// </summary>
+/// <param name="e"></param>
     public void Reach(MjaiEvent e)
     {
         var ev = (ReachEvent)e;

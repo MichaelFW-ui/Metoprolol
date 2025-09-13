@@ -23,7 +23,9 @@ public class Game
     public bool KyokuStarted;
     public bool Ended;
     public bool InRenchan;
-    public BoardState Board;
+    public BoardState _boardState;
+    // public Board _board;
+
     public MjaiEvent[] LastReactions = new MjaiEvent[4];
 
     public List<MjaiEvent> Poll(MjaiEvent[] reactions, out bool[] actionCandidate)
@@ -44,14 +46,14 @@ public class Game
                 return new List<MjaiEvent>();
             }
 
-            var nextBoard = new Board();
+            var nextBoard = new Board((byte)Kyoku, (byte)Honba, (byte)Kyotaku, Scores);
             nextBoard.InitFromSeed(Seed.Item1, Seed.Item2);
-            Board = nextBoard.IntoState();
+            _boardState = nextBoard.IntoState();
             KyokuStarted = true;
         }
 
-        var pollResult = Board.Poll(reactions, out actionCandidate);
-        var responses = Board.GetPendingResponses();
+        var pollResult = _boardState.Poll(reactions, out actionCandidate);
+        var responses = _boardState.GetPendingResponses();
 
         // TODO 必须处理responses
 
@@ -66,10 +68,10 @@ public class Game
                 KyokuStarted = false;
                 InRenchan = false;
 
-                var kyokuResult = Board.EndResult();
+                var kyokuResult = _boardState.EndResult();
                 Kyotaku = kyokuResult.kyotakuLeft;
                 Scores = kyokuResult.scores;
-                GameLog.Add(Board.TakeLog());
+                GameLog.Add(_boardState.TakeLog());
 
                 if (Scores.Any(s => s < 0))
                 {

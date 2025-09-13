@@ -10,6 +10,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -22,6 +23,7 @@ public struct AgariPoint
     public int Ron;
     public int TsumoOya;
     public int TsumoKo;
+
 
     public static AgariPoint Calc(bool isOya, int fu, int han)
     {
@@ -92,5 +94,29 @@ public struct AgariPoint
     public int TsumoTotal(bool isOya)
     {
         return isOya ? TsumoKo * 3 : TsumoKo * 2 + TsumoOya;
+    }
+
+    public void PaoCount(int paoYakumanCount, out AgariPoint normalPoint, out int paoRon)
+    {
+        if (this.TsumoOya != 0)
+        {
+            normalPoint = new AgariPoint
+            {
+                Ron = this.Ron - 32000 * paoYakumanCount,
+                TsumoKo = this.TsumoKo - 8000 * paoYakumanCount,
+                TsumoOya = this.TsumoOya - 16000 * paoYakumanCount
+            };
+            paoRon = 32000 * paoYakumanCount;
+        }
+        else
+        {
+            normalPoint = new AgariPoint
+            {
+                Ron = this.Ron - 48000 * paoYakumanCount,
+                TsumoKo = this.TsumoKo - 16000 * paoYakumanCount,
+                TsumoOya = 0
+            };
+            paoRon = 48000 * paoYakumanCount;
+        }
     }
 }

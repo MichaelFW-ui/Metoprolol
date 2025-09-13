@@ -19,8 +19,12 @@ public class Board
     public List<Tile> doraIndicators = new();       // 宝牌指示牌
     public List<Tile> uraIndicators = new();        // 立直时额外翻开的指示牌
 
-    public Board()
+    public Board(byte kyoku, byte honba, byte kyotaku, int[] scores)
     {
+        this.kyoku = kyoku;
+        this.honba = honba;
+        this.kyotaku = kyotaku;
+        this.scores = (int[])scores.Clone();
         for (int i = 0; i < 4; i++)
             haipai[i] = new List<Tile>(13);
     }
