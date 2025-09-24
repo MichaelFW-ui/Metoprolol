@@ -42,20 +42,20 @@ public sealed class KawaLineView : MonoBehaviour
         Rebuild();
     }
 
-    public bool AddTile(Tile tile, bool riichi)
+    public TileView AddTile(Tile tile, bool riichi)
     {
-        if (count >= slots.Count) return false;
+        if (count >= slots.Count) return null;
         var tv = slots[count];
-        if (!tv) return false;
+        if (!tv) return null;
 
         tv.gameObject.SetActive(true);
-        tv.SetCode(tile.ToString()); // ← 按你的接口
+        tv.SetCode(tile.ToString());
         tv.transform.localEulerAngles = riichi ? riichiEuler : verticalEuler;
 
         riichiFlags.Add(riichi);
         count++;
         Rebuild();
-        return true;
+        return tv;
     }
 
     public bool TakeLastTile()

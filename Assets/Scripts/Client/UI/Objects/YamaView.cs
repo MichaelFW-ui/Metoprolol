@@ -9,7 +9,7 @@ class YamaView : MonoBehaviour, IYamaView
     [SerializeField] private bool gameStart = false;
 
     // 座位编号（逆时针）：0=自己, 1=下家, 2=对家, 3=上家
-    [SerializeField] private int oyaFrom = 0;
+    [SerializeField] public int oyaFrom = 0;
 
     private const int TilesTotal = 136;
     private const int StacksPerSide = 17;
