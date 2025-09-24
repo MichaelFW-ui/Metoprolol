@@ -107,7 +107,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void TsumoTile(int playerIdUIDomain, Tile tile)
+    public void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
@@ -118,11 +118,11 @@ public class TableView : MonoBehaviour, ITableView
         // 为指定玩家添加摸牌
         if (playerTehaiViews[playerIdUIDomain] != null)
         {
-            playerTehaiViews[playerIdUIDomain].SetTsumoTile(tile);
+            playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, tehai+tile, true);
         }
     }
 
-    public void Dahai(int playerIdUIDomain, Tile tile, bool riichi)
+    public void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
@@ -260,7 +260,7 @@ public class TableView : MonoBehaviour, ITableView
         foreach (var tehaiView in playerTehaiViews)
         {
             if (tehaiView != null)
-                tehaiView.ClearAll();
+                tehaiView.ResetAll();
         }
         
         // 清空所有牌河
@@ -292,6 +292,11 @@ public class TableView : MonoBehaviour, ITableView
     
 
     public void SetTehai(int playerIdUIDomain, Tehai tehai)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    void ITableView.DahaiTehai(int playerIdUIDomain, bool tsumoGiri)
     {
         throw new System.NotImplementedException();
     }

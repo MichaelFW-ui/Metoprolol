@@ -3,12 +3,9 @@ using UnityEngine;
 
 public interface IPlayerTehaiView
 {
-    void SetTehai(Tehai tehai);
+    void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo);
 
-    void SetFuuroNum(int num);
+    void DahaiTehai(TehaiUIViewState curState, bool tsumoGiri);
 
-    void SetTsumoTile(Tile tile);
-
-    void ClearAll();
-
+    void ResetAll();
 }
