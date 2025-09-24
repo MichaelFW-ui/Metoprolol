@@ -66,6 +66,8 @@ public class TestTableAnim : MonoBehaviour
             TestTsumoAgari();
         else if (Input.GetKeyDown(KeyCode.Alpha3))
             TestRonAgari();
+        else if (Input.GetKeyDown(KeyCode.Alpha4))
+            TestDahaiRiichi();
     }
 
     private void TestDahai()
@@ -82,6 +84,22 @@ public class TestTableAnim : MonoBehaviour
         }
 
         ((ITableView)tableView).DahaiTehai(playerId, idx, true, false);
+    }
+
+    private void TestDahaiRiichi()
+    {
+        if (!EnsurePlayerRefs()) return;
+
+        PrepareHandWithTsumo();
+        var targetCode = tsumoTileCode;
+        int idx = FindActiveTileIndex(targetCode);
+        if (idx < 0)
+        {
+            Debug.LogWarning("[TestTableAnim] 未找到可用于打牌的手牌索引", this);
+            return;
+        }
+
+        ((ITableView)tableView).DahaiTehai(playerId, idx, true, true);
     }
 
     private void TestTsumoAgari()
