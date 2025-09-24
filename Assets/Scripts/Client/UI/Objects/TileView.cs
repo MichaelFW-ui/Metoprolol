@@ -15,6 +15,7 @@ public class TileView : MonoBehaviour
     [SerializeField] private bool flipped = false;
 
     private MeshRenderer tileMeshRenderer; // 获取 tile 上的 MeshRenderer
+    private string currentCode; // 当前牌面代码
 
     void Awake()
     {
@@ -43,9 +44,21 @@ public class TileView : MonoBehaviour
     public void SetCode(string code)
     {
         if (atlasDB && atlasDB.TryGet(code, out var rect))
+        {
             frontFace.SetRect(rect);
+            currentCode = code; // 保存当前牌面代码
+        }
         else
             Debug.LogWarning($"Unknown tile code: {code}");
+    }
+
+    /// <summary>
+    /// 获取当前牌面代码
+    /// </summary>
+    /// <returns>当前牌面代码，如"1m"、"0p"、"5z"等</returns>
+    public string GetCode()
+    {
+        return currentCode;
     }
 
     /// <summary>

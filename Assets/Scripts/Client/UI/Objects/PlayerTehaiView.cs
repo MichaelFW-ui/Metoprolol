@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 using System;
+using System.Numerics;
+using Vector3 = UnityEngine.Vector3;
 
 // 牌放倒方向枚举
 public enum LayDownDirection
@@ -9,134 +11,177 @@ public enum LayDownDirection
     Backward    // 向后放倒 (z轴+90度)
 }
 
+public enum TehaiUIViewState
+{
+    Normal, //3N+1，最后一张牌不位移。应当确保当前牌间距正确。
+    HasTsumo, // 3N+2，最后一张牌位移。应当确保当前牌间距正确。
+    HasFuuro, // 3N+2，但是最后一张牌不位移。应当确保当前牌间距正确。
+    AfterDahai // 3N+1，但是牌的间距可能不对。需要调整为正确间距之后转为Normal
+}
+// [ExecuteAlways]
 public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 {
     // 存储14张手牌的列表
     [SerializeField] private List<TileView> handTiles = new List<TileView>();
-    [SerializeField] private int TsumoHaiIdx = 13;
-    [SerializeField] private bool useLocalSpace = true;     // 用父物体的本地坐标做判定与位移更稳
-    [SerializeField] private bool activateAllExceptLast = true; // true=只激活前13张；false=全部激活
-    [SerializeField] private float orderEpsilon = 1e-4f;    // 顺序判定的容差
 
-    private TileView GetTsumoHai() => handTiles[TsumoHaiIdx];
+    [SerializeField] private UnityEngine.Vector3 tsumoOffset = new UnityEngine.Vector3(0.0f, 0.0f, -0.03f);
+
+    [SerializeField] private TehaiUIViewState state = TehaiUIViewState.Normal;
+
+    [SerializeField] private float gapOfTiles = 0.06f;
+
+    // 保存摸牌的原始位置，避免重复偏移
+    private Vector3? originalTsumoPosition = null;
+    // 实际手牌长度（可能小于14张）
+    private int actualTileCount = 14;
+
+    private TileView GetTsumoHai()
+    {
+        if (actualTileCount % 3 != 2)
+            throw new Exception("没有TsumoHai的可能性");
+        return handTiles[actualTileCount - 1];
+    }
+
+
 
     void Start()
     {
-        if (handTiles == null || handTiles.Count != 14)
-            throw new Exception($"手牌数量必须是14，当前是 {handTiles?.Count ?? 0}");
+        if (handTiles == null || handTiles.Count < 2)
+            throw new Exception($"手牌数量至少需要2张，当前是 {handTiles?.Count ?? 0}");
 
-        EstimateAndConformLast();
+        // 初始化时调整最后一张牌的位置
+        ConformLast();
     }
 
     void Update()
     {
-        
+        // ConformLast();
     }
 
-    private void EstimateAndConformLast()
+
+    /// <summary>
+    /// 调整实际手牌中最后一张牌的位置
+    /// 根据shouldOffsetLastTile决定是否位移
+    /// true: 应用tsumoOffset偏移
+    /// false: 恢复到原始位置
+    /// </summary>
+    public void ConformLast()
     {
-        // 1) 取坐标（本地或世界）
-        var parent = transform;
-        Vector3[] ps = new Vector3[handTiles.Count];
-        for (int i = 0; i < handTiles.Count; i++)
+        if (actualTileCount < 1)
         {
-            ps[i] = useLocalSpace
-                ? parent.InverseTransformPoint(handTiles[i].transform.position)
-                : handTiles[i].transform.position;
+            Debug.LogWarning("实际手牌数量为0，无需调整");
+            return;
         }
 
-        // 2) 估计主方向（由相邻差分向量求和，再归一化；避免假定X/Y轴）
-        Vector3 dir = EstimateMainDirection(ps);
-        if (dir.sqrMagnitude < 1e-8f)
-            throw new Exception("无法估计手牌排列方向（点过于重合或方向混乱）。");
+        var lastActualTile = handTiles[actualTileCount - 1];
 
-        // 3) 投影并校验单调性
-        float[] s = new float[ps.Length];
-        for (int i = 0; i < ps.Length; i++) s[i] = Vector3.Dot(ps[i], dir);
-
-        for (int i = 0; i < s.Length - 1; i++)
+        // 第一次调用时保存原始位置
+        if (!originalTsumoPosition.HasValue)
         {
-            if (!(s[i + 1] > s[i] + orderEpsilon))
-                throw new Exception($"手牌顺序错误：第 {i}->{i + 1} 张在主方向上未严格递增。");
+            originalTsumoPosition = lastActualTile.transform.position;
         }
 
-        // 4) 以相邻投影差分的“中位数”作为间距
-        float[] gaps = new float[s.Length - 1];
-        for (int i = 0; i < gaps.Length; i++) gaps[i] = Mathf.Max(0f, s[i + 1] - s[i]);
-        float spacing = Median(gaps);
-        if (spacing <= 0f)
-            throw new Exception("无法计算有效的牌间距（投影间距非正）。");
-
-        // 5) 将最后一张沿主方向再平移半个间距
-        //    注意：若使用本地系，需要把方向向量变回世界位移向量
-        Vector3 worldShift = useLocalSpace
-            ? parent.TransformVector(dir * (spacing * 0.5f))
-            : dir * (spacing * 0.5f);
-
-        var last = handTiles[handTiles.Count - 1];
-        last.transform.position += worldShift;
-
-        // 6) 激活控制：除最后一张外全激活
-        if (activateAllExceptLast)
+        // 根据shouldOffsetLastTile决定位置
+        if (state == TehaiUIViewState.HasTsumo)
         {
-            for (int i = 0; i < handTiles.Count - 1; i++) handTiles[i].gameObject.SetActive(true);
-            handTiles[handTiles.Count - 1].gameObject.SetActive(false);
+            // 应用偏移
+            lastActualTile.transform.position = originalTsumoPosition.Value + tsumoOffset;
         }
         else
         {
-            foreach (var t in handTiles) t.gameObject.SetActive(true);
+            // 恢复到原始位置
+            lastActualTile.transform.position = originalTsumoPosition.Value;
         }
+
+        // 激活控制：根据实际手牌长度和设置来决定
+        UpdateTileActivation();
     }
 
-    private static Vector3 EstimateMainDirection(Vector3[] ps)
+    /// <summary>
+    /// 更新牌的激活状态
+    /// 基于actualTileCount来隐藏多余的牌
+    /// </summary>
+    private void UpdateTileActivation()
     {
-        Vector3 acc = Vector3.zero;
-        for (int i = 0; i < ps.Length - 1; i++)
+        for (int i = 0; i < handTiles.Count; i++)
         {
-            var d = ps[i + 1] - ps[i];
-            // 忽略极小差分，避免噪声扰动方向
-            if (d.sqrMagnitude > 1e-8f) acc += d.normalized;
+            handTiles[i].gameObject.SetActive(i < actualTileCount);
         }
-        if (acc.sqrMagnitude < 1e-8f) acc = ps[^1] - ps[0]; // 退化：首尾向量
-        return acc.normalized;
     }
 
-    private static float Median(float[] a)
+    /// <summary>
+    /// 更新实际手牌数量
+    /// </summary>
+    /// <param name="newTileCount">新的实际手牌数量（1-14）</param>
+    public void UpdateTileCount(int newTileCount)
     {
-        if (a.Length == 0) return 0f;
-        var arr = (float[])a.Clone();
-        Array.Sort(arr);
-        int n = arr.Length;
-        return (n % 2 == 1) ? arr[n / 2] : 0.5f * (arr[n / 2 - 1] + arr[n / 2]);
-    }
-
-
-
-    public void SetTehai(Tehai tehai)
-    {
-        var lis = tehai.GetTiles();
-        for (int i = 0; i < lis.Count; ++i)
+        if (newTileCount < 1 || newTileCount > handTiles.Count)
         {
-            handTiles[i].SetCode(lis[i].ToString());
+            Debug.LogWarning($"实际手牌数量必须在1-{handTiles.Count}之间，当前值：{newTileCount}");
+            return;
+        }
+
+        if (newTileCount == actualTileCount)
+        {
+            return; // 没有变化
+        }
+
+        // 手牌数量变化后，需要重置原始位置
+        originalTsumoPosition = null;
+        actualTileCount = newTileCount;
+
+        // 手牌数量变化后，需要重新调整最后一张牌的位置
+        ConformLast();
+    }
+
+
+
+
+
+
+    public void ResetAll()
+    {
+
+    }
+
+    public void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo)
+    {
+        state = curState;
+        if (lastTsumo)
+        {
+            var tsumoHai = tehai.GetTiles()[-1];
+            var restTehai = tehai - tsumoHai;
+            var lis = restTehai.GetTiles();
+            if (lis.Count % 3 != 1)
+            {
+                throw new Exception($"手牌长度必须为模3余1（1,4,7,10,13），当前长度：{lis.Count}");
+            }
+            for (int i = 0; i < lis.Count; ++i)
+            {
+                handTiles[i].SetCode(lis[i].ToString());
+            }
+            UpdateTileCount(lis.Count + 1);
+            handTiles[lis.Count].SetCode(tsumoHai.ToString());
+        }
+        else
+        {
+            var lis = tehai.GetTiles();
+            for (int i = 0; i < lis.Count; ++i)
+            {
+                handTiles[i].SetCode(lis[i].ToString());
+            }
+             UpdateTileCount(lis.Count);
         }
     }
-    public  void SetFuuroNum(int num)
+
+    void DahaiTehaiIdx(int idx)
     {
 
+        throw new NotImplementedException();
     }
 
-    public void SetTsumoTile(Tile tile)
+    void IPlayerTehaiView.DahaiTehai(TehaiUIViewState curState, bool tsumoGiri)
     {
-        var hai = GetTsumoHai();
-        hai.SetActive(true);
-        hai.SetCode(tile.ToString());
+        throw new NotImplementedException();
     }
-
-    public void ClearAll()
-    {
-
-    }
-
-
-
 }

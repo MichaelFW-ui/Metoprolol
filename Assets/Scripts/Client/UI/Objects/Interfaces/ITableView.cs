@@ -18,9 +18,11 @@ public interface ITableView
 
     void RevealDoraIndicator(int idx, Tile tile);
 
-    void TsumoTile(int playerIdUIDomain, Tile tile);
+    void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile);
 
-    void Dahai(int playerIdUIDomain, Tile tile, bool riichi);
+    void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi);
+
+    void DahaiTehai(int playerIdUIDomain, bool tsumoGiri);
 
     void RemoveLastPai(int playerIdUIDomain);
 
