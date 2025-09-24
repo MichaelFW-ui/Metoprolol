@@ -1,8 +1,8 @@
-using System.Collections.Generic;
-using UnityEngine;
 using System;
-using System.Numerics;
-using Vector3 = UnityEngine.Vector3;
+using System.Collections;
+using System.Collections.Generic;
+using Unity.VisualScripting;
+using UnityEngine;
 
 // 牌放倒方向枚举
 public enum LayDownDirection
@@ -13,93 +13,168 @@ public enum LayDownDirection
 
 public enum TehaiUIViewState
 {
-    Normal, //3N+1，最后一张牌不位移。应当确保当前牌间距正确。
-    HasTsumo, // 3N+2，最后一张牌位移。应当确保当前牌间距正确。
-    HasFuuro, // 3N+2，但是最后一张牌不位移。应当确保当前牌间距正确。
-    AfterDahai // 3N+1，但是牌的间距可能不对。需要调整为正确间距之后转为Normal
+    Normal,    // 3N+1，最后一张牌不位移，应当确保间距正确
+    HasTsumo,  // 3N+2，最后一张牌位移，应当确保间距正确
+    HasFuuro,  // 3N+2，但最后一张不位移，应当确保间距正确
+    AfterDahai // 3N+1，但间距可能不对，需要调整为正确间距后转为 Normal
 }
-// [ExecuteAlways]
+
 public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 {
-    // 存储14张手牌的列表
+    [Header("手牌引用")]
     [SerializeField] private List<TileView> handTiles = new List<TileView>();
 
-    [SerializeField] private UnityEngine.Vector3 tsumoOffset = new UnityEngine.Vector3(0.0f, 0.0f, -0.03f);
-
+    [Header("布局参数")]
+    [SerializeField] private Vector3 tsumoOffset = new Vector3(0.0f, 0.0f, -0.03f);
+    [SerializeField] private float gapOfTiles = 0.06f;
     [SerializeField] private TehaiUIViewState state = TehaiUIViewState.Normal;
 
-    [SerializeField] private float gapOfTiles = 0.06f;
+    [Header("动画参数")]
+    [SerializeField] private float adjustDuration = 0.18f;      // 平移动画时长
+    [SerializeField] private float spacingTolerance = 0.0015f;  // 容差
+    [SerializeField]
+    private AnimationCurve adjustEase =
+        AnimationCurve.EaseInOut(0, 0, 1, 1);
 
-    // 保存摸牌的原始位置，避免重复偏移
-    private Vector3? originalTsumoPosition = null;
     // 实际手牌长度（可能小于14张）
     private int actualTileCount = 14;
-
-    private TileView GetTsumoHai()
-    {
-        if (actualTileCount % 3 != 2)
-            throw new Exception("没有TsumoHai的可能性");
-        return handTiles[actualTileCount - 1];
-    }
-
-
 
     void Start()
     {
         if (handTiles == null || handTiles.Count < 2)
             throw new Exception($"手牌数量至少需要2张，当前是 {handTiles?.Count ?? 0}");
 
-        // 初始化时调整最后一张牌的位置
         ConformLast();
     }
 
-    void Update()
-    {
-        // ConformLast();
-    }
-
+    public  List<TileView> GetTileViews() { return handTiles; }
 
     /// <summary>
-    /// 调整实际手牌中最后一张牌的位置
-    /// 根据shouldOffsetLastTile决定是否位移
-    /// true: 应用tsumoOffset偏移
-    /// false: 恢复到原始位置
+    /// 动画式校正布局
+    /// - AfterDahai：检查间距 → 有误则所有牌平移动画到正确位置 → 状态转 Normal
+    /// - 其他状态：只摆正 TsumoHai
     /// </summary>
     public void ConformLast()
     {
-        if (actualTileCount < 1)
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (count == 0) { UpdateTileActivation(); return; }
+
+        Vector3 baseLocal = handTiles[0].transform.localPosition;
+        var targetLocals = BuildTargetLocalPositions(baseLocal, count);
+
+        if (state == TehaiUIViewState.AfterDahai)
         {
-            Debug.LogWarning("实际手牌数量为0，无需调整");
-            return;
+            bool needAdjust = NeedsAdjust(targetLocals, count, spacingTolerance);
+            if (needAdjust)
+            {
+                StopAllCoroutines();
+                StartCoroutine(CoAdjustAll(targetLocals, count, () =>
+                {
+                    state = TehaiUIViewState.Normal;
+                    UpdateTileActivation();
+                }));
+                return;
+            }
+            else
+            {
+                state = TehaiUIViewState.Normal;
+            }
         }
 
-        var lastActualTile = handTiles[actualTileCount - 1];
-
-        // 第一次调用时保存原始位置
-        if (!originalTsumoPosition.HasValue)
+        // 其他状态：直接把最后一张对齐
+        if (count > 0)
         {
-            originalTsumoPosition = lastActualTile.transform.position;
+            int last = count - 1;
+            handTiles[last].transform.localPosition = targetLocals[last];
         }
 
-        // 根据shouldOffsetLastTile决定位置
-        if (state == TehaiUIViewState.HasTsumo)
-        {
-            // 应用偏移
-            lastActualTile.transform.position = originalTsumoPosition.Value + tsumoOffset;
-        }
-        else
-        {
-            // 恢复到原始位置
-            lastActualTile.transform.position = originalTsumoPosition.Value;
-        }
-
-        // 激活控制：根据实际手牌长度和设置来决定
         UpdateTileActivation();
     }
 
     /// <summary>
-    /// 更新牌的激活状态
-    /// 基于actualTileCount来隐藏多余的牌
+    /// 根据 gapOfTiles 计算目标位置（局部坐标），最左边为锚点
+    /// </summary>
+    private Vector3[] BuildTargetLocalPositions(Vector3 baseLocal, int count)
+    {
+        var targets = new Vector3[count];
+        for (int i = 0; i < count; i++)
+        {
+            targets[i] = baseLocal + new Vector3(0f, 0f, -gapOfTiles * i);
+        }
+
+        if (state == TehaiUIViewState.HasTsumo && count > 0)
+        {
+            int last = count - 1;
+            targets[last] += tsumoOffset;
+        }
+
+        return targets;
+    }
+
+    /// <summary>
+    /// 判断当前牌位置是否与目标差距大于容差
+    /// </summary>
+    private bool NeedsAdjust(Vector3[] targets, int count, float tol)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var cur = handTiles[i].transform.localPosition;
+            if ((cur - targets[i]).sqrMagnitude > tol * tol)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 平移动画，把所有牌从当前位置插值到目标位置
+    /// </summary>
+    private IEnumerator CoAdjustAll(Vector3[] targets, int count, Action onDone)
+    {
+        var starts = new Vector3[count];
+        for (int i = 0; i < count; i++)
+            starts[i] = handTiles[i].transform.localPosition;
+
+        float t = 0f, dur = Mathf.Max(0.0001f, adjustDuration);
+        while (t < 1f)
+        {
+            t += Time.deltaTime / dur;
+            float u = adjustEase.Evaluate(Mathf.Clamp01(t));
+
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 p = Vector3.Lerp(starts[i], targets[i], u);
+                handTiles[i].transform.localPosition = p;
+            }
+            yield return null;
+        }
+
+        // 强制终点对齐
+        for (int i = 0; i < count; i++)
+            handTiles[i].transform.localPosition = targets[i];
+
+        onDone?.Invoke();
+    }
+
+    /// <summary>
+    /// 更新手牌数量
+    /// </summary>
+    public void UpdateTileCount(int newTileCount)
+    {
+        if (newTileCount < 1 || newTileCount > handTiles.Count)
+        {
+            Debug.LogWarning($"实际手牌数量必须在1-{handTiles.Count}之间，当前值：{newTileCount}");
+            return;
+        }
+        if (newTileCount == actualTileCount) return;
+
+        actualTileCount = newTileCount;
+        ConformLast();
+    }
+
+    /// <summary>
+    /// 控制哪些牌显示
     /// </summary>
     private void UpdateTileActivation()
     {
@@ -109,57 +184,23 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         }
     }
 
-    /// <summary>
-    /// 更新实际手牌数量
-    /// </summary>
-    /// <param name="newTileCount">新的实际手牌数量（1-14）</param>
-    public void UpdateTileCount(int newTileCount)
-    {
-        if (newTileCount < 1 || newTileCount > handTiles.Count)
-        {
-            Debug.LogWarning($"实际手牌数量必须在1-{handTiles.Count}之间，当前值：{newTileCount}");
-            return;
-        }
-
-        if (newTileCount == actualTileCount)
-        {
-            return; // 没有变化
-        }
-
-        // 手牌数量变化后，需要重置原始位置
-        originalTsumoPosition = null;
-        actualTileCount = newTileCount;
-
-        // 手牌数量变化后，需要重新调整最后一张牌的位置
-        ConformLast();
-    }
-
-
-
-
-
-
-    public void ResetAll()
-    {
-
-    }
+    // 接口方法
+    public void ResetAll() { }
 
     public void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo)
     {
         state = curState;
         if (lastTsumo)
         {
-            var tsumoHai = tehai.GetTiles()[-1];
+            var tsumoHai = tehai.GetTiles()[tehai.GetTiles().Count - 1];
             var restTehai = tehai - tsumoHai;
             var lis = restTehai.GetTiles();
             if (lis.Count % 3 != 1)
-            {
-                throw new Exception($"手牌长度必须为模3余1（1,4,7,10,13），当前长度：{lis.Count}");
-            }
+                throw new Exception($"手牌长度必须为模3余1，当前长度：{lis.Count}");
+
             for (int i = 0; i < lis.Count; ++i)
-            {
                 handTiles[i].SetCode(lis[i].ToString());
-            }
+
             UpdateTileCount(lis.Count + 1);
             handTiles[lis.Count].SetCode(tsumoHai.ToString());
         }
@@ -167,21 +208,63 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         {
             var lis = tehai.GetTiles();
             for (int i = 0; i < lis.Count; ++i)
-            {
                 handTiles[i].SetCode(lis[i].ToString());
-            }
-             UpdateTileCount(lis.Count);
+            UpdateTileCount(lis.Count);
         }
     }
-
-    void DahaiTehaiIdx(int idx)
+    /// <summary>
+    /// 打出手牌（按索引）:
+    /// - 直接把 idx 对应的 TileView 移动到第15张位置（超出手牌范围）
+    /// - handTiles 顺序调整，把这张放到末尾
+    /// - actualTileCount -= 1
+    /// - 不触发 ConformLast，由外部在合适时机统一调用
+    /// </summary>
+    public void DahaiTehaiIdx(int idx)
     {
+        // 边界检查
+        if (handTiles == null || handTiles.Count == 0) return;
 
-        throw new NotImplementedException();
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (count <= 0) return;
+
+        if (idx < 0 || idx >= count)
+        {
+            Debug.LogWarning($"DahaiTehaiIdx: idx 越界 (idx={idx}, count={count})");
+            return;
+        }
+
+        // 1) 取出要打出的牌
+        TileView target = handTiles[idx];
+
+        // 2) 把这张牌移到末尾（逻辑顺序上挪出去）
+        handTiles.RemoveAt(idx);
+        handTiles.Insert(handTiles.Count, target); // 放在列表最后（第15张位置）
+        target.SetActive(false);
+
+        // 3) 计算第15张位置并移动
+        Vector3 baseLocal = handTiles[0].transform.localPosition;
+        Vector3 outPos = baseLocal + new Vector3(0f, 0f, -gapOfTiles * count);
+        target.transform.localPosition = outPos;
+
+        // 4) 更新实际数量（少一张）
+        actualTileCount = count - 1;
+
+        // 5) 更新激活状态（前 actualTileCount 张仍然可见）
+        UpdateTileActivation();
+
+        // 状态切换为 AfterDahai（等外部 ConformLast）
+        state = TehaiUIViewState.AfterDahai;
     }
 
     void IPlayerTehaiView.DahaiTehai(TehaiUIViewState curState, bool tsumoGiri)
     {
         throw new NotImplementedException();
     }
+
+    // 仅供测试脚本调用，实际逻辑还是用 SetTehai 设置状态
+    public void SetStateForTest(TehaiUIViewState newState)
+    {
+        state = newState;
+    }
+
 }
