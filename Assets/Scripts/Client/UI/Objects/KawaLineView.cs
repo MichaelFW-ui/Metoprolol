@@ -15,7 +15,7 @@ public sealed class KawaLineView : MonoBehaviour
 
     [Header("Rotations (local)")]
     [SerializeField] private Vector3 verticalEuler = Vector3.zero;       // 竖
-    [SerializeField] private Vector3 riichiEuler  = new Vector3(0,0,90); // 横（可按你模型调成 -90）
+    [SerializeField] private Vector3 riichiEuler  = new Vector3(0,90,0); // 横（可按你模型调成 -90）
 
     [Header("Editor Fallback")]
     [SerializeField] private float fallbackWidth = 0.03f;
