@@ -28,6 +28,8 @@ public interface ITableView
 
     void AddFuuro(int playerIdUIDomain, Fuuro fuuroTranslated);
 
+    void ClearMelds(int playerIdUIDomain);
+
     void SetTehai(int playerIdUIDomain, Tehai tehai);
 
     // void TehaiLayDownAnim(int playerIdUIDomain, LayDownDirection direction);
