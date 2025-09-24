@@ -165,15 +165,16 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"AddFuuro: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
-        
+
         if (meldStripLayouts[playerIdUIDomain] != null)
         {
             // 将Fuuro转换为对应的类型和字符串表示
             FuuroType fuuroType = ConvertFuuroType(fuuroTranslated, playerIdUIDomain);
             string fuuroString = ConvertFuuroToString(fuuroTranslated, playerIdUIDomain);
-            
+
             // 添加到副露区域
             meldStripLayouts[playerIdUIDomain].AddFuuro(fuuroType, fuuroString);
+            
         }
     }
     
@@ -321,6 +322,27 @@ public class TableView : MonoBehaviour, ITableView
         if (view == null)
             Debug.LogWarning($"[TableView] KawaViews[{playerIdUIDomain}] 未配置");
         return view;
+    }
+
+    public void ClearMelds(int playerIdUIDomain)
+    {
+        var strip = GetMeldStrip(playerIdUIDomain);
+        if (strip == null) return;
+        strip.ClearAll();
+    }
+
+    public MeldStripLayout3D GetMeldStrip(int playerIdUIDomain)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= meldStripLayouts.Length)
+        {
+            Debug.LogWarning($"[TableView] GetMeldStrip 收到非法玩家索引 {playerIdUIDomain}");
+            return null;
+        }
+
+        var strip = meldStripLayouts[playerIdUIDomain];
+        if (strip == null)
+            Debug.LogWarning($"[TableView] MeldStripLayouts[{playerIdUIDomain}] 未配置");
+        return strip;
     }
 
     private static void ResetRotatorPivot(TehaiRotator rotator)

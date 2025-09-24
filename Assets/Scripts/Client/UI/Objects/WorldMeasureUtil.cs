@@ -39,6 +39,14 @@ public static class WorldMeasureUtil
         return length;
     }
 
+    public static float ProjectBoundsLength(Bounds bounds, Vector3 dirWorld)
+    {
+        if (dirWorld.sqrMagnitude < 1e-8f) return 0f;
+        dirWorld.Normalize();
+        Vector3 ad = new Vector3(Mathf.Abs(dirWorld.x), Mathf.Abs(dirWorld.y), Mathf.Abs(dirWorld.z));
+        return 2f * Vector3.Dot(ad, bounds.extents);
+    }
+
     /// <summary>
     /// 取整体包围盒中心（世界坐标），便于调试/对齐。
     /// </summary>

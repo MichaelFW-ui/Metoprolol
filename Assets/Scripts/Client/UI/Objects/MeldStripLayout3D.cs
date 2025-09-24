@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
-using System.Linq;
+
 public enum FuuroType
 {
     PonLeft, PonMiddle, PonRight,
@@ -10,12 +10,12 @@ public enum FuuroType
 public enum StripAlign3D { Start, Center, End }
 public enum EdgeAnchor { Center, LeftEdge, RightEdge }
 
-public enum AxisSource { LocalAxisOfSelf, LocalAxisOfTransform, WorldVector }
 public enum LocalAxis { X, Y, Z }
 
 [ExecuteAlways]
 public sealed class MeldStripLayout3D : MonoBehaviour, IMeldStripLayout3D
-{[Header("Fuuro Prefabs")]
+{
+    [Header("Fuuro Prefabs")]
     public GameObject fuuroPonLeftPrefab;
     public GameObject fuuroPonMiddlePrefab;
     public GameObject fuuroPonRightPrefab;
@@ -23,17 +23,10 @@ public sealed class MeldStripLayout3D : MonoBehaviour, IMeldStripLayout3D
     public GameObject fuuroMinKanMiddlePrefab;
     public GameObject fuuroMinKanRightPrefab;
     public GameObject fuuroAnkanPrefab;
-    [Header("Axis Source")]
-    public AxisSource axisSource = AxisSource.LocalAxisOfSelf;
 
-    [Tooltip("当来源是本对象/参考对象的本地轴时，选哪个轴")]
+    [Header("Axis Settings")]
+    [Tooltip("沿哪个本地轴排列副露")]
     public LocalAxis localAxis = LocalAxis.X;
-
-    [Tooltip("当来源是 LocalAxisOfTransform 时，从该 Transform 取本地轴")]
-    public Transform axisFromTransform;
-
-    [Tooltip("当来源是 WorldVector 时，使用此世界向量（会自动归一化）")]
-    public Vector3 worldAxis = new Vector3(1, 0, 0);
 
     [Tooltip("反向（把轴取反）")]
     public bool reverse = false;
@@ -47,19 +40,25 @@ public sealed class MeldStripLayout3D : MonoBehaviour, IMeldStripLayout3D
     [Header("Rebuild")]
     public bool autoRebuild = true;
 
-     [Header("Runtime Control")]
+    [Header("Runtime Control")]
     [Tooltip("进入 Play 时是否清空当前子物体（仅保留代码创建的副露）")]
     public bool clearChildrenOnPlay = true;
 
 
     readonly List<MeldView3D> _melds = new();
 
-    void OnEnable() { if (autoRebuild) Rebuild(); }
+    void OnEnable()
+    {
+        if (autoRebuild) Rebuild();
+    }
 #if UNITY_EDITOR
-    void OnValidate() { if (autoRebuild) Rebuild(); }
+    void OnValidate()
+    {
+        if (autoRebuild) Rebuild();
+    }
 #endif
 
-void Start()
+    void Start()
     {
         if (Application.isPlaying && clearChildrenOnPlay)
         {
@@ -121,7 +120,8 @@ void Start()
     public void RemoveAt(int index)
     {
         if (index < 0 || index >= transform.childCount) return;
-        Destroy(transform.GetChild(index).gameObject);
+        var to_rm = _melds[index];
+        Destroy(to_rm.gameObject);
         Rebuild();
     }
 
@@ -191,40 +191,20 @@ void Start()
 
     Vector3 GetAxisWorld()
     {
-        Vector3 dir;
-        switch (axisSource)
+        Vector3 dir = localAxis switch
         {
-            case AxisSource.LocalAxisOfSelf:
-                dir = localAxis switch
-                {
-                    LocalAxis.X => transform.right,
-                    LocalAxis.Y => transform.up,
-                    _           => transform.forward
-                };
-                break;
-
-            case AxisSource.LocalAxisOfTransform:
-                if (axisFromTransform)
-                {
-                    dir = localAxis switch
-                    {
-                        LocalAxis.X => axisFromTransform.right,
-                        LocalAxis.Y => axisFromTransform.up,
-                        _           => axisFromTransform.forward
-                    };
-                }
-                else dir = Vector3.right; // 兜底
-                break;
-
-            case AxisSource.WorldVector:
-            default:
-                dir = worldAxis;
-                break;
-        }
+            LocalAxis.X => transform.right,
+            LocalAxis.Y => transform.up,
+            _ => transform.forward
+        };
         if (reverse) dir = -dir;
-        return dir.sqrMagnitude < 1e-8f ? Vector3.right : dir.normalized;
+        return dir.sqrMagnitude < 1e-8f ? transform.right : dir.normalized;
     }
 
+    void Update()
+    {
+        // Rebuild();
+    }
     public void Rebuild()
     {
         // 收集
@@ -238,7 +218,7 @@ void Start()
         if (_melds.Count == 0) return;
 
         // 方向
-        Vector3 axis = GetAxisWorld();      // ← 任意来源，随旋转变化
+        Vector3 axis = GetAxisWorld();      // ← 使用自身局部轴映射的世界向量
         Vector3 up = transform.up;          // yOffset 用父物体的“上”
 
         // 量宽
@@ -247,7 +227,20 @@ void Start()
         float totalWidth = 0f;
         for (int i = 0; i < n; i++)
         {
-            widths[i] = Mathf.Max(0f, WorldMeasureUtil.MeasureLengthAlongDir(_melds[i].transform, axis));
+            if (WorldMeasureUtil.TryGetMergedBounds(_melds[i].transform, out var bounds))
+            {
+                float width = WorldMeasureUtil.ProjectBoundsLength(bounds, axis);
+                if (width < 1e-4f)
+                {
+                    float fallback = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+                    width = Mathf.Max(width, fallback);
+                }
+                widths[i] = Mathf.Max(0f, width);
+            }
+            else
+            {
+                widths[i] = 0f;
+            }
             totalWidth += widths[i];
         }
         if (n > 1) totalWidth += (n - 1) * meldSpacing;
@@ -255,18 +248,18 @@ void Start()
         // 整行起点
         float start = align switch
         {
-            StripAlign3D.Start  => 0f,
+            StripAlign3D.Start => 0f,
             StripAlign3D.Center => -0.5f * totalWidth,
-            StripAlign3D.End    => -totalWidth,
+            StripAlign3D.End => -totalWidth,
             _ => 0f
         };
 
         // 单个副露锚点
         System.Func<float, float> anchorOffset = w => anchor switch
         {
-            EdgeAnchor.Center   => 0.5f * w,
+            EdgeAnchor.Center => 0.5f * w,
             EdgeAnchor.LeftEdge => 0f,
-            EdgeAnchor.RightEdge=> 1.0f * w,
+            EdgeAnchor.RightEdge => 1.0f * w,
             _ => 0.5f * w
         };
 
