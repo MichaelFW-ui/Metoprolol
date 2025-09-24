@@ -1,5 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
+using System.Collections;
+using UnityEngine.Events;
 
 public class TableView : MonoBehaviour, ITableView
 {
@@ -15,6 +17,19 @@ public class TableView : MonoBehaviour, ITableView
     [Header("副露区域 (4个玩家)")]
     [SerializeField] private MeldStripLayout3D[] meldStripLayouts = new MeldStripLayout3D[4];
     
+    [SerializeField] public DahaiAnimController anim;   // 拖 AnimCoordinator
+
+
+    [Header("事件")]
+    [SerializeField] private UnityEvent<int> onPlayerTsumoAgariCompleted = new UnityEvent<int>();
+    [SerializeField] private UnityEvent<int> onPlayerRonAgariCompleted = new UnityEvent<int>();
+
+    private readonly Coroutine[] agariCoroutines = new Coroutine[4];
+    private const float TsumoLayDownDelay = 0.5f;
+
+    public UnityEvent<int> PlayerTsumoAgariCompleted => onPlayerTsumoAgariCompleted;
+    public UnityEvent<int> PlayerRonAgariCompleted => onPlayerRonAgariCompleted;
+
     private int currentOya = 0;  // 庄家位置
     private int currentDice = 0; // 骰子点数
     
@@ -28,12 +43,16 @@ public class TableView : MonoBehaviour, ITableView
         {
             if (playerTehaiViews[i] == null)
                 Debug.LogError($"TableView: PlayerTehaiViews[{i}] 未设置！");
-                
+
             if (kawaViews[i] == null)
                 Debug.LogError($"TableView: KawaViews[{i}] 未设置！");
-                
+
             if (meldStripLayouts[i] == null)
                 Debug.LogError($"TableView: MeldStripLayouts[{i}] 未设置！");
+
+            var rotator = playerTehaiViews[i]?.GetRotator();
+            if (rotator == null)
+                Debug.LogWarning($"TableView: PlayerTehaiViews[{i}] 未配置 TehaiRotator，摸牌/和牌演出将无法播放");
         }
     }
     
@@ -46,6 +65,7 @@ public class TableView : MonoBehaviour, ITableView
         }
         
         currentOya = oya;
+        yamaView.oyaFrom = oya;
         // 可以在这里添加UI更新逻辑，比如标记庄家位置
     }
     
@@ -59,25 +79,12 @@ public class TableView : MonoBehaviour, ITableView
         
         currentDice = dice;
         
-        // 调用YamaView来初始化山牌布局
-        if (yamaView != null)
-        {
-            // 假设YamaView有一个方法可以设置当前庄家位置
-            // 这里可能需要修改YamaView来支持设置庄家
-            // yamaView.SendMessage("SimulateDiceAt", dice);
-        }
+        
     }
     
     public void YamaDrawInitialTiles()
     {
-        // 初始发牌：每个玩家13张牌
-        if (yamaView != null)
-        {
-            for (int i = 0; i < 13 * 4 + 1; i++)
-            {
-                yamaView.DrawNormal();
-            }
-        }
+       yamaView.SimulateDiceAt(currentDice); 
     }
     
     public void YamaDrawOneTile()
@@ -114,26 +121,27 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"TsumoTile: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
-        
+
         // 为指定玩家添加摸牌
         if (playerTehaiViews[playerIdUIDomain] != null)
         {
-            playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, tehai+tile, true);
+            playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, tehai + tile, true);
+            playerTehaiViews[playerIdUIDomain].ConformLast();
         }
     }
 
-    public void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi)
-    {
-        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
-        {
-            Debug.LogError($"Dahai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
-            return;
-        }
+    // public void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi)
+    // {
+    //     if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
+    //     {
+    //         Debug.LogError($"Dahai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
+    //         return;
+    //     }
 
-        var tv = kawaViews[playerIdUIDomain];
-        tv.AddTile(tile, riichi);
+    //     var tv = kawaViews[playerIdUIDomain];
+    //     tv.AddTile(tile, riichi);
         
-    }
+    // }
     
     public void RemoveLastPai(int playerIdUIDomain)
     {
@@ -169,10 +177,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
     
-    public void TehaiLayDownAnim(int playerId, LayDownDirection direction)
-    {
-    }
-    
+   
     // 辅助方法：将Fuuro转换为FuuroType
     private FuuroType ConvertFuuroType(Fuuro fuuroTranslated, int currentPlayerIdUIDomain)
     {
@@ -290,14 +295,313 @@ public class TableView : MonoBehaviour, ITableView
         return currentDice;
     }
     
+    public PlayerTehaiView GetPlayerTehaiView(int playerIdUIDomain)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] GetPlayerTehaiView 收到非法玩家索引 {playerIdUIDomain}");
+            return null;
+        }
+
+        var view = playerTehaiViews[playerIdUIDomain];
+        if (view == null)
+            Debug.LogWarning($"[TableView] PlayerTehaiViews[{playerIdUIDomain}] 未配置");
+        return view;
+    }
+
+    public KawaView GetKawaView(int playerIdUIDomain)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= kawaViews.Length)
+        {
+            Debug.LogWarning($"[TableView] GetKawaView 收到非法玩家索引 {playerIdUIDomain}");
+            return null;
+        }
+
+        var view = kawaViews[playerIdUIDomain];
+        if (view == null)
+            Debug.LogWarning($"[TableView] KawaViews[{playerIdUIDomain}] 未配置");
+        return view;
+    }
+
+    private static void ResetRotatorPivot(TehaiRotator rotator)
+    {
+        if (rotator == null) return;
+        if (rotator.rotFront != null)
+            rotator.rotFront.localRotation = Quaternion.identity;
+        if (rotator.rotBack != null)
+            rotator.rotBack.localRotation = Quaternion.identity;
+    }
+
+    private IEnumerator CoPlayerTsumoAgari(int playerIdUIDomain, TehaiRotator rotator, int tsumoIndex)
+    {
+        if (rotator == null) yield break;
+
+        float rotateDuration = Mathf.Max(0f, rotator.rotateDuration);
+        if (tsumoIndex < 0) tsumoIndex = 0;
+
+        ResetRotatorPivot(rotator);
+        rotator.RotateRange(tsumoIndex, tsumoIndex, LayDownDirection.Forward);
+        if (rotateDuration > 0f)
+            yield return new WaitForSeconds(rotateDuration);
+        else
+            yield return null;
+
+        yield return new WaitForSeconds(TsumoLayDownDelay);
+
+        if (tsumoIndex > 0)
+        {
+            ResetRotatorPivot(rotator);
+            rotator.RotateRange(0, tsumoIndex - 1, LayDownDirection.Forward);
+            if (rotateDuration > 0f)
+                yield return new WaitForSeconds(rotateDuration);
+            else
+                yield return null;
+        }
+
+        onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
+        agariCoroutines[playerIdUIDomain] = null;
+    }
+
+    private IEnumerator CoPlayerRonAgari(int playerIdUIDomain, TehaiRotator rotator, int startIndex, int endIndex)
+    {
+        if (rotator == null) yield break;
+        if (startIndex > endIndex)
+        {
+            onPlayerRonAgariCompleted?.Invoke(playerIdUIDomain);
+            agariCoroutines[playerIdUIDomain] = null;
+            yield break;
+        }
+
+        ResetRotatorPivot(rotator);
+        rotator.RotateRange(startIndex, endIndex, LayDownDirection.Forward);
+
+        float rotateDuration = Mathf.Max(0f, rotator.rotateDuration);
+        if (rotateDuration > 0f)
+            yield return new WaitForSeconds(rotateDuration);
+        else
+            yield return null;
+
+        onPlayerRonAgariCompleted?.Invoke(playerIdUIDomain);
+        agariCoroutines[playerIdUIDomain] = null;
+    }
+
 
     public void SetTehai(int playerIdUIDomain, Tehai tehai)
     {
-        throw new System.NotImplementedException();
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] SetTehai 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        Tehai finalTehai = tehai ?? new Tehai();
+        tehaiView.SetTehai(TehaiUIViewState.Normal, finalTehai, false);
+        tehaiView.ConformLast();
     }
 
-    void ITableView.DahaiTehai(int playerIdUIDomain, bool tsumoGiri)
+    void ITableView.DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi)
     {
-        throw new System.NotImplementedException();
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] DahaiTehai 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        var handTiles = tehaiView.GetTileViews();
+        if (handTiles == null || idx < 0 || idx >= handTiles.Count)
+        {
+            Debug.LogWarning($"[TableView] DahaiTehai idx 越界 (idx={idx})");
+            return;
+        }
+
+        var startTile = handTiles[idx];
+        if (startTile == null)
+        {
+            Debug.LogWarning($"[TableView] DahaiTehai 找不到手牌 TileView (idx={idx})");
+            return;
+        }
+
+        string tileCode = startTile.GetCode();
+        Tile tile = null;
+        if (!string.IsNullOrEmpty(tileCode))
+        {
+            try
+            {
+                tile = new Tile(tileCode);
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError($"[TableView] 无法解析手牌牌面 {tileCode}: {ex.Message}");
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"[TableView] 起始 TileView 缺少牌面编码，跳过牌河展示");
+        }
+
+        KawaView kawaView = (playerIdUIDomain >= 0 && playerIdUIDomain < kawaViews.Length) ? kawaViews[playerIdUIDomain] : null;
+        TileView kawaTile = null;
+        if (kawaView == null)
+        {
+            Debug.LogWarning($"[TableView] KawaView[{playerIdUIDomain}] 未配置");
+        }
+        else if (tile != null)
+        {
+            kawaTile = kawaView.AddTile(tile, riichi);
+            if (kawaTile != null)
+            {
+                kawaTile.gameObject.SetActive(false);
+            }
+            else
+            {
+                Debug.LogWarning($"[TableView] 牌河已满或返回空 TileView，无法播放动画");
+            }
+        }
+
+        void CompleteAnimation()
+        {
+            if (kawaTile != null)
+                kawaTile.gameObject.SetActive(true);
+            tehaiView.ConformLast();
+        }
+
+        if (anim != null && kawaTile != null)
+        {
+            anim.Play(startTile, kawaTile.transform, CompleteAnimation);
+            tehaiView.DahaiTehaiIdx(idx);
+        }
+        else
+        {
+            if (anim == null)
+                Debug.LogWarning("[TableView] DahaiAnimController 未配置，直接更新状态");
+            tehaiView.DahaiTehaiIdx(idx);
+            startTile.SetActive(false);
+            CompleteAnimation();
+        }
+    }
+
+    void ITableView.PlayerTsumoAgari(int playerIdUIDomain, Tehai tehai, Tile tile)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] PlayerTsumoAgari 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        Tehai baseTehai = tehai ?? new Tehai();
+        if (tile == null)
+        {
+            Debug.LogWarning("[TableView] PlayerTsumoAgari 缺少 tsumo Tile，直接展示手牌");
+            tehaiView.SetTehai(TehaiUIViewState.Normal, baseTehai, false);
+            tehaiView.ConformLast();
+            onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        Tehai tehaiWithTsumo = baseTehai + tile;
+
+        tehaiView.SetTehai(TehaiUIViewState.HasTsumo, tehaiWithTsumo, true);
+        tehaiView.ConformLast();
+
+        var tileViews = tehaiView.GetTileViews();
+        if (tileViews == null || tileViews.Count == 0)
+        {
+            Debug.LogWarning("[TableView] PlayerTsumoAgari 无可用 TileView");
+            onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        int tsumoIndex = baseTehai.GetTiles().Count;
+        tsumoIndex = Mathf.Clamp(tsumoIndex, 0, tileViews.Count - 1);
+
+        TehaiRotator rotator = tehaiView.GetRotator();
+        if (rotator == null)
+        {
+            Debug.LogWarning($"[TableView] Player {playerIdUIDomain} 缺少 TehaiRotator，无法播放和牌动画");
+            onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        if (agariCoroutines[playerIdUIDomain] != null)
+        {
+            StopCoroutine(agariCoroutines[playerIdUIDomain]);
+            agariCoroutines[playerIdUIDomain] = null;
+        }
+
+        agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerTsumoAgari(playerIdUIDomain, rotator, tsumoIndex));
+    }
+
+    void ITableView.PlayerRonAgari(int playerIdUIDomain, Tehai tehai)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] PlayerRonAgari 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        Tehai finalTehai = tehai ?? new Tehai();
+        tehaiView.SetTehai(TehaiUIViewState.Normal, finalTehai, false);
+        tehaiView.ConformLast();
+
+        var tileViews = tehaiView.GetTileViews();
+        if (tileViews == null || tileViews.Count == 0)
+        {
+            onPlayerRonAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        int handCount = finalTehai.GetTiles().Count;
+        handCount = Mathf.Clamp(handCount, 0, tileViews.Count);
+        int endIndex = handCount > 0 ? handCount - 1 : -1;
+
+        var rotator = tehaiView.GetRotator();
+        if (rotator == null)
+        {
+            Debug.LogWarning($"[TableView] Player {playerIdUIDomain} 缺少 TehaiRotator，无法播放荣和动画");
+            onPlayerRonAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        if (agariCoroutines[playerIdUIDomain] != null)
+        {
+            StopCoroutine(agariCoroutines[playerIdUIDomain]);
+            agariCoroutines[playerIdUIDomain] = null;
+        }
+
+        if (endIndex < 0)
+        {
+            onPlayerRonAgariCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRonAgari(playerIdUIDomain, rotator, 0, endIndex));
     }
 }

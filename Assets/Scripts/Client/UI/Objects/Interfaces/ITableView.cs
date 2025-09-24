@@ -20,9 +20,9 @@ public interface ITableView
 
     void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile);
 
-    void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi);
+    // void DahaiYama(int playerIdUIDomain, Tile tile, bool riichi);
 
-    void DahaiTehai(int playerIdUIDomain, bool tsumoGiri);
+    void DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi);
 
     void RemoveLastPai(int playerIdUIDomain);
 
@@ -30,5 +30,8 @@ public interface ITableView
 
     void SetTehai(int playerIdUIDomain, Tehai tehai);
 
-    void TehaiLayDownAnim(int playerIdUIDomain, LayDownDirection direction);
+    // void TehaiLayDownAnim(int playerIdUIDomain, LayDownDirection direction);
+
+    void PlayerTsumoAgari(int playerIdUIDomain, Tehai tehai, Tile tile);
+    void PlayerRonAgari(int playerIdUIDomain, Tehai tehai);
 }

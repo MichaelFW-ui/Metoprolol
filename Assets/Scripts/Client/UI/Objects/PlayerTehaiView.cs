@@ -25,9 +25,11 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     [SerializeField] private List<TileView> handTiles = new List<TileView>();
 
     [Header("布局参数")]
-    [SerializeField] private Vector3 tsumoOffset = new Vector3(0.0f, 0.0f, -0.03f);
-    [SerializeField] private float gapOfTiles = 0.06f;
+    [SerializeField] private Vector3 tsumoOffset = new Vector3(0.0f, 0.0f, -0.02f);
+    [SerializeField] private float gapOfTiles = 0.042f;
     [SerializeField] private TehaiUIViewState state = TehaiUIViewState.Normal;
+
+    [SerializeField] private TehaiRotator tehaiRotator;
 
     [Header("动画参数")]
     [SerializeField] private float adjustDuration = 0.18f;      // 平移动画时长
@@ -38,6 +40,62 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
 
     // 实际手牌长度（可能小于14张）
     private int actualTileCount = 14;
+    private bool snapshotCaptured = false;
+    private Vector3 initialFirstTileLocalPos;
+    private Quaternion[] initialLocalRotations;
+
+    void Awake()
+    {
+        if (tehaiRotator == null)
+            tehaiRotator = GetComponentInChildren<TehaiRotator>(true);
+        if (tehaiRotator != null && tehaiRotator.tehaiView == null)
+            tehaiRotator.tehaiView = this;
+
+        CaptureInitialSnapshot();
+    }
+
+
+    public TehaiRotator GetRotator()
+    {
+        if (tehaiRotator == null)
+            tehaiRotator = GetComponentInChildren<TehaiRotator>(true);
+        if (tehaiRotator != null && tehaiRotator.tehaiView == null)
+            tehaiRotator.tehaiView = this;
+        return tehaiRotator;
+    }
+
+    private void CaptureInitialSnapshot()
+    {
+        if (snapshotCaptured) return;
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        TileView anchor = null;
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            if (handTiles[i]) { anchor = handTiles[i]; break; }
+        }
+
+        initialFirstTileLocalPos = anchor ? anchor.transform.localPosition : Vector3.zero;
+
+        initialLocalRotations = new Quaternion[handTiles.Count];
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tv = handTiles[i];
+            initialLocalRotations[i] = tv ? tv.transform.localRotation : Quaternion.identity;
+        }
+
+        snapshotCaptured = true;
+    }
+
+    private void ResetRotatorPivots()
+    {
+        var rotator = GetRotator();
+        if (rotator == null) return;
+        if (rotator.rotFront != null)
+            rotator.rotFront.localRotation = Quaternion.identity;
+        if (rotator.rotBack != null)
+            rotator.rotBack.localRotation = Quaternion.identity;
+    }
 
     void Start()
     {
@@ -185,7 +243,42 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     }
 
     // 接口方法
-    public void ResetAll() { }
+    public void ResetAll()
+    {
+        CaptureInitialSnapshot();
+        StopAllCoroutines();
+        state = TehaiUIViewState.Normal;
+        ResetRotatorPivots();
+
+        if (handTiles == null || handTiles.Count == 0)
+        {
+            actualTileCount = 0;
+            return;
+        }
+
+        actualTileCount = handTiles.Count;
+
+        Vector3 baseLocal = initialFirstTileLocalPos;
+        if (!snapshotCaptured)
+        {
+            var anchor = handTiles[0];
+            baseLocal = anchor ? anchor.transform.localPosition : Vector3.zero;
+        }
+
+        var targets = BuildTargetLocalPositions(baseLocal, handTiles.Count);
+
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tv = handTiles[i];
+            if (!tv) continue;
+            tv.transform.localPosition = targets[i];
+            if (initialLocalRotations != null && i < initialLocalRotations.Length)
+                tv.transform.localRotation = initialLocalRotations[i];
+            tv.gameObject.SetActive(true);
+        }
+
+        UpdateTileActivation();
+    }
 
     public void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo)
     {

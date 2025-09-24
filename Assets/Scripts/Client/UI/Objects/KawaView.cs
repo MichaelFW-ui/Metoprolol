@@ -18,18 +18,19 @@ public class KawaView : MonoBehaviour, IKawaView
             if (ln) ln.ClearAll();
     }
 
-    public void AddTile(Tile tile, bool riichi)
+    public TileView AddTile(Tile tile, bool riichi)
     {
         foreach (var ln in lines)
         {
             if (!ln) continue;
             if (ln.Count < ln.Capacity)
             {
-                ln.AddTile(tile, riichi);
-                return;
+                var tileView = ln.AddTile(tile, riichi);
+                if (tileView != null) return tileView;
             }
         }
         Debug.LogWarning("[KawaView] Kawa is full (30).");
+        return null;
     }
 
     public void TakeLastTile()
