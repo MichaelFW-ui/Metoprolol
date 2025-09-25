@@ -11,7 +11,7 @@ im = Image.open(src_path).convert("RGBA")
 arr = np.array(im)
 
 # 设定“接近白色”的阈值（0-255）。阈值越小，越严格。
-threshold = 230
+threshold = 240
 # 生成mask：R/G/B 都大于阈值的像素视为“白色区域”
 rgb = arr[..., :3]
 mask = (rgb >= threshold).all(axis=-1)

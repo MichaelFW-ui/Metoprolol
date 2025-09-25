@@ -34,8 +34,8 @@ public class TileView : MonoBehaviour
     }
     void Start()
     {
-        if (atlasDB && atlasDB.atlasTexture && frontFace)
-            frontFace.SetAtlas(atlasDB.atlasTexture); // 可选：默认材质已设置则可不需要
+        // if (atlasDB && atlasDB.atlasTexture && frontFace)
+        //     frontFace.SetAtlas(atlasDB.atlasTexture); // 可选：默认材质已设置则可不需要
     }
 
     /// <summary>
