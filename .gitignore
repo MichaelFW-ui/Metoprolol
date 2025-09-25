@@ -48,3 +48,7 @@ UserSettings/
 *.log
 *.vs/
 *.userprefs
+
+# 非常大的文件
+Assets/Japanese_Street/*
+Assets/Scenes/Day_Showcase/*
