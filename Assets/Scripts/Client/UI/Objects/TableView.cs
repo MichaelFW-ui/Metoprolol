@@ -166,14 +166,30 @@ public class TableView : MonoBehaviour, ITableView
             return;
         }
 
-        if (meldStripLayouts[playerIdUIDomain] != null)
+        var layout = meldStripLayouts[playerIdUIDomain];
+        if (layout != null)
         {
+            int fuuroCount = 0;
+            foreach (Transform child in layout.transform)
+            {
+                if (child.gameObject.activeSelf)
+                {
+                    fuuroCount++;
+                }
+            }
+
+            if (fuuroCount >= 4)
+            {
+                Debug.LogWarning($"AddFuuro: 玩家{playerIdUIDomain}已拥有4个副露，忽略添加。");
+                return;
+            }
+
             // 将Fuuro转换为对应的类型和字符串表示
             FuuroType fuuroType = ConvertFuuroType(fuuroTranslated, playerIdUIDomain);
             string fuuroString = ConvertFuuroToString(fuuroTranslated, playerIdUIDomain);
 
             // 添加到副露区域
-            meldStripLayouts[playerIdUIDomain].AddFuuro(fuuroType, fuuroString);
+            layout.AddFuuro(fuuroType, fuuroString);
             
         }
     }
