@@ -16,6 +16,9 @@ public class TableView : MonoBehaviour, ITableView
     
     [Header("副露区域 (4个玩家)")]
     [SerializeField] private MeldStripLayout3D[] meldStripLayouts = new MeldStripLayout3D[4];
+
+    [Header("Others")]
+    [SerializeField] private BoardHudRenderer boardHud;
     
     [SerializeField] public DahaiAnimController anim;   // 拖 AnimCoordinator
 
