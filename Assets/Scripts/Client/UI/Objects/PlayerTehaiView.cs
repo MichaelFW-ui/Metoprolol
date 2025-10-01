@@ -43,6 +43,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     private bool snapshotCaptured = false;
     private Vector3 initialFirstTileLocalPos;
     private Quaternion[] initialLocalRotations;
+    private Coroutine initialRevealRoutine;
 
     void Awake()
     {
@@ -358,6 +359,57 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     public void SetStateForTest(TehaiUIViewState newState)
     {
         state = newState;
+    }
+
+    public void InitialHandWithDrawAnim()
+    {
+        if (initialRevealRoutine != null)
+        {
+            StopCoroutine(initialRevealRoutine);
+            initialRevealRoutine = null;
+        }
+
+        initialRevealRoutine = StartCoroutine(CoInitialHandReveal());
+    }
+
+    private IEnumerator CoInitialHandReveal()
+    {
+        if (handTiles == null || handTiles.Count == 0)
+            yield break;
+
+        int maxReveal = Mathf.Min(handTiles.Count, 13);
+
+        for (int i = 0; i < maxReveal; i++)
+        {
+            if (handTiles[i])
+                handTiles[i].gameObject.SetActive(false);
+        }
+
+        actualTileCount = 0;
+        UpdateTileActivation();
+
+        int[] batches = { 4, 4, 4, 1 };
+        int revealIndex = 0;
+
+        foreach (var batch in batches)
+        {
+            for (int i = 0; i < batch && revealIndex < maxReveal; i++)
+            {
+                var tile = handTiles[revealIndex++];
+                if (tile)
+                    tile.gameObject.SetActive(true);
+            }
+
+            actualTileCount = Mathf.Min(revealIndex, maxReveal);
+            UpdateTileActivation();
+
+            if (revealIndex >= maxReveal)
+                break;
+
+            yield return new WaitForSeconds(0.25f);
+        }
+
+        initialRevealRoutine = null;
     }
 
 }

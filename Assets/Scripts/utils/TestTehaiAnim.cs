@@ -19,6 +19,11 @@ public class TestTehaiAnim : MonoBehaviour
     void Start()
     {
         ResetHand();
+        if (tehaiView != null)
+        {
+            tehaiView.InitialHandWithDrawAnim();
+            Debug.Log("[Init] PlayerTehaiView 执行 4-4-4-1 发牌动画");
+        }
     }
 
     void Update()
