@@ -178,6 +178,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = n;
         InitializeGapFromTileWidth();
         state = DetermineState(actualTileCount, lastIsTsumo);
+        ToggleInteractables(false, actualTileCount);
 
         Vector2 basePos = GetFirstAnchoredPos();
         switch (state)
@@ -197,6 +198,8 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         ApplyTargetsInstant(targets, actualTileCount);
         UpdateTileActivation();
+        ReinitializeInteractables(actualTileCount);
+        ToggleInteractables(true, actualTileCount);
     }
 
     /// <summary>
@@ -238,6 +241,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         // 前 actualTileCount 张保持显示
         UpdateTileActivation();
+        ToggleInteractables(false, actualTileCount);
 
         // 标记状态（需整体归位）
         state = TehaiUIViewState.AfterDahai;
@@ -295,6 +299,8 @@ public class PlayerTehaiUIView : MonoBehaviour
         int currentCount = count;
         Vector2 basePos = GetFirstAnchoredPos();
 
+        ToggleInteractables(false, currentCount);
+
         for (int idx = matchedIndices.Count - 1; idx >= 0; idx--)
         {
             int removeIndex = matchedIndices[idx];
@@ -317,6 +323,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = currentCount;
         StopAllCoroutines();
         UpdateTileActivation();
+        ReinitializeInteractables(currentCount);
         state = TehaiUIViewState.AfterDahai;
     }
 
@@ -365,17 +372,22 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         bool animateNormal = state == TehaiUIViewState.Normal && NeedsAdjust(targets, count, spacingTolerance);
         StopAllCoroutines();
+        ToggleInteractables(false, count);
         if (animateNormal)
         {
             StartCoroutine(CoAdjustAll(targets, count, () =>
             {
                 UpdateTileActivation();
+                ReinitializeInteractables(count);
+                ToggleInteractables(true, count);
             }));
         }
         else
         {
             ApplyTargetsInstant(targets, count);
             UpdateTileActivation();
+            ReinitializeInteractables(count);
+            ToggleInteractables(true, count);
         }
     }
 
@@ -386,10 +398,12 @@ public class PlayerTehaiUIView : MonoBehaviour
     {
         StopAllCoroutines();
         state = TehaiUIViewState.Normal;
+        ToggleInteractables(false, actualTileCount);
 
         if (!snapshotCaptured || handTiles == null || handTiles.Count == 0)
         {
             actualTileCount = 0;
+            ToggleInteractables(false, 0);
             return;
         }
 
@@ -405,6 +419,8 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         actualTileCount = n;
         UpdateTileActivation();
+        ReinitializeInteractables(n);
+        ToggleInteractables(true, n);
     }
 
     // ————————— 私有工具 —————————
@@ -477,6 +493,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 /// <param name="count"></param>
     private void HandleAfterDahai(Vector2 basePos, int count)
     {
+        ToggleInteractables(false, count);
         InsertLastTileByTileOrder(count);
         var targets = BuildLinearAnchoredPositions(basePos, count);
 
@@ -484,10 +501,13 @@ public class PlayerTehaiUIView : MonoBehaviour
         if (needAdjust)
         {
             StopAllCoroutines();
+            ToggleInteractables(false, count);
             StartCoroutine(CoAdjustAll(targets, count, () =>
             {
                 state = TehaiUIViewState.Normal;
                 UpdateTileActivation();
+                ReinitializeInteractables(count);
+                ToggleInteractables(true, count);
             }));
         }
         else
@@ -496,6 +516,8 @@ public class PlayerTehaiUIView : MonoBehaviour
             state = TehaiUIViewState.Normal;
             ApplyTargetsInstant(targets, count);
             UpdateTileActivation();
+            ReinitializeInteractables(count);
+            ToggleInteractables(true, count);
         }
     }
 
@@ -623,6 +645,32 @@ public class PlayerTehaiUIView : MonoBehaviour
         return TehaiUIViewState.Normal;
     }
 
+    private void ReinitializeInteractables(int count)
+    {
+        if (handTiles == null || count <= 0) return;
+        count = Mathf.Clamp(count, 0, handTiles.Count);
+        for (int i = 0; i < count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            interactable?.Reinitialize();
+        }
+    }
+
+    private void ToggleInteractables(bool enable, int count)
+    {
+        if (handTiles == null || count <= 0) return;
+        count = Mathf.Clamp(count, 0, handTiles.Count);
+        for (int i = 0; i < count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            interactable?.SetInteractable(enable);
+        }
+    }
+
     private void UpdateTileActivation()
     {
         for (int i = 0; i < handTiles.Count; i++)
@@ -663,6 +711,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = 0;
         UpdateTileActivation();
         InitializeGapFromTileWidth();
+        ToggleInteractables(false, limit);
 
         Vector2 basePos = GetFirstAnchoredPos();
         int[] batches = { 4, 4, 4, 1 };
@@ -678,6 +727,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 
             var targets = BuildLinearAnchoredPositions(basePos, actualTileCount);
             ApplyTargetsInstant(targets, actualTileCount);
+            ReinitializeInteractables(actualTileCount);
 
             revealCount = targetReveal;
             if (revealCount >= 13)
@@ -690,6 +740,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = Mathf.Min(13, limit);
         UpdateTileActivation();
         state = TehaiUIViewState.Normal;
+        ReinitializeInteractables(actualTileCount);
 
         // 稍作停顿再触发排序动画
         yield return null;
