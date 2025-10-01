@@ -1,0 +1,700 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+// —— 方向与状态枚举（保持与你的风格一致）——
+// public enum TehaiUIViewState
+// {
+//     Normal,    // 3N+1，最后一张不位移
+//     HasTsumo,  // 3N+2，最后一张与前一张保持一小段间距（不远）
+//     HasFuuro,  // 3N+2，但最后一张不位移（副露后）
+//     AfterDahai // 3N+1，但间距可能不对，需要整体动画归位→Normal
+// }
+
+/// <summary>
+/// PlayerTehaiUIView —— 基于 TileImage（RawImage）的手牌大类（UI 版）
+/// 功能：读取手牌、支持自摸偏移、打牌、打牌后整体归位动画。
+/// 用法：
+/// 1) 在 Canvas 下摆好若干个子物体（14~15个），每个子物体挂 TileImage（你前面写的那个）
+/// 2) 把这些 TileImage 按从左到右顺序拖到 handTiles 列表
+/// 3) 调用 SetHand(List<string> codes, bool lastIsTsumo) 初始化；
+///    调用 DiscardAt(int idx) 打牌；必要时调用 ConformLast() 做整体归位
+/// </summary>
+public class PlayerTehaiUIView : MonoBehaviour
+{
+    [Header("手牌引用（从左到右） / Hand Tile Items (Left→Right)")]
+    [SerializeField] private List<TileImage> handTiles = new List<TileImage>();
+
+    [Header("布局参数 / Layout")]
+    [Tooltip("手牌布局的基准锚点（Inspector 指定）")]
+    [SerializeField] private RectTransform layoutAnchor;
+
+    [Tooltip("相邻两张牌的水平间距（UI 单位，建议 px）")]
+    [SerializeField] private float gapOfTilesX = 42f;
+
+    [Tooltip("自摸牌相对上一张的额外偏移（不远）")]
+    [SerializeField] private float tsumoOffsetX = 18f;
+
+    [Tooltip("当前 UI 状态")]
+    [SerializeField] private TehaiUIViewState state = TehaiUIViewState.Normal;
+
+    [Header("动画参数 / Animation")]
+    [SerializeField] private float adjustDuration = 0.18f;      // 归位动画时长
+    [SerializeField] private float spacingTolerance = 0.75f;    // 容差（UI 单位）
+    [SerializeField] private AnimationCurve adjustEase =        // 动画曲线
+        AnimationCurve.EaseInOut(0, 0, 1, 1);
+    [SerializeField] private float initialDrawStepDelay = 0.25f; // 发牌阶段每批延迟
+
+    [Header("调试只读 / Debug-Only")]
+    [SerializeField] private int actualTileCount = 13;          // 实际显示张数
+    [SerializeField] private bool snapshotCaptured = false;
+    [SerializeField] private Vector2 initialFirstAnchoredPos;
+
+    private Coroutine initialDrawRoutine;
+
+    // ————————— 生命周期 —————————
+
+    void Awake()
+    {
+        CaptureInitialSnapshot();
+    }
+
+    void Start()
+    {
+        if (handTiles == null || handTiles.Count < 2)
+            throw new Exception($"手牌数量至少需要 2 张，当前是 {handTiles?.Count ?? 0}");
+        ConformLast();
+    }
+
+    // ————————— 公共 API —————————
+
+    /// <summary>获取内部 TileImage 列表（从左到右）</summary>
+    public List<TileImage> GetTileImages() => handTiles;
+
+    /// <summary>
+    /// 设置手牌（读取手牌）
+    /// codes：按从左到右的 code 列表（如 "1m", "5p", "7z"...）
+    /// lastIsTsumo：最后一张是否为自摸牌（是则稍微偏移）
+    /// </summary>
+    public void SetHand(List<string> codes, bool lastIsTsumo)
+    {
+        StopAllCoroutines();
+        if (codes == null) { ClearAll(); return; }
+
+        // 渲染 code
+        int n = Mathf.Min(codes.Count, handTiles.Count);
+        for (int i = 0; i < n; i++)
+        {
+            if (handTiles[i] != null)
+            {
+                handTiles[i].gameObject.SetActive(true);
+                handTiles[i].SetCode(codes[i]);
+            }
+        }
+        // 多余的隐藏
+        for (int i = n; i < handTiles.Count; i++)
+            if (handTiles[i] != null) handTiles[i].gameObject.SetActive(false);
+
+        actualTileCount = n;
+        InitializeGapFromTileWidth();
+        state = DetermineState(actualTileCount, lastIsTsumo);
+        ConformLast();
+    }
+
+    /// <summary>
+    /// 基于当前 UI 已有的手牌，追加一张自摸牌并刷新布局
+    /// </summary>
+    public void SetTsumoWithoutHand(string tsumoCode)
+    {
+        if (string.IsNullOrWhiteSpace(tsumoCode))
+        {
+            Debug.LogWarning("SetTsumoWithoutHand: tsumoCode 为空");
+            return;
+        }
+
+        var codes = new List<string>();
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles?.Count ?? 0);
+        for (int i = 0; i < count; i++)
+        {
+            var tileImage = handTiles[i];
+            if (tileImage == null) continue;
+            if (!string.IsNullOrEmpty(tileImage.code))
+            {
+                codes.Add(tileImage.code);
+            }
+            else if (tileImage.tile != null)
+            {
+                codes.Add(tileImage.tile.ToString());
+            }
+        }
+
+        codes.Add(tsumoCode);
+        SetHand(codes, true);
+    }
+
+    /// <summary>
+    /// 以抓牌动画方式初始化 13 张手牌：4+4+4+1 批次亮牌，最后执行排序动画
+    /// </summary>
+    public void InitialHandWithDrawAnim(List<string> codes)
+    {
+        if (codes == null || codes.Count < 13)
+        {
+            Debug.LogWarning("InitialHandWithDrawAnim: 需要至少 13 张牌");
+            return;
+        }
+
+        StopAllCoroutines();
+        if (initialDrawRoutine != null)
+        {
+            StopCoroutine(initialDrawRoutine);
+            initialDrawRoutine = null;
+        }
+
+        initialDrawRoutine = StartCoroutine(CoInitialHandWithDrawAnim(codes));
+    }
+
+    /// <summary>
+    /// 直接设置手牌并即时排布（无动画）
+    /// </summary>
+    public void SetHandNoAnim(List<string> codes, bool lastIsTsumo)
+    {
+        StopAllCoroutines();
+        if (codes == null) { ClearAll(); return; }
+
+        int n = Mathf.Min(codes.Count, handTiles.Count);
+        for (int i = 0; i < n; i++)
+        {
+            if (handTiles[i] != null)
+            {
+                handTiles[i].gameObject.SetActive(true);
+                handTiles[i].SetCode(codes[i]);
+            }
+        }
+        for (int i = n; i < handTiles.Count; i++)
+            if (handTiles[i] != null) handTiles[i].gameObject.SetActive(false);
+
+        actualTileCount = n;
+        InitializeGapFromTileWidth();
+        state = DetermineState(actualTileCount, lastIsTsumo);
+
+        Vector2 basePos = GetFirstAnchoredPos();
+        switch (state)
+        {
+            case TehaiUIViewState.Normal:
+                SortHandTilesByTile(actualTileCount);
+                break;
+            case TehaiUIViewState.HasTsumo:
+                break;
+            case TehaiUIViewState.HasFuuro:
+                break;
+        }
+
+        var targets = BuildLinearAnchoredPositions(basePos, actualTileCount);
+        if (state == TehaiUIViewState.HasTsumo && actualTileCount > 0)
+            ApplyTsumoOffset(targets, actualTileCount - 1);
+
+        ApplyTargetsInstant(targets, actualTileCount);
+        UpdateTileActivation();
+    }
+
+    /// <summary>
+    /// 按索引打出一张牌：
+    /// - handTiles 中把 idx 的元素移到末尾（逻辑 15 号位）并隐藏
+    /// - 实际数量 -1
+    /// - 标记状态为 AfterDahai（等待整体归位）
+    /// </summary>
+    public void DiscardAt(int idx)
+    {
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (count <= 0) return;
+        if (idx < 0 || idx >= count)
+        {
+            Debug.LogWarning($"DiscardAt: idx 越界 (idx={idx}, count={count})");
+            return;
+        }
+
+        // 取我要打出的 UI 元素
+        TileImage target = handTiles[idx];
+
+        // 从列表中移出并插到末尾（逻辑第 15 个）
+        handTiles.RemoveAt(idx);
+        handTiles.Insert(handTiles.Count, target);
+
+        // 计算“第 15 位”的临时位置（在当前基准右侧一个间距）
+        Vector2 basePos = GetFirstAnchoredPos();
+        Vector2 outPos = basePos + new Vector2(gapOfTilesX * count, 0f);
+
+        // 放到“场外位”（末尾）并隐藏
+        var rt = (RectTransform)target.transform;
+        rt.anchoredPosition = outPos;
+        target.gameObject.SetActive(false);
+
+        // 实际张数 -1
+        actualTileCount = count - 1;
+
+        // 前 actualTileCount 张保持显示
+        UpdateTileActivation();
+
+        // 标记状态（需整体归位）
+        state = TehaiUIViewState.AfterDahai;
+    }
+
+    /// <summary>
+    /// 批量移除用于副露的牌：
+    /// - 根据传入的牌列表，在当前手牌中逐一匹配 TileImage
+    /// - 找到的牌移至末尾（逻辑场外位）并隐藏
+    /// - 实际数量减少相应数量，状态切换为 AfterDahai
+    /// </summary>
+    public void FuuroAt(List<Tile> tiles)
+    {
+        if (tiles == null || tiles.Count == 0) return;
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (count <= 0) return;
+
+        var matchedIndices = new List<int>();
+        var consumed = new HashSet<int>();
+
+        foreach (var targetTile in tiles)
+        {
+            if (targetTile == null) continue;
+
+            int found = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (consumed.Contains(i)) continue;
+                var tileImage = handTiles[i];
+                var tile = tileImage ? tileImage.tile : null;
+                if (tile != null && tile.Equals(targetTile))
+                {
+                    found = i;
+                    break;
+                }
+            }
+
+            if (found >= 0)
+            {
+                matchedIndices.Add(found);
+                consumed.Add(found);
+            }
+            else
+            {
+                Debug.LogWarning($"FuuroAt: 未找到匹配的牌 {targetTile}。");
+            }
+        }
+
+        if (matchedIndices.Count == 0) return;
+
+        matchedIndices.Sort();
+
+        int currentCount = count;
+        Vector2 basePos = GetFirstAnchoredPos();
+
+        for (int idx = matchedIndices.Count - 1; idx >= 0; idx--)
+        {
+            int removeIndex = matchedIndices[idx];
+            if (removeIndex < 0 || removeIndex >= currentCount) continue;
+
+            TileImage target = handTiles[removeIndex];
+            handTiles.RemoveAt(removeIndex);
+            handTiles.Insert(handTiles.Count, target);
+
+            Vector2 outPos = basePos + new Vector2(gapOfTilesX * currentCount, 0f);
+            var rt = target ? (RectTransform)target.transform : null;
+            if (rt)
+                rt.anchoredPosition = outPos;
+            if (target)
+                target.gameObject.SetActive(false);
+
+            currentCount = Mathf.Max(0, currentCount - 1);
+        }
+
+        actualTileCount = currentCount;
+        StopAllCoroutines();
+        UpdateTileActivation();
+        state = TehaiUIViewState.AfterDahai;
+    }
+
+    /// <summary>
+    /// 整体归位：AfterDahai → 动画把所有牌回到规则间距，最后切回 Normal
+    /// 其他状态则仅把末张对齐目标位（自摸偏移）
+    /// </summary>
+    public void ConformLast()
+    {
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (count == 0)
+        {
+            UpdateTileActivation();
+            return;
+        }
+
+        Vector2 basePos = GetFirstAnchoredPos();
+
+        if (state == TehaiUIViewState.AfterDahai)
+        {
+            HandleAfterDahai(basePos, count);
+            return;
+        }
+
+
+        Vector2[] targets;
+        switch (state)
+        {
+            case TehaiUIViewState.Normal:
+                SortHandTilesByTile(count);
+                targets = BuildLinearAnchoredPositions(basePos, count);
+                break;
+            case TehaiUIViewState.HasTsumo:
+                targets = BuildLinearAnchoredPositions(basePos, count);
+                ApplyTsumoOffset(targets, count - 1);
+                break;
+            case TehaiUIViewState.HasFuuro:
+                targets = BuildLinearAnchoredPositions(basePos, count);
+                break;
+            default:
+                targets = BuildLinearAnchoredPositions(basePos, count);
+                break;
+        }
+
+        bool animateNormal = state == TehaiUIViewState.Normal && NeedsAdjust(targets, count, spacingTolerance);
+        StopAllCoroutines();
+        if (animateNormal)
+        {
+            StartCoroutine(CoAdjustAll(targets, count, () =>
+            {
+                UpdateTileActivation();
+            }));
+        }
+        else
+        {
+            ApplyTargetsInstant(targets, count);
+            UpdateTileActivation();
+        }
+    }
+
+    /// <summary>
+    /// 重置到初始摆放（不清手牌 code，仅复位位置）
+    /// </summary>
+    public void ResetAll()
+    {
+        StopAllCoroutines();
+        state = TehaiUIViewState.Normal;
+
+        if (!snapshotCaptured || handTiles == null || handTiles.Count == 0)
+        {
+            actualTileCount = 0;
+            return;
+        }
+
+        int n = handTiles.Count;
+        var targets = BuildLinearAnchoredPositions(initialFirstAnchoredPos, n);
+        for (int i = 0; i < n; i++)
+        {
+            if (!handTiles[i]) continue;
+            var rt = (RectTransform)handTiles[i].transform;
+            rt.anchoredPosition = targets[i];
+            handTiles[i].gameObject.SetActive(true);
+        }
+
+        actualTileCount = n;
+        UpdateTileActivation();
+    }
+
+    // ————————— 私有工具 —————————
+
+    private void CaptureInitialSnapshot()
+    {
+        if (snapshotCaptured) return;
+        InitializeGapFromTileWidth();
+        if (layoutAnchor)
+        {
+            initialFirstAnchoredPos = layoutAnchor.anchoredPosition;
+        }
+        else
+        {
+            Debug.LogWarning("PlayerTehaiUIView: 未指定 layoutAnchor，将使用 Vector2.zero 作为初始锚点。");
+            initialFirstAnchoredPos = Vector2.zero;
+        }
+
+        snapshotCaptured = true;
+    }
+
+    private void InitializeGapFromTileWidth()
+    {
+        if (handTiles == null) return;
+        foreach (var tileImage in handTiles)
+        {
+            if (!tileImage) continue;
+            float width = tileImage.currentUIWidth;
+            if (width <= 0f && tileImage.transform is RectTransform rt)
+                width = rt.rect.width;
+            if (width > 0f)
+            {
+                gapOfTilesX = width;
+                return;
+            }
+        }
+    }
+
+    private Vector2 GetFirstAnchoredPos()
+    {
+        if (layoutAnchor)
+            return layoutAnchor.anchoredPosition;
+
+        if (handTiles == null || handTiles.Count == 0) return Vector2.zero;
+        var first = handTiles[0] ? (RectTransform)handTiles[0].transform : null;
+        return first ? first.anchoredPosition : Vector2.zero;
+    }
+
+    private Vector2[] BuildLinearAnchoredPositions(Vector2 basePos, int count)
+    {
+        var targets = new Vector2[count];
+        for (int i = 0; i < count; i++)
+            targets[i] = basePos + new Vector2(gapOfTilesX * i, 0f);
+        return targets;
+    }
+
+    private void ApplyTsumoOffset(Vector2[] targets, int index)
+    {
+        if (targets == null || targets.Length == 0) return;
+        if (index < 0 || index >= targets.Length) return;
+        targets[index] += new Vector2(tsumoOffsetX, 0f);
+    }
+
+/// <summary>
+/// 即使是Fuuro造成的牌的减少，也会调用这个函数。因为副露任何多张牌，
+/// 都不会引起顺序的变化。因此这里相当于对最后一张手牌对插入排序，并且保持不变。
+/// 不需要使用Sort函数，这个是不稳定排序。
+/// </summary>
+/// <param name="basePos"></param>
+/// <param name="count"></param>
+    private void HandleAfterDahai(Vector2 basePos, int count)
+    {
+        InsertLastTileByTileOrder(count);
+        var targets = BuildLinearAnchoredPositions(basePos, count);
+
+        bool needAdjust = NeedsAdjust(targets, count, spacingTolerance);
+        if (needAdjust)
+        {
+            StopAllCoroutines();
+            StartCoroutine(CoAdjustAll(targets, count, () =>
+            {
+                state = TehaiUIViewState.Normal;
+                UpdateTileActivation();
+            }));
+        }
+        else
+        {
+            StopAllCoroutines();
+            state = TehaiUIViewState.Normal;
+            ApplyTargetsInstant(targets, count);
+            UpdateTileActivation();
+        }
+    }
+
+    private bool NeedsAdjust(Vector2[] targets, int count, float tol)
+    {
+        float tol2 = tol * tol;
+        for (int i = 0; i < count; i++)
+        {
+            var rt = (RectTransform)handTiles[i].transform;
+            var cur = rt.anchoredPosition;
+            if ((cur - targets[i]).sqrMagnitude > tol2)
+                return true;
+        }
+        return false;
+    }
+
+    private IEnumerator CoAdjustAll(Vector2[] targets, int count, Action onDone)
+    {
+        var starts = new Vector2[count];
+        for (int i = 0; i < count; i++)
+        {
+            var rt = (RectTransform)handTiles[i].transform;
+            starts[i] = rt.anchoredPosition;
+        }
+
+        float t = 0f, dur = Mathf.Max(0.0001f, adjustDuration);
+        while (t < 1f)
+        {
+            t += Time.deltaTime / dur;
+            float u = adjustEase.Evaluate(Mathf.Clamp01(t));
+
+            for (int i = 0; i < count; i++)
+            {
+                var rt = (RectTransform)handTiles[i].transform;
+                Vector2 p = Vector2.LerpUnclamped(starts[i], targets[i], u);
+                rt.anchoredPosition = p;
+            }
+            yield return null;
+        }
+
+        // 强制终点对齐
+        for (int i = 0; i < count; i++)
+        {
+            var rt = (RectTransform)handTiles[i].transform;
+            rt.anchoredPosition = targets[i];
+        }
+
+        onDone?.Invoke();
+    }
+
+    private void ApplyTargetsInstant(Vector2[] targets, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var rt = tile.transform as RectTransform;
+            if (!rt) continue;
+            rt.anchoredPosition = targets[i];
+        }
+    }
+
+    private void SortHandTilesByTile(int count)
+    {
+        if (handTiles == null) return;
+        count = Mathf.Clamp(count, 0, handTiles.Count);
+        if (count <= 1) return;
+
+        var segment = new List<TileImage>(count);
+        for (int i = 0; i < count; i++)
+            segment.Add(handTiles[i]);
+
+        TileImage.SortByTile(segment);
+
+        for (int i = 0; i < count; i++)
+            handTiles[i] = segment[i];
+    }
+
+    private int InsertLastTileByTileOrder(int count)
+    {
+        if (handTiles == null) return -1;
+        count = Mathf.Clamp(count, 0, handTiles.Count);
+        if (count <= 1) return count - 1;
+
+        int lastIndex = count - 1;
+        var lastTileImage = handTiles[lastIndex];
+        var lastTile = lastTileImage ? lastTileImage.tile : null;
+        if (lastTile == null)
+        {
+            SortHandTilesByTile(count);
+            return -1;
+        }
+
+        int insertIndex = lastIndex;
+        for (int i = 0; i < lastIndex; i++)
+        {
+            var candidate = handTiles[i];
+            var candidateTile = candidate ? candidate.tile : null;
+
+            if (candidateTile == null || lastTile.CompareTo(candidateTile) < 0)
+            {
+                insertIndex = i;
+                break;
+            }
+        }
+
+        if (insertIndex == lastIndex)
+            return lastIndex;
+
+        var buffer = handTiles[lastIndex];
+        for (int i = lastIndex; i > insertIndex; i--)
+            handTiles[i] = handTiles[i - 1];
+
+        handTiles[insertIndex] = buffer;
+        return insertIndex;
+    }
+
+    private TehaiUIViewState DetermineState(int tileCount, bool lastIsTsumo)
+    {
+        if (tileCount <= 0) return TehaiUIViewState.Normal;
+
+        if (tileCount % 3 == 2)
+            return lastIsTsumo ? TehaiUIViewState.HasTsumo : TehaiUIViewState.HasFuuro;
+
+        return TehaiUIViewState.Normal;
+    }
+
+    private void UpdateTileActivation()
+    {
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            if (!handTiles[i]) continue;
+            handTiles[i].gameObject.SetActive(i < actualTileCount);
+        }
+    }
+
+    private void ClearAll()
+    {
+        StopAllCoroutines();
+        state = TehaiUIViewState.Normal;
+        actualTileCount = 0;
+        if (handTiles == null) return;
+        foreach (var t in handTiles)
+            if (t) t.gameObject.SetActive(false);
+    }
+
+    private IEnumerator CoInitialHandWithDrawAnim(List<string> codes)
+    {
+        int limit = Mathf.Min(codes.Count, handTiles?.Count ?? 0);
+        if (limit < 13)
+        {
+            Debug.LogWarning("InitialHandWithDrawAnim: handTiles 数量不足以展示 13 张");
+            yield break;
+        }
+
+        // 预设 code 并全部隐藏
+        for (int i = 0; i < limit; i++)
+        {
+            var tileImage = handTiles[i];
+            if (!tileImage) continue;
+            tileImage.SetCode(codes[i]);
+            tileImage.gameObject.SetActive(false);
+        }
+
+        actualTileCount = 0;
+        UpdateTileActivation();
+        InitializeGapFromTileWidth();
+
+        Vector2 basePos = GetFirstAnchoredPos();
+        int[] batches = { 4, 4, 4, 1 };
+        int revealCount = 0;
+
+        foreach (int batchSize in batches)
+        {
+            int targetReveal = Mathf.Min(revealCount + batchSize, 13);
+            if (targetReveal > limit) targetReveal = limit;
+
+            actualTileCount = targetReveal;
+            UpdateTileActivation();
+
+            var targets = BuildLinearAnchoredPositions(basePos, actualTileCount);
+            ApplyTargetsInstant(targets, actualTileCount);
+
+            revealCount = targetReveal;
+            if (revealCount >= 13)
+                break;
+
+            yield return new WaitForSeconds(Mathf.Max(0f, initialDrawStepDelay));
+        }
+        yield return new WaitForSeconds(Mathf.Max(0f, initialDrawStepDelay));
+
+        actualTileCount = Mathf.Min(13, limit);
+        UpdateTileActivation();
+        state = TehaiUIViewState.Normal;
+
+        // 稍作停顿再触发排序动画
+        yield return null;
+
+        initialDrawRoutine = null;
+        ConformLast();
+    }
+}

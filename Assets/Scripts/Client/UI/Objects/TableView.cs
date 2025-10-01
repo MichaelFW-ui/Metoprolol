@@ -622,6 +622,7 @@ public class TableView : MonoBehaviour, ITableView
         int handCount = finalTehai.GetTiles().Count;
         handCount = Mathf.Clamp(handCount, 0, tileViews.Count);
         int endIndex = handCount > 0 ? handCount - 1 : -1;
+        // Debug.Log($"END {endIndex}");
 
         var rotator = tehaiView.GetRotator();
         if (rotator == null)

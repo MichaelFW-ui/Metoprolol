@@ -65,7 +65,7 @@ public class FuuroPon : Fuuro, IEnumerable<Tile>
             case 3: // 上家 - CalledTile放在第一张
                 return $"{CalledTile}{otherTiles[0]}{otherTiles[1]}";
             default: // 不可能的情况
-                throw new ArgumentException("无法碰自己的牌");
+                throw new ArgumentException($"无法碰自己的牌, relativePosition:{relativePosition}");
         }
     }
 
