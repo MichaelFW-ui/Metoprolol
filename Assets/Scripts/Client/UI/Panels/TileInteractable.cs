@@ -30,6 +30,9 @@ public class TileInteractable : MonoBehaviour,
     [Header("是否可交互 / Interactable")]
     public bool interactable = true;
 
+    [Header("规则禁用 / Banned By Rules")]
+    public bool bannedByRules = false;
+
     [Header("事件：点击（回传 code）/ On Click (code)")]
     public UnityEvent<string> onClickCode;
 
@@ -53,12 +56,15 @@ public class TileInteractable : MonoBehaviour,
     private Vector3 baseScale;
     private int originalSiblingIndex;
     private Coroutine animCo;
+    private Color originalColor;
 
     void Awake()
     {
         tileImage = GetComponent<TileImage>();
         rawImage  = GetComponent<RawImage>();
         rt        = GetComponent<RectTransform>();
+        if (rawImage)
+            originalColor = rawImage.color;
 
         Reinitialize();
     }
@@ -71,33 +77,51 @@ public class TileInteractable : MonoBehaviour,
         }
 
         baseAnchoredPos = rt.anchoredPosition;
-        // baseScale = rt.localScale;
-        baseScale = new UnityEngine.Vector3(1.0f, 1.0f, 1.0f);
+        baseScale = rt.localScale;
         originalSiblingIndex = rt.GetSiblingIndex();
 
         if (bringToFront)
             rt.SetSiblingIndex(originalSiblingIndex);
 
-        if (useHighlightTint && rawImage)
-        {
-            rawImage.color = normalTint;
-        }
+        ApplyCurrentTint();
     }
 
     public void SetInteractable(bool value)
     {
         interactable = value;
+        ApplyCurrentTint();
+    }
+
+    public void SetBannedByRules(bool value)
+    {
+        bannedByRules = value;
+        ApplyCurrentTint();
+    }
+
+    private void ApplyCurrentTint()
+    {
+        if (!rawImage) return;
+
+        if (bannedByRules)
+        {
+            rawImage.color = new Color(normalTint.r * 0.35f, normalTint.g * 0.35f, normalTint.b * 0.35f, normalTint.a);
+            return;
+        }
+
         if (useHighlightTint)
         {
-            var c = value ? normalTint : new Color(normalTint.r, normalTint.g, normalTint.b, normalTint.a * 0.5f);
+            var c = interactable ? normalTint : new Color(normalTint.r * 0.5f, normalTint.g * 0.5f, normalTint.b * 0.5f, normalTint.a);
             rawImage.color = c;
+            return;
         }
+
+        rawImage.color = originalColor;
     }
 
     // ---------------- 事件接口 ----------------
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         if (bringToFront) rt.SetSiblingIndex(rt.parent.childCount - 1);
         PlayAnim(baseAnchoredPos + new Vector2(0f, hoverLiftPx), baseScale * hoverScale);
         if (useHighlightTint) rawImage.color = hoverTint;
@@ -107,7 +131,7 @@ public class TileInteractable : MonoBehaviour,
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         if (bringToFront) rt.SetSiblingIndex(originalSiblingIndex);
         PlayAnim(baseAnchoredPos, baseScale);
         if (useHighlightTint) rawImage.color = normalTint;
@@ -117,7 +141,7 @@ public class TileInteractable : MonoBehaviour,
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         ClickBump();
         onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
     }
@@ -125,7 +149,7 @@ public class TileInteractable : MonoBehaviour,
     // 键盘/手柄可达性（可选但推荐）
     public void OnSelect(BaseEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         if (bringToFront) rt.SetSiblingIndex(rt.parent.childCount - 1);
         PlayAnim(baseAnchoredPos + new Vector2(0f, hoverLiftPx), baseScale * hoverScale);
         if (useHighlightTint) rawImage.color = hoverTint;
@@ -134,7 +158,7 @@ public class TileInteractable : MonoBehaviour,
 
     public void OnDeselect(BaseEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         if (bringToFront) rt.SetSiblingIndex(originalSiblingIndex);
         PlayAnim(baseAnchoredPos, baseScale);
         if (useHighlightTint) rawImage.color = normalTint;
@@ -143,7 +167,7 @@ public class TileInteractable : MonoBehaviour,
 
     public void OnSubmit(BaseEventData eventData)
     {
-        if (!interactable) return;
+        if (!interactable || bannedByRules) return;
         ClickBump();
         onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
     }

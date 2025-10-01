@@ -73,6 +73,45 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// <summary>获取内部 TileImage 列表（从左到右）</summary>
     public List<TileImage> GetTileImages() => handTiles;
 
+    public void SetBannedByRulesForCode(string code, bool banned)
+    {
+        if (string.IsNullOrEmpty(code) || handTiles == null) return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        for (int i = 0; i < count; i++)
+        {
+            var tileImage = handTiles[i];
+            if (!tileImage) continue;
+
+            bool match = false;
+            if (!string.IsNullOrEmpty(tileImage.code))
+            {
+                match = tileImage.code == code;
+            }
+            else if (tileImage.tile != null)
+            {
+                match = tileImage.tile.ToString() == code;
+            }
+
+            if (!match) continue;
+
+            var interactable = tileImage.GetComponent<TileInteractable>();
+            interactable?.SetBannedByRules(banned);
+        }
+    }
+
+    public void ClearAllBan()
+    {
+        if (handTiles == null) return;
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            interactable?.SetBannedByRules(false);
+        }
+    }
+
     /// <summary>
     /// 设置手牌（读取手牌）
     /// codes：按从左到右的 code 列表（如 "1m", "5p", "7z"...）
