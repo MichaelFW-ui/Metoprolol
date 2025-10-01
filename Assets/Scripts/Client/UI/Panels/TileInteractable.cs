@@ -1,0 +1,222 @@
+// 文件名：TileInteractable.cs
+// 作用：给 TileImage 增加“像 Button 一样”的悬停与点击交互。
+// 依赖：同物体上需有 TileImage（RawImage 版本）。
+using System.Collections;
+// using System.Numerics;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Vector2 = UnityEngine.Vector2;
+
+[RequireComponent(typeof(TileImage))]
+[RequireComponent(typeof(RawImage))]
+public class TileInteractable : MonoBehaviour,
+    IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler,
+    ISelectHandler, IDeselectHandler, ISubmitHandler
+{
+    [Header("悬停上浮像素 / Hover Lift (px)")]
+    public float hoverLiftPx = 8f;
+
+    [Header("悬停缩放 / Hover Scale")]
+    public float hoverScale = 1.05f;
+
+    [Header("动画时长 / Anim Duration (s)")]
+    public float animDuration = 0.12f;
+
+    [Header("悬停时置顶（同级）/ Bring To Front On Hover")]
+    public bool bringToFront = true;
+
+    [Header("是否可交互 / Interactable")]
+    public bool interactable = true;
+
+    [Header("事件：点击（回传 code）/ On Click (code)")]
+    public UnityEvent<string> onClickCode;
+
+    [Header("事件：悬停进入（回传 code）/ On Hover Enter (code)")]
+    public UnityEvent<string> onHoverEnterCode;
+
+    [Header("事件：悬停离开（回传 code）/ On Hover Exit (code)")]
+    public UnityEvent<string> onHoverExitCode;
+
+    // 可选：悬停/点击时改变颜色
+    [Header("可选：高亮颜色（Alpha 保持）/ Optional: Highlight Tint")]
+    public bool useHighlightTint = false;
+    public Color hoverTint = new Color(1f, 1f, 1f, 1f);
+    public Color normalTint = new Color(1f, 1f, 1f, 1f);
+
+    private TileImage tileImage;
+    private RawImage rawImage;
+    private RectTransform rt;
+
+    private Vector2 baseAnchoredPos;
+    private Vector3 baseScale;
+    private int originalSiblingIndex;
+    private Coroutine animCo;
+
+    void Awake()
+    {
+        tileImage = GetComponent<TileImage>();
+        rawImage  = GetComponent<RawImage>();
+        rt        = GetComponent<RectTransform>();
+
+        Reinitialize();
+    }
+
+    public void Reinitialize()
+    {
+        if (!rt)
+        {
+            rt = GetComponent<RectTransform>();
+        }
+
+        baseAnchoredPos = rt.anchoredPosition;
+        // baseScale = rt.localScale;
+        baseScale = new UnityEngine.Vector3(1.0f, 1.0f, 1.0f);
+        originalSiblingIndex = rt.GetSiblingIndex();
+
+        if (bringToFront)
+            rt.SetSiblingIndex(originalSiblingIndex);
+
+        if (useHighlightTint && rawImage)
+        {
+            rawImage.color = normalTint;
+        }
+    }
+
+    public void SetInteractable(bool value)
+    {
+        interactable = value;
+        if (useHighlightTint)
+        {
+            var c = value ? normalTint : new Color(normalTint.r, normalTint.g, normalTint.b, normalTint.a * 0.5f);
+            rawImage.color = c;
+        }
+    }
+
+    // ---------------- 事件接口 ----------------
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        if (!interactable) return;
+        if (bringToFront) rt.SetSiblingIndex(rt.parent.childCount - 1);
+        PlayAnim(baseAnchoredPos + new Vector2(0f, hoverLiftPx), baseScale * hoverScale);
+        if (useHighlightTint) rawImage.color = hoverTint;
+
+        onHoverEnterCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (!interactable) return;
+        if (bringToFront) rt.SetSiblingIndex(originalSiblingIndex);
+        PlayAnim(baseAnchoredPos, baseScale);
+        if (useHighlightTint) rawImage.color = normalTint;
+
+        onHoverExitCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    public void OnPointerClick(PointerEventData eventData)
+    {
+        if (!interactable) return;
+        ClickBump();
+        onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    // 键盘/手柄可达性（可选但推荐）
+    public void OnSelect(BaseEventData eventData)
+    {
+        if (!interactable) return;
+        if (bringToFront) rt.SetSiblingIndex(rt.parent.childCount - 1);
+        PlayAnim(baseAnchoredPos + new Vector2(0f, hoverLiftPx), baseScale * hoverScale);
+        if (useHighlightTint) rawImage.color = hoverTint;
+        onHoverEnterCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    public void OnDeselect(BaseEventData eventData)
+    {
+        if (!interactable) return;
+        if (bringToFront) rt.SetSiblingIndex(originalSiblingIndex);
+        PlayAnim(baseAnchoredPos, baseScale);
+        if (useHighlightTint) rawImage.color = normalTint;
+        onHoverExitCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    public void OnSubmit(BaseEventData eventData)
+    {
+        if (!interactable) return;
+        ClickBump();
+        onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    // ---------------- 动画实现 ----------------
+    private void PlayAnim(Vector2 targetPos, Vector3 targetScale)
+    {
+        if (animCo != null) StopCoroutine(animCo);
+        animCo = StartCoroutine(AnimRoutine(targetPos, targetScale));
+    }
+
+    private IEnumerator AnimRoutine(Vector2 targetPos, Vector3 targetScale)
+    {
+        Vector2 fromPos = rt.anchoredPosition;
+        UnityEngine.Vector3 fromScale = rt.localScale;
+        float t = 0f;
+        float dur = Mathf.Max(0.01f, animDuration);
+
+        while (t < 1f)
+        {
+            t += Time.unscaledDeltaTime / dur;
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+            rt.anchoredPosition = Vector2.LerpUnclamped(fromPos, targetPos, u);
+            rt.localScale       = Vector3.LerpUnclamped(fromScale, targetScale, u);
+            yield return null;
+        }
+
+        rt.anchoredPosition = targetPos;
+        rt.localScale       = targetScale;
+        animCo = null;
+    }
+
+    private void ClickBump()
+    {
+        if (!gameObject.activeInHierarchy) return;
+        if (animCo != null) StopCoroutine(animCo);
+        animCo = StartCoroutine(ClickBumpRoutine());
+    }
+
+    private IEnumerator ClickBumpRoutine()
+    {
+        // 压下→回弹到“悬停状态”
+        Vector3 pressedScale = baseScale * (hoverScale * 0.97f);
+        Vector2 pressedPos   = baseAnchoredPos + new Vector2(0f, hoverLiftPx * 0.85f);
+
+        Vector2 fromPos = rt.anchoredPosition;
+        Vector3 fromScale = rt.localScale;
+
+        float downDur = animDuration * 0.4f;
+        float upDur   = animDuration * 0.6f;
+
+        float t = 0f;
+        while (t < 1f)
+        {
+            t += Time.unscaledDeltaTime / downDur;
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+            rt.anchoredPosition = Vector2.LerpUnclamped(fromPos, pressedPos, u);
+            rt.localScale       = Vector3.LerpUnclamped(fromScale, pressedScale, u);
+            yield return null;
+        }
+
+        t = 0f;
+        Vector2 targetPos   = baseAnchoredPos + new Vector2(0f, hoverLiftPx);
+        Vector3 targetScale = baseScale * hoverScale;
+        while (t < 1f)
+        {
+            t += Time.unscaledDeltaTime / upDur;
+            float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t));
+            rt.anchoredPosition = Vector2.LerpUnclamped(pressedPos, targetPos, u);
+            rt.localScale       = Vector3.LerpUnclamped(pressedScale, targetScale, u);
+            yield return null;
+        }
+
+        animCo = null;
+    }
+}
