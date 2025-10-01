@@ -65,8 +65,13 @@ public class TestTableFuuro : MonoBehaviour
     private void AddPonFuuro(int fromPlayerId)
     {
         var called = new Tile("5p");
-        var fuuro = new FuuroPon(called, new Tile("5p"), new Tile("5p"), fromPlayerId);
+        var fuuro = new FuuroPon(called, new Tile("0p"), new Tile("5p"), fromPlayerId);
         tableView.AddFuuro(playerId, fuuro);
+        if (playerId != 0)
+        {
+
+        tableView.AddFuuro(0, fuuro);
+        }
     }
 
     private void AddKanFuuro(int fromPlayerId)
@@ -99,6 +104,8 @@ public class TestTableFuuro : MonoBehaviour
         }
         ResolveStrip();
         tableView.ClearMelds(playerId);
+        if (playerId != 0)
+            tableView.ClearMelds(0);
     }
 
     private bool ResolveStrip()
