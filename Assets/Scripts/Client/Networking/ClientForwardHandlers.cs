@@ -64,14 +64,22 @@ public sealed class ClientRoomJoinedHandler : IMessageHandler
         // 目前仅日志，可在此处更新 UI 或本地缓存
         try
         {
+            UnityEngine.Debug.Log($"📥 ClientRoomJoinedHandler: 收到消息 senderId={senderId}, env.Type={env.Type}, env.Route={env.Route}");
             var dto = (env.Payload as JObject)?.ToObject<RoomJoinedEvt>();
             if (dto != null)
             {
                 UnityEngine.Debug.Log($"[RoomJoined] room={dto.RoomId} player={dto.PlayerId} seat={dto.Seat}");
                 facade?.OnRoomJoined(dto);
             }
+            else
+            {
+                UnityEngine.Debug.LogWarning($"⚠ RoomJoinedEvt 解析失败，payload={env.Payload}");
+            }
         }
-        catch { }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogError($"❌ ClientRoomJoinedHandler 异常: {ex.Message}");
+        }
         return Task.FromResult(true);
     }
 }

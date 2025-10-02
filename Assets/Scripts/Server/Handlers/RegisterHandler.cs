@@ -7,9 +7,9 @@ using Networking.Protocol;
 public sealed class RegisterHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
+    private readonly INetworkTransport transport;
 
-    public RegisterHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    public RegisterHandler(ServerNetworkFacade facade, INetworkTransport transport)
     {
         this.facade = facade;
         this.transport = transport;

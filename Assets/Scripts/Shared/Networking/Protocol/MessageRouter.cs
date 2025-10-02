@@ -44,7 +44,7 @@ namespace Networking.Protocol
         }
 
         public Task<Envelope> SendRequestAsync(
-            WebSocketTransport transport, string route, object payload,
+            INetworkTransport transport, string route, object payload,
             TimeSpan timeout, CancellationToken ct,
             bool toServer = true, int clientId = 0)
         {
@@ -141,7 +141,7 @@ namespace Networking.Protocol
 
         }
 
-        public static void Reply(WebSocketTransport transport, int targetId, Envelope req, object payloadOrErr, bool ok)
+        public static void Reply(INetworkTransport transport, int targetId, Envelope req, object payloadOrErr, bool ok)
         {
             var resp = new Envelope
             {
@@ -164,7 +164,7 @@ namespace Networking.Protocol
         /// 请通过 TransportHost/RouterClient 间接调用，避免业务层直接依赖底层路由细节。
         /// </summary>
         [EditorBrowsable(EditorBrowsableState.Never)]
-        public static void SendEventToServer(WebSocketTransport transport, string route, object payload)
+        public static void SendEventToServer(INetworkTransport transport, string route, object payload)
         {
             var env = new Envelope
             {
@@ -183,7 +183,7 @@ namespace Networking.Protocol
         /// 请通过 ServerTransportHost 间接调用。
         /// </summary>
         [EditorBrowsable(EditorBrowsableState.Never)]
-        public static void SendEventToClient(WebSocketTransport transport, int clientId, string route, object payload)
+        public static void SendEventToClient(INetworkTransport transport, int clientId, string route, object payload)
         {
             var env = new Envelope
             {
@@ -202,7 +202,7 @@ namespace Networking.Protocol
         /// 请通过 ServerTransportHost 间接调用。
         /// </summary>
         [EditorBrowsable(EditorBrowsableState.Never)]
-        public static void BroadcastEvent(WebSocketTransport transport, string route, object payload)
+        public static void BroadcastEvent(INetworkTransport transport, string route, object payload)
         {
             var env = new Envelope
             {

@@ -16,7 +16,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     private ConcurrentDictionary<ulong, string> clientIdToPlayerId = new();
     private ConcurrentDictionary<string, ulong> playerIdToClientId = new();
 
-    private ServerGameCore serverCore;
+    private IServerGameCore serverCore;
 
     // ------------------------------------------------------------------
     // 初始化 / 绑定
@@ -34,7 +34,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
     }
 
-    public void BindServerCore(ServerGameCore core) => serverCore = core;
+    public void BindServerCore(IServerGameCore core) => serverCore = core;
 
     public void BindPlayer(ulong clientId, string playerId)
     {
@@ -97,15 +97,33 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
         // 广播房间内：有人加入（包括自己），用于刷新 UI
         var members = serverCore.Room.GetRoomMembers(req.RoomId);
+        Debug.Log($"🔍 RoomJoin: 房间成员=[{string.Join(",", members)}]");
         var clients = new List<int>();
         foreach (var pid in members)
         {
-            if (playerIdToClientId.TryGetValue(pid, out var cid)) clients.Add((int)cid);
+            if (playerIdToClientId.TryGetValue(pid, out var cid) && cid != (ulong) clientId)
+            {
+                clients.Add((int)cid);
+                Debug.Log($"✅ 找到客户端映射: playerId={pid} -> clientId={cid}");
+            }
+            else
+            {
+                Debug.LogWarning($"⚠ 未找到客户端映射: playerId={pid}");
+            }
         }
+        Debug.Log($"🔍 RoomJoin: 将广播到的客户端列表=[{string.Join(",", clients)}]");
+
         if (clients.Count > 0)
         {
             var evt = new RoomJoinedEvt { RoomId = req.RoomId, PlayerId = playerId, Seat = seat };
-            ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomJoined, JToken.FromObject(evt));
+            if (ServerTransportHost.Instance != null)
+            {
+                ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomJoined, JToken.FromObject(evt));
+            }
+            else
+            {
+                Debug.LogWarning("⚠ ServerTransportHost.Instance 为 null，无法广播 RoomJoined 事件");
+            }
         }
 
         if (playerIdToClientId.TryGetValue(playerId, out var newClientId))
@@ -121,10 +139,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             var readyList = serverCore.Room.GetReadyPlayers(req.RoomId);
             foreach (var readyId in readyList)
             {
+                // Should Not happen.
+                if (readyId == playerId)
+                    continue;
                 var readyEvt = new RoomReadyEvt { RoomId = req.RoomId, PlayerId = readyId, Ready = true };
                 ServerTransportHost.Instance.SendEventToClient(newClientId, RoutesDefs.Events.RoomReady, JToken.FromObject(readyEvt));
             }
         }
+        Debug.Log("TESTHERE");
 
         return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
     }
@@ -351,7 +373,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     }
 
     // 由 Facade 统一注册服务器 Handler
-    public void RegisterHandlers(MessageRouter router, WebSocketTransport transport)
+    public void RegisterHandlers(MessageRouter router, INetworkTransport transport)
     {
         router.Register(new HeartbeatHandler(this));
         router.Register(new CreateRoomHandler(this, transport));

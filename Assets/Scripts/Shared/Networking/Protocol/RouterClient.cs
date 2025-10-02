@@ -7,10 +7,10 @@ namespace Networking.Protocol
 {
     public sealed class RouterClient
     {
-        private readonly WebSocketTransport transport;
+        private readonly INetworkTransport transport;
         private readonly MessageRouter router;
 
-        public RouterClient(WebSocketTransport t, MessageRouter r)
+        public RouterClient(INetworkTransport t, MessageRouter r)
         {
             transport = t; router = r;
         }

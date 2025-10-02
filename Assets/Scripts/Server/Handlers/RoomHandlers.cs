@@ -7,8 +7,8 @@ using Networking.Protocol;
 public sealed class RoomJoinHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
-    public RoomJoinHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    private readonly INetworkTransport transport;
+    public RoomJoinHandler(ServerNetworkFacade facade, INetworkTransport transport)
     { this.facade = facade; this.transport = transport; }
 
     public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomJoin };
@@ -25,8 +25,8 @@ public sealed class RoomJoinHandler : IMessageHandler
 public sealed class RoomLeaveHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
-    public RoomLeaveHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    private readonly INetworkTransport transport;
+    public RoomLeaveHandler(ServerNetworkFacade facade, INetworkTransport transport)
     { this.facade = facade; this.transport = transport; }
 
     public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomLeave };
@@ -43,8 +43,8 @@ public sealed class RoomLeaveHandler : IMessageHandler
 public sealed class RoomReadyHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
-    public RoomReadyHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    private readonly INetworkTransport transport;
+    public RoomReadyHandler(ServerNetworkFacade facade, INetworkTransport transport)
     { this.facade = facade; this.transport = transport; }
 
     public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomReady };
