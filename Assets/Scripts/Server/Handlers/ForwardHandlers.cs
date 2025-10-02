@@ -7,8 +7,8 @@ using Networking.Protocol;
 public sealed class MjaiSyncHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
-    public MjaiSyncHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    private readonly INetworkTransport transport;
+    public MjaiSyncHandler(ServerNetworkFacade facade, INetworkTransport transport)
     { this.facade = facade; this.transport = transport; }
 
     public IEnumerable<string> Routes => new[] { RoutesDefs.InGame.MjaiSync };

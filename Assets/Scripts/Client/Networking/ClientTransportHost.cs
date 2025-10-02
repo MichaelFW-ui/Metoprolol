@@ -11,11 +11,12 @@ public class ClientTransportHost : MonoBehaviour
 {
     public static ClientTransportHost Instance;
 
-    private WebSocketTransport transport;
+    private INetworkTransport transport;
     private ClientNetworkFacade facade;
     private MessageRouter router;
     public RouterClient Api { get; private set; }
     private string serverUri = "ws://localhost:7777/";
+    private bool manualStart;
 
     void Awake()
     {
@@ -24,10 +25,7 @@ public class ClientTransportHost : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
             router = new MessageRouter();
-            transport = new WebSocketTransport();
-            transport.RegisterHandler(async (id, msg) =>
-                await router.OnRawMessageAsync(id, msg, CancellationToken.None));
-            transport.RegisterDisconnectHandler(OnDisconnected);
+            AttachTransport(new WebSocketTransport());
         }
         else
         {
@@ -35,13 +33,29 @@ public class ClientTransportHost : MonoBehaviour
         }
     }
 
+    private void AttachTransport(INetworkTransport newTransport)
+    {
+        transport = newTransport;
+        transport.RegisterHandler(async (id, msg) =>
+            await router.OnRawMessageAsync(id, msg, CancellationToken.None));
+        transport.RegisterDisconnectHandler(OnDisconnected);
+    }
+
     public void BindFacade(ClientNetworkFacade f)
     {
         facade = f;
+        // 确保 router 已初始化
+        if (router == null)
+        {
+            router = new MessageRouter();
+        }
         // 将 Handler 注册职责交由 Facade，Bridge 仅作为 Host
         facade.RegisterHandlers(router);
         Api = new RouterClient(transport, router);
-        transport.StartClient(serverUri);
+        if (!manualStart)
+        {
+            transport.StartClient(serverUri);
+        }
     }
 
     public void RegisterHandler(IMessageHandler handler) => router.Register(handler);
@@ -65,11 +79,7 @@ public class ClientTransportHost : MonoBehaviour
         try { if (transport != null) await transport.DisposeAsync(); } catch { }
 
         // 2) 重建 transport 并接回 router
-        var newTransport = new WebSocketTransport();
-        newTransport.RegisterHandler(async (id, msg) =>
-            await router.OnRawMessageAsync(id, msg, CancellationToken.None));
-        newTransport.RegisterDisconnectHandler(OnDisconnected);
-        transport = newTransport;
+        AttachTransport(new WebSocketTransport());
 
         // 3) 重新注册 Handlers（清空后再次注册，避免重复）
         router.ClearHandlers();
@@ -79,7 +89,27 @@ public class ClientTransportHost : MonoBehaviour
         Api = new RouterClient(transport, router);
 
         // 5) 重连
-        transport.StartClient(serverUri);
+        if (!manualStart)
+        {
+            transport.StartClient(serverUri);
+        }
 
+    }
+
+    // ===== Testing Helpers =====
+    public void SetManualStartMode(bool manual) => manualStart = manual;
+
+    public void UseTransportForTesting(INetworkTransport customTransport)
+    {
+        AttachTransport(customTransport);
+        Api = new RouterClient(transport, router);
+    }
+
+    public void StartClientManually(string uri) => transport.StartClient(uri);
+
+    public void ShutdownTransport()
+    {
+        try { transport?.DisposeAsync().AsTask().Wait(); }
+        catch { }
     }
 }

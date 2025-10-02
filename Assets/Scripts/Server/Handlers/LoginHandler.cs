@@ -7,9 +7,9 @@ using Networking.Protocol;
 public sealed class LoginHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
+    private readonly INetworkTransport transport;
 
-    public LoginHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    public LoginHandler(ServerNetworkFacade facade, INetworkTransport transport)
     {
         this.facade = facade;
         this.transport = transport;

@@ -20,8 +20,8 @@ public sealed class ToggleSetHandler : IMessageHandler
 public sealed class ToggleGetHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
-    public ToggleGetHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    private readonly INetworkTransport transport;
+    public ToggleGetHandler(ServerNetworkFacade facade, INetworkTransport transport)
     {
         this.facade = facade;
         this.transport = transport;

@@ -10,9 +10,10 @@ public class ServerTransportHost : MonoBehaviour
 {
     public static ServerTransportHost Instance;
 
-    private WebSocketTransport transport;
+    private INetworkTransport transport;
     private ServerNetworkFacade facade;
     private MessageRouter router;
+    private bool manualStart;
 
     void Awake()
     {
@@ -20,11 +21,8 @@ public class ServerTransportHost : MonoBehaviour
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
-            transport = new WebSocketTransport();
             router = new MessageRouter();
-            transport.RegisterHandler(async (id, msg) =>
-                await router.OnRawMessageAsync(id, msg, CancellationToken.None));
-            transport.RegisterDisconnectHandler(OnDisconnected);
+            AttachTransport(new WebSocketTransport());
         }
         else
         {
@@ -32,12 +30,28 @@ public class ServerTransportHost : MonoBehaviour
         }
     }
 
+    private void AttachTransport(INetworkTransport newTransport)
+    {
+        transport = newTransport;
+        transport.RegisterHandler(async (id, msg) =>
+            await router.OnRawMessageAsync(id, msg, CancellationToken.None));
+        transport.RegisterDisconnectHandler(OnDisconnected);
+    }
+
     public void BindFacade(ServerNetworkFacade f)
     {
         facade = f;
+        // 确保 router 已初始化
+        if (router == null)
+        {
+            router = new MessageRouter();
+        }
         // 将 Handler 注册职责交由 Facade，Bridge 仅作为 Host
         facade.RegisterHandlers(router, transport);
-        transport.StartServer(7777);
+        if (!manualStart)
+        {
+            transport.StartServer(7777);
+        }
     }
 
     private void OnDisconnected(int clientId)
@@ -66,5 +80,21 @@ public class ServerTransportHost : MonoBehaviour
         };
         var json = JsonConvert.SerializeObject(env);
         transport.BroadcastList(clientIds, json);
+    }
+
+    // ===== Testing Helpers =====
+    public void SetManualStartMode(bool manual) => manualStart = manual;
+
+    public void UseTransportForTesting(INetworkTransport customTransport)
+    {
+        AttachTransport(customTransport);
+    }
+
+    public void StartServerManually(int port) => transport.StartServer(port);
+
+    public void ShutdownTransport()
+    {
+        try { transport?.DisposeAsync().AsTask().Wait(); }
+        catch { }
     }
 }

@@ -163,6 +163,6 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 
         Debug.Log("[Network] Disconnected. Returning to login screen.");
         // 注意：请将 "Login" 替换为你的登录场景名称或索引
-        SceneManager.LoadScene("Login");
+        // SceneManager.LoadScene("Login");
     }
 }

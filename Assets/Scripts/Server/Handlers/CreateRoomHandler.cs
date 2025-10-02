@@ -7,10 +7,10 @@ using Networking.Protocol;
 public sealed class CreateRoomHandler : IMessageHandler
 {
     private readonly ServerNetworkFacade facade;
-    private readonly WebSocketTransport transport;
+    private readonly INetworkTransport transport;
 
     // 只保留一个构造函数，注入 facade 和 transport
-    public CreateRoomHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    public CreateRoomHandler(ServerNetworkFacade facade, INetworkTransport transport)
     {
         this.facade = facade;
         this.transport = transport;
