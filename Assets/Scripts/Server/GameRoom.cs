@@ -26,6 +26,10 @@ public class GameRoom
     public HashSet<string> ReadyPlayers { get; private set; }
     public GameRoomState State { get; private set; }
 
+    private const int MaxSeats = 4;
+    private readonly bool[] seatOccupied = new bool[MaxSeats];
+    private readonly Dictionary<string, int> playerSeats = new();
+
     public bool[] canActs;
 
     public int CurSeq { get; private set; }
@@ -52,8 +56,28 @@ public class GameRoom
 
     public bool AddPlayer(string playerId)
     {
+        if (string.IsNullOrEmpty(playerId)) return false;
+
+        if (Players.Contains(playerId))
+            return true;
+
         if (IsFull()) return false;
 
+        int selectedSeat = -1;
+        for (int seat = 0; seat < MaxSeats; seat++)
+        {
+            if (!seatOccupied[seat])
+            {
+                selectedSeat = seat;
+                break;
+            }
+        }
+
+        if (selectedSeat < 0)
+            return false;
+
+        seatOccupied[selectedSeat] = true;
+        playerSeats[playerId] = selectedSeat;
         Players.Add(playerId);
         return true;
     }
@@ -78,6 +102,12 @@ public class GameRoom
 
         Players.Remove(playerId);
         ReadyPlayers.Remove(playerId);
+
+        if (playerSeats.TryGetValue(playerId, out var seat))
+        {
+            seatOccupied[seat] = false;
+            playerSeats.Remove(playerId);
+        }
 
         if (playerIdToInGameId.TryGetValue(playerId, out var inGameId))
         {
@@ -111,6 +141,7 @@ public class GameRoom
     // ID转换方法
     public int GetInGameId(string playerId) => playerIdToInGameId.TryGetValue(playerId, out var gid) ? gid : -1;
     public string GetPlayerId(int inGameId) => inGameIdToPlayerId.TryGetValue(inGameId, out var pid) ? pid : null;
+    public int GetSeat(string playerId) => playerSeats.TryGetValue(playerId, out var seat) ? seat : -1;
 
     private Dictionary<string, int> playerIdToInGameId = new();
     private Dictionary<int, string> inGameIdToPlayerId = new();
@@ -185,6 +216,7 @@ public class GameRoom
         {
             for (int i = 0; i < 4; ++i)
             {
+                // TODO在这里Filter
                 result[i].Add(mjai);
             }
         }

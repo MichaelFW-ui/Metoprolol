@@ -11,6 +11,12 @@ public class ClientGameStatus
     PlayerProfile meProfile; // Profile是从历史记录中计算出来的一位率、铳率等数据。
 
     ClientGameState clientState;
-    private PlayerState player;
+
+    public string SelfPlayerId { get; private set; }
+
+    public void SetSelfPlayerId(string playerId)
+    {
+        SelfPlayerId = playerId;
+    }
 
 }

@@ -40,3 +40,21 @@ public sealed class RoomLeaveHandler : IMessageHandler
     }
 }
 
+public sealed class RoomReadyHandler : IMessageHandler
+{
+    private readonly ServerNetworkFacade facade;
+    private readonly WebSocketTransport transport;
+    public RoomReadyHandler(ServerNetworkFacade facade, WebSocketTransport transport)
+    { this.facade = facade; this.transport = transport; }
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomReady };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        var req = ((env.Payload as JObject) ?? new JObject()).ToObject<RoomReadyReq>() ?? new RoomReadyReq();
+        var resp = facade.RoomReady(senderId, req);
+        MessageRouter.Reply(transport, senderId, env, resp, ok: resp?.Ok ?? false);
+        return Task.FromResult(true);
+    }
+}
+

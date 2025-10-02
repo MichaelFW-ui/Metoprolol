@@ -4,56 +4,50 @@
 
 ## 总览（Components）
 
-- WebSocketTransport（实现 `INetworkTransport`）
-  - 职责：纯粹的 IO 层，负责启动/连接、收发文本帧、心跳保活、断线回调。
-  - 位置：`Assets/Scripts/Shared/Networking/WebSocketTransport.cs`
+- **WebSocketTransport**（实现 `INetworkTransport`）
+  - 负责启动/连接、收发文本帧、心跳保活、断线回调。
+  - 文件：`Assets/Scripts/Shared/Networking/WebSocketTransport.cs`
 
-- MessageRouter（路由与请求-应答配对）
-  - 职责：
-    - 解析入站 JSON 为 `Envelope`，按 `route` 分发到 `IMessageHandler`。
-    - 维护请求-应答配对（`requestId` 与 `_pending`）。
-    - 提供内部事件发送辅助（已标注 EditorBrowsable(Never)）。
-  - 位置：`Assets/Scripts/Shared/Networking/Protocol/MessageRouter.cs`
+- **MessageRouter**（路由与请求-应答配对）
+  - 解析入站 JSON 为 `Envelope` 并按 `Route` 分发到 `IMessageHandler`。
+  - 维护请求 `_pending`，供 `RouterClient` 完成响应配对。
+  - 提供事件发送静态方法（标记 `EditorBrowsable(Never)`，只允许 Host 调用）。
+  - 文件：`Assets/Scripts/Shared/Networking/Protocol/MessageRouter.cs`
 
-- RouterClient（客户端发起 Request 的轻量封装）
-  - 职责：面向业务的 Request/Response API：`RequestAsync<TReq, TResp>`；事件简化：`PublishAsync`（fire-and-forget）。
-  - 位置：`Assets/Scripts/Shared/Networking/Protocol/RouterClient.cs`
+- **RouterClient**（客户端 Request 网关）
+  - 对外暴露 `RequestAsync<TReq, TResp>` 与 `PublishAsync`，封装超时与取消令牌。
+  - 仅由客户端网络层（`ClientNetworkFacade`/服务接口）持有，业务代码不得直接 new。
+  - 文件：`Assets/Scripts/Shared/Networking/Protocol/RouterClient.cs`
 
-- TransportHost（承载层：MonoBehaviour）
+- **TransportHost**（承载层 MonoBehaviour）
   - 客户端：`ClientTransportHost`
-    - 职责：持有 `WebSocketTransport` 与 `MessageRouter`；注册断线回调；统一事件上行入口；断线时转发到 Facade，由 Core 切回登录界面（不自动重连）。
+    - 保持 `WebSocketTransport + MessageRouter` 单实例，绑定 Facade，负责统一事件上行、断线回调（不自动重连）。
   - 服务端：`ServerTransportHost`
-    - 职责：持有 `WebSocketTransport` 与 `MessageRouter`；统一事件下行的单播/广播入口；断线通知业务。
-  - 位置：
-    - `Assets/Scripts/Client/Networking/ClientTransportHost.cs`
-    - `Assets/Scripts/Server/Networking/ServerTransportHost.cs`
+    - 监听端口，承载路由，封装单播/广播；断线后回调 Facade。
+  - 文件：`Assets/Scripts/Client/Networking/ClientTransportHost.cs`、`Assets/Scripts/Server/Networking/ServerTransportHost.cs`
 
-- NetworkFacade（网关：MonoBehaviour）
+- **NetworkFacade**（网络网关）
   - 客户端：`ClientNetworkFacade`
-    - 职责：
-      - 对上层暴露 `Api`（`RouterClient`）。
-      - 作为“入站终点”，实现 `IClientNetworkHandler`，将 Handler 的结果转发给 `ClientGameCore`。
-      - 负责装配客户端 Handler（`RegisterHandlers`）。
+    - 暴露 `Api`（`RouterClient`）供 Auth/Lobby/Match 等服务调用。
+    - 绑定 `IClientNetworkHandler`（当前由 `ClientGameCore` 实现），将 Handler 结果转给核心。
+    - 负责注册客户端所有 `IMessageHandler`。
   - 服务端：`ServerNetworkFacade`
-    - 职责：
-      - 维护 `playerId ↔ clientId` 映射。
-      - 作为“入站终点”，被服务端 Handler 调用，再转业务核心 `ServerGameCore`。
-      - 对上层（核心）暴露统一的下行广播/单播 API（通过 Host 发送）。
-      - 负责装配服务端 Handler（`RegisterHandlers`）。
+    - 维护 `playerId ↔ clientId` 映射。
+    - 对 Handler 暴露业务入口，再转发至 `ServerGameCore`/`ServerRoomCore`。
+    - 提供统一的单播、房间广播、心跳广播与 Mjai 批量推送 API。
 
-- Handlers（消息处理器）
-  - 职责：解包 `Envelope.Payload`，调用 Facade 的业务入口（客户端/服务端对称）。
-  - 位置：
-    - 客户端：`Assets/Scripts/Client/Networking/ClientForwardHandlers.cs`
-    - 服务端：`Assets/Scripts/Server/Handlers/` （多个独立处理器文件）
+- **Handlers（消息处理器）**
+  - 仅负责解包 `Envelope.Payload` 并调用 Facade，不含业务逻辑。
+  - 客户端集中于 `Assets/Scripts/Client/Networking/ClientForwardHandlers.cs`；
+  - 服务端位于 `Assets/Scripts/Server/Handlers/`，按业务拆分文件。
 
-- 游戏核心（Core）
-  - 客户端：`ClientGameCore` 实现 `IClientNetworkHandler`，处理 UI/客户端游戏状态。
-  - 服务端：`ServerGameCore` 实现具体领域逻辑（注册、登录、对局、房间等）。
+- **业务核心（Core）**
+  - 客户端：`ClientGameCore` 实现 `IClientNetworkHandler`，持有 `AuthCore`、`LobbyCore`、`MatchCore` 三个服务接口，并通过 UI 绑定驱动视图。
+  - 服务端：`ServerGameCore` 统筹认证、房间、对局；`ServerRoomCore` 专注房间状态（成员、准备、座位、Mjai 序列）。
 
-- 协议与常量
+- **协议与常量**
   - `Envelope`、`MsgType`、`ErrObj`：`Assets/Scripts/Shared/Networking/Protocol/Envelope.cs`
-  - `RoutesDefs`：统一路由常量，包含 `Events.Mjai`、`Events.Heartbeat` 等。
+  - `RoutesDefs`：统一路由常量，覆盖 Lobby、Events、InGame；文件 `Assets/Scripts/Shared/Networking/Protocol/Routes.cs`
   - DTO：`Assets/Scripts/Shared/Networking/Protocol/*.cs`
 
 ## 消息类型（Request vs Event）
@@ -77,7 +71,7 @@
   - 只依赖 `MessageRouter + WebSocketTransport`，不经过 Host 与 Facade（因为不涉及会话映射、广播等）。
   - `RequestAsync<TReq,TResp>`：内部使用 `MessageRouter.SendRequestAsync`，自动生成 `requestId`、登记 `_pending`、处理超时与反序列化。
   - 适用：登录/注册/房间创建/查询等需要响应的数据类操作。
-  - 不适用：
+ - 不适用：
     - 服务器下行（Server → Client）不走 RouterClient；
     - 客户端上报事件（Event）建议用 `ClientTransportHost.SendEventToServer` 或 `Api.PublishAsync`；
     - 与 `clientId/playerId` 绑定、单播/广播等场景（交由 Facade/Host）。
@@ -91,6 +85,18 @@ var (ok, data, err) = await ClientNetworkFacade.Instance.Api
     .RequestAsync<LoginReq, LoginResp>(RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(8), cts.Token);
 if (!ok) Debug.LogError(err?.Msg);
 ```
+
+## 服务层调用规范（Client）
+
+- `ClientGameCore` 仅暴露 `IAuthService`、`ILobbyService`、`IMatchService` 给 UI 层；三者分别由 `AuthCore`、`LobbyCore`、`MatchCore` 实现。
+- 任何 UI 或 Presenter 代码不得直接访问 `ClientNetworkFacade.Instance.Api`，所有请求必须走服务接口方法（例如 `LobbyCore.CreateRoomAsync`）。
+- `ClientNetworkFacade` 只负责：
+  - 向服务层提供 `RouterClient Api`；
+  - 将 Handler 事件转发到 `IClientNetworkHandler`（`ClientGameCore`）。
+- 新增网络能力时：
+  1. 在 Facade 添加封装方法（例如 `CreateRoomAsync`）。
+  2. 在相应 Core 中调用 Facade 方法，并处理 UI 提示/状态机。
+  3. 通过接口暴露给 UI，保持层次解耦。
 
 ## 端到端信息流（时序）
 
@@ -165,9 +171,23 @@ Mjai 事件以 `MjaiBatchDto` 形式通过 `RoutesDefs.Events.Mjai` 下行，批
 #### 当前实现状态：
 - **MjaiActionHandler**：已实现，处理客户端Mjai动作事件
 - **MjaiSyncHandler**：已实现，处理Mjai同步请求  
-- **ServerNetworkFacade.SendMjaiBatch**：已实现，向指定玩家发送Mjai事件批次
+- **ServerNetworkFacade.SendMjaiBatch**：为房间内每个玩家生成带 `FromSeq/ToSeq` 的批次并单播，保证范围信息齐全。
 - **ServerGameCore**：预留了Mjai相关接口，核心逻辑待完善
 - **序列支持**：支持事件序号机制，保证事件顺序性
+
+> 约束：服务端所有 `RoutesDefs.Events.Mjai` 推送必须是 `MjaiBatchDto`，禁止发送裸字符串或无序列的事件集合。
+
+## 房间事件与座位
+
+- `ServerRoomCore` 维护房间成员、准备状态与**座位占用**。座位号区间 `[0,3]`，始终选取当前最小空位；玩家离开后空位立即回收。
+- `RoomJoinResp.Seat` 以及 `RoomJoinedEvt.Seat` 返回逻辑座位号。该值用于 Lobby UI 排列，与对局开始后发放的 in-game id（`GameStartedEvt.PlayerInGameIds`）不同。
+- 客户端处理流程：
+  1. `LobbyCore.JoinRoomAsync` 调用 Facade 请求加入。
+  2. 成功后，`ClientNetworkFacade` 会收到 `RoomJoinedEvt` 并转发给 `LobbyCore.OnRoomJoined`，由后者维护本地玩家列表/座位。
+  3. UI 仅依赖 `LobbyPlayersChanged` 快照刷新，不直接操纵网络层。
+- 服务器广播策略：
+  - 新成员加入时先广播 `RoomJoinedEvt` 给房间内所有客户端，再单播历史成员/准备状态给新加入者。
+  - 准备状态通过 `RoomReadyEvt` 单独下发，便于 UI 按需更新。
 
 ## Toggle状态管理
 
@@ -207,7 +227,7 @@ var (ok, data, err) = await ClientNetworkFacade.Instance.Api.RequestAsync<EmptyR
 ## 断线处理（客户端）
 
 - 断线回调：`ClientTransportHost` 在 `Awake` 中注册 `RegisterDisconnectHandler(OnDisconnected)`。
-- 处理逻辑：不自动重连；转发到 `ClientNetworkFacade.OnTransportDisconnected()`，再由 `ClientGameCore.OnNetworkDisconnected()` 切回登录界面，等待网络恢复与用户重新登录。
+- 处理逻辑：不自动重连；转发到 `ClientNetworkFacade.OnTransportDisconnected()`，再由 `ClientGameCore.OnTransportDisconnected()` 负责停止心跳、切回登录场景。
 
 注：应用层心跳目前尚无业务实现；传输层心跳负责连接保活与超时裁决。
 

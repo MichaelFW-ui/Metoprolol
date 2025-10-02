@@ -36,6 +36,9 @@ public class TileInteractable : MonoBehaviour,
     [Header("事件：点击（回传 code）/ On Click (code)")]
     public UnityEvent<string> onClickCode;
 
+    [Header("事件：点击（回传 code+顺序）/ On Click (code + index)")]
+    public UnityEvent<string, int> onClickCodeWithIndex;
+
     [Header("事件：悬停进入（回传 code）/ On Hover Enter (code)")]
     public UnityEvent<string> onHoverEnterCode;
 
@@ -57,6 +60,9 @@ public class TileInteractable : MonoBehaviour,
     private int originalSiblingIndex;
     private Coroutine animCo;
     private Color originalColor;
+    private int orderIndex = -1;
+
+    public int OrderIndex => orderIndex;
 
     void Awake()
     {
@@ -96,6 +102,11 @@ public class TileInteractable : MonoBehaviour,
     {
         bannedByRules = value;
         ApplyCurrentTint();
+    }
+
+    public void SetOrderIndex(int index)
+    {
+        orderIndex = Mathf.Max(-1, index);
     }
 
     private void ApplyCurrentTint()
@@ -143,7 +154,7 @@ public class TileInteractable : MonoBehaviour,
     {
         if (!interactable || bannedByRules) return;
         ClickBump();
-        onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+        InvokeClickEvents();
     }
 
     // 键盘/手柄可达性（可选但推荐）
@@ -169,7 +180,7 @@ public class TileInteractable : MonoBehaviour,
     {
         if (!interactable || bannedByRules) return;
         ClickBump();
-        onClickCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+        InvokeClickEvents();
     }
 
     // ---------------- 动画实现 ----------------
@@ -198,6 +209,13 @@ public class TileInteractable : MonoBehaviour,
         rt.anchoredPosition = targetPos;
         rt.localScale       = targetScale;
         animCo = null;
+    }
+
+    private void InvokeClickEvents()
+    {
+        string code = tileImage != null ? tileImage.code : string.Empty;
+        onClickCode?.Invoke(code);
+        onClickCodeWithIndex?.Invoke(code, orderIndex);
     }
 
     private void ClickBump()

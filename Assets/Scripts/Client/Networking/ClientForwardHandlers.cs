@@ -68,6 +68,51 @@ public sealed class ClientRoomJoinedHandler : IMessageHandler
             if (dto != null)
             {
                 UnityEngine.Debug.Log($"[RoomJoined] room={dto.RoomId} player={dto.PlayerId} seat={dto.Seat}");
+                facade?.OnRoomJoined(dto);
+            }
+        }
+        catch { }
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class ClientRoomReadyHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientRoomReadyHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.RoomReady };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<RoomReadyEvt>();
+            if (dto != null)
+            {
+                facade?.OnRoomReady(dto);
+            }
+        }
+        catch { }
+        return Task.FromResult(true);
+    }
+}
+
+public sealed class ClientGameStartedHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientGameStartedHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.GameStarted };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<GameStartedEvt>();
+            if (dto != null)
+            {
+                facade?.OnGameStarted(dto);
             }
         }
         catch { }

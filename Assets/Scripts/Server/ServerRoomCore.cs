@@ -213,24 +213,49 @@ public sealed class ServerRoomCore : IServerRoomCore
         lock (_roomLock)
         {
             if (!_roomsById.TryGetValue(roomId, out var room)) return -1;
-            return room.GetInGameId(playerId);
+            return room.GetSeat(playerId);
         }
     }
 
-    public void SetPlayerReady(string playerId, bool isReady)
+    public List<string> GetReadyPlayers(string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room)) return new List<string>();
+            return room.GetReadyPlayers();
+        }
+    }
+
+    public RoomStartInfo SetPlayerReady(string playerId, bool isReady)
     {
         lock (_roomLock)
         {
             if (_playerToRoom.TryGetValue(playerId, out var rid) && _roomsById.TryGetValue(rid, out var room))
             {
-                room.SetPlayerReady(playerId, isReady);
+                if (!room.SetPlayerReady(playerId, isReady))
+                    return null;
+
                 if (room.IsFull() && room.GetReadyPlayers().Count == 4)
                 {
                     room.AssignInGameIds();
                     room.SetState(GameRoomState.InProgress);
+
+                    var mapping = new Dictionary<string, int>();
+                    foreach (var pid in room.Players)
+                    {
+                        mapping[pid] = room.GetInGameId(pid);
+                    }
+
+                    return new RoomStartInfo
+                    {
+                        RoomId = rid,
+                        GameId = room.GameId,
+                        PlayerInGameIds = mapping
+                    };
                 }
             }
         }
+        return null;
     }
 
     public bool ValidateAndApplyAction(string playerId, string actionJson, out List<string> generatedEvents)

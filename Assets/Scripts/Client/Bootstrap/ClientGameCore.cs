@@ -25,15 +25,22 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     private ClientGameStatus status;
     private ClientGameState _state = ClientGameState.InLogin;
     public IAuthService Auth { get; private set; }
-    // public ILobbyService Lobby { get; }
+    public ILobbyService Lobby { get; private set; }
     public IMatchService Match { get; private set; }
-    // public IChatService Chat { get; }
+
+    private IMatchService matchService;
+    private ILobbyService lobbyService;
 
     void Awake()
     {
         status = new ClientGameStatus();
         Auth = new AuthCore(status);
-        var loginView = FindFirstObjectByType<LoginUIScreen>();
+        lobbyService = new LobbyCore(status);
+        matchService = new MatchCore(status);
+        Lobby = lobbyService;
+        Match = matchService;
+
+        var loginView = FindFirstObjectByType<LoginUIScreen>(FindObjectsInactive.Include);
         if (loginView != null)
         {
             loginView.SetAuthService(Auth);
@@ -42,6 +49,19 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         {
             // Debug.LogError("LoginUIScreen not found in scene!");
         }
+
+        var lobbyView = FindFirstObjectByType<LobbyUIScreen>(FindObjectsInactive.Include);
+        if (lobbyView != null)
+        {
+            lobbyService.BindView(lobbyView);
+        }
+
+        var inGameScreen = FindFirstObjectByType<InGameUIScreen>(FindObjectsInactive.Include);
+        if (inGameScreen != null)
+        {
+            matchService.BindView(inGameScreen);
+        }
+
         // Subscribe to login success to switch game state
         GameEvents.LoginSucceeded += OnLoginSucceeded;
         // TODO: HEARTBEAT
@@ -55,13 +75,13 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         // inGameHandler = FindFirstObjectByType<ClientInGame>();
 
     }
+    public IAuthService GetAuth() => Auth;
+    public ILobbyService GetLobby() => Lobby;
+    public IMatchService GetMatch() => Match;
+
     public void OnMjaiBatchReceived(MjaiBatchDto batch)
     {
         Match.OnMjaiBatchReceived(batch);
-    }
-    public void OnMatchEventsReceived(List<string> matchEvents)
-    {
-        Match.OnMatchEventsReceived(matchEvents);
     }
 
     public void OnSyncTimerReceived(float timerLeft)
@@ -78,6 +98,12 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     public void OnPlayerStatusReceived(PlayerStatusDto status)
     {
         Debug.Log($"Player {status.PlayerId} online={status.Online}");
+    }
+
+    public void OnGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerInGameIds)
+    {
+        _state = ClientGameState.InGame;
+        GameEvents.RaiseGameStateChanged(_state);
     }
 
     private IEnumerator HeartbeatRoutine()
@@ -105,6 +131,9 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         {
             StopCoroutine(heartbeatCoroutine);
         }
+
+        lobbyService?.BindView(null);
+        matchService?.BindView(null);
     }
 
     public void Update()

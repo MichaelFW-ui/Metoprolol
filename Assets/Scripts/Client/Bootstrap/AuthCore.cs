@@ -8,16 +8,20 @@ public sealed class AuthCore : IAuthService
     private ClientGameStatus _state;
     private ILoginView _view;
 
+    // ===== 构造 / 绑定视图 =====
     public AuthCore(ClientGameStatus _s)
     {
         _state = _s;
     }
+
 
     public void BindView(ILoginView view)
     {
         _view = view;
     }
 
+
+    // ===== 网络请求 =====
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
         return await ClientNetworkFacade.Instance.RegisterAsync(username, passwordPlain, ct);
@@ -28,6 +32,8 @@ public sealed class AuthCore : IAuthService
         return await ClientNetworkFacade.Instance.LoginAsync(username, passwordPlain, ct);
     }
 
+
+    // ===== UI 事件处理 =====
     public async Task OnLoginClicked()
     {
         if (_view == null) return;
@@ -44,6 +50,7 @@ public sealed class AuthCore : IAuthService
                 if (ok)
                 {
                     _view.SetMessage("登录成功");
+                    _state.SetSelfPlayerId(username);
                     GameEvents.RaiseLoginSucceeded();
                 }
                 else
@@ -92,6 +99,8 @@ public sealed class AuthCore : IAuthService
         _view.SetRegisterInteractable(canClick);
     }
 
+
+    // ===== 辅助逻辑 =====
     private bool ValidateInput(string username, string password)
     {
         if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
