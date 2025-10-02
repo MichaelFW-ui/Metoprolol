@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f859115e449895f4f92cd129998f5763, type: 3}
+  m_Name: ButtonLayoutDatabase
+  m_EditorClassIdentifier: 
+  presets:
+  - map:
+    - type: 0
+      anchorIndex: 0
+    - type: 6
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 0
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 6
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 3
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 4
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 5
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 7
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 1
+      anchorIndex: 1
+    - type: 2
+      anchorIndex: 2
+  - map:
+    - type: 0
+      anchorIndex: 1
+    - type: 1
+      anchorIndex: 2
+    - type: 2
+      anchorIndex: 3
