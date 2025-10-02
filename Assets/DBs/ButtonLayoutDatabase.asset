@@ -62,3 +62,12 @@ MonoBehaviour:
       anchorIndex: 2
     - type: 2
       anchorIndex: 3
+  - map:
+    - type: 6
+      anchorIndex: 0
+    - type: 0
+      anchorIndex: 1
+    - type: 1
+      anchorIndex: 2
+    - type: 2
+      anchorIndex: 3

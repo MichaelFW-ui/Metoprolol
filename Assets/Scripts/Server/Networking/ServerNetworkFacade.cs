@@ -18,6 +18,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
     private ServerGameCore serverCore;
 
+    // ------------------------------------------------------------------
+    // 初始化 / 绑定
+    // ------------------------------------------------------------------
     void Awake()
     {
         if (Instance == null)
@@ -48,6 +51,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         }
     }
 
+    // ------------------------------------------------------------------
+    // 出站：服务器 → 客户端（对局事件）
+    // ------------------------------------------------------------------
     public void SendMjaiBatch(string playerId, List<MjaiEvent> events, string roomId, int from)
     {
         var batch = new MjaiBatchDto
@@ -65,6 +71,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     }
 
 
+    // ------------------------------------------------------------------
+    // 出站：服务器 → 客户端（系统事件）
+    // ------------------------------------------------------------------
     public void SendHeartbeat(long timestamp = 0)
     {
         ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.Heartbeat, timestamp);
@@ -75,8 +84,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         ServerTransportHost.Instance.BroadcastEvent(RoutesDefs.Events.PlayerStatus, JToken.FromObject(status));
     }
 
-    // 只能从Handler访问。
-    // ===== 房间：Join/Leave =====
+    // ------------------------------------------------------------------
+    // 入站：由 Handler 调用的房间请求处理
+    // ------------------------------------------------------------------
     public RoomJoinResp RoomJoin(int clientId, RoomJoinReq req)
     {
         if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
@@ -98,6 +108,24 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomJoined, JToken.FromObject(evt));
         }
 
+        if (playerIdToClientId.TryGetValue(playerId, out var newClientId))
+        {
+            foreach (var member in members)
+            {
+                if (member == playerId) continue;
+                var memberSeat = serverCore.Room.GetSeatInRoom(member, req.RoomId);
+                var existingEvt = new RoomJoinedEvt { RoomId = req.RoomId, PlayerId = member, Seat = memberSeat };
+                ServerTransportHost.Instance.SendEventToClient(newClientId, RoutesDefs.Events.RoomJoined, JToken.FromObject(existingEvt));
+            }
+
+            var readyList = serverCore.Room.GetReadyPlayers(req.RoomId);
+            foreach (var readyId in readyList)
+            {
+                var readyEvt = new RoomReadyEvt { RoomId = req.RoomId, PlayerId = readyId, Ready = true };
+                ServerTransportHost.Instance.SendEventToClient(newClientId, RoutesDefs.Events.RoomReady, JToken.FromObject(readyEvt));
+            }
+        }
+
         return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
     }
 
@@ -111,6 +139,38 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
         serverCore.Room.LeaveRoom(playerId);
         return new RoomLeaveResp { Ok = true, Msg = "OK" };
+    }
+
+    public RoomReadyResp RoomReady(int clientId, RoomReadyReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomReadyResp { Ok = false, Msg = "Player not bound" };
+
+        var rid = string.IsNullOrEmpty(req?.RoomId) ? serverCore.Room.GetRoomIdForPlayer(playerId) : req.RoomId;
+        if (string.IsNullOrEmpty(rid))
+            return new RoomReadyResp { Ok = false, Msg = "Not in room" };
+
+        if (!serverCore.Room.IsMemberOfRoom(playerId, rid))
+            return new RoomReadyResp { Ok = false, Msg = "Not in room" };
+
+        bool requestedReady = req?.Ready ?? true;
+
+        var startInfo = serverCore.Room.SetPlayerReady(playerId, requestedReady);
+
+        BroadcastRoomReady(rid, playerId, requestedReady);
+
+        if (startInfo != null)
+        {
+            BroadcastGameStarted(startInfo);
+        }
+
+        return new RoomReadyResp
+        {
+            Ok = true,
+            Msg = "OK",
+            Ready = requestedReady,
+            Started = startInfo != null
+        };
     }
     public RegisterResp Register(RegisterReq req)
     {
@@ -128,6 +188,9 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         return new LoginResp { Ok = ok, Msg = ok ? "OK" : "Fail" };
     }
 
+    // ------------------------------------------------------------------
+    // 出站：服务器 → 客户端（房间广播辅助）
+    // ------------------------------------------------------------------
     public async Task<RoomCreateResp> CreateRoomAsync(RoomCreateReq req, int ownerClientId, CancellationToken ct)
     {
         string rid = null;
@@ -159,6 +222,58 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             return serverCore.Auth.GetToggle(pid, type);
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------
+    // 内部辅助方法
+    // ------------------------------------------------------------------
+    private void BroadcastRoomReady(string roomId, string playerId, bool ready)
+    {
+        var members = serverCore.Room.GetRoomMembers(roomId);
+        var clients = ResolveClientIds(members);
+        if (clients.Count == 0) return;
+
+        var evt = new RoomReadyEvt
+        {
+            RoomId = roomId,
+            PlayerId = playerId,
+            Ready = ready
+        };
+
+        ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomReady, JToken.FromObject(evt));
+    }
+
+    private void BroadcastGameStarted(RoomStartInfo info)
+    {
+        if (info == null) return;
+
+        var members = serverCore.Room.GetRoomMembers(info.RoomId);
+        var clients = ResolveClientIds(members);
+        if (clients.Count == 0) return;
+
+        var evt = new GameStartedEvt
+        {
+            RoomId = info.RoomId,
+            GameId = info.GameId,
+            PlayerInGameIds = info.PlayerInGameIds
+        };
+
+        ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.GameStarted, JToken.FromObject(evt));
+    }
+
+    private List<int> ResolveClientIds(IEnumerable<string> playerIds)
+    {
+        var clients = new List<int>();
+        if (playerIds == null) return clients;
+
+        foreach (var pid in playerIds)
+        {
+            if (playerIdToClientId.TryGetValue(pid, out var cid))
+            {
+                clients.Add((int)cid);
+            }
+        }
+        return clients;
     }
 
     // ===== IServerNetworkHandler =====
@@ -244,6 +359,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         router.Register(new LoginHandler(this, transport));
         router.Register(new RoomJoinHandler(this, transport));
         router.Register(new RoomLeaveHandler(this, transport));
+        router.Register(new RoomReadyHandler(this, transport));
         router.Register(new MjaiActionHandler(this));
         router.Register(new MjaiSyncHandler(this, transport));
         router.Register(new ToggleSetHandler(this));

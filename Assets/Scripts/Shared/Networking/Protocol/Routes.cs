@@ -22,6 +22,7 @@ namespace Networking.Protocol
         {
             public const string RoomCreated = "lobby/room/created";
             public const string RoomJoined = "lobby/room/joined";
+            public const string RoomReady = "lobby/room/ready/state";
             public const string GameStarted = "match/started";
             public const string PlayerStatus = "lobby/player/status";
             public const string ProfileInfo = "lobby/profile/info";

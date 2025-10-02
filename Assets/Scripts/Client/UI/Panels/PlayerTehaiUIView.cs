@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Events;
 
 // —— 方向与状态枚举（保持与你的风格一致）——
 // public enum TehaiUIViewState
@@ -54,11 +55,23 @@ public class PlayerTehaiUIView : MonoBehaviour
 
     private Coroutine initialDrawRoutine;
 
+    public event Action<string, int> OnTileClickedWithIndex;
+
     // ————————— 生命周期 —————————
 
     void Awake()
     {
         CaptureInitialSnapshot();
+    }
+
+    void OnEnable()
+    {
+        BindTileInteractables();
+    }
+
+    void OnDisable()
+    {
+        UnbindTileInteractables();
     }
 
     void Start()
@@ -281,9 +294,25 @@ public class PlayerTehaiUIView : MonoBehaviour
         // 前 actualTileCount 张保持显示
         UpdateTileActivation();
         ToggleInteractables(false, actualTileCount);
+        UpdateTileOrderMetadata(actualTileCount);
 
         // 标记状态（需整体归位）
         state = TehaiUIViewState.AfterDahai;
+    }
+
+    public void HandleDahaiCodeWithIndex(string code, int orderIndex)
+    {
+        if (string.IsNullOrEmpty(code))
+            return;
+
+        int maxIndex = Mathf.Clamp(actualTileCount, 0, handTiles?.Count ?? 0) - 1;
+        if (orderIndex < 0 || orderIndex > maxIndex)
+        {
+            Debug.LogWarning($"HandleDahaiCodeWithIndex: orderIndex 超出范围 (index={orderIndex}, max={maxIndex})");
+            return;
+        }
+
+        OnTileClickedWithIndex?.Invoke(code, orderIndex);
     }
 
     /// <summary>
@@ -633,6 +662,8 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         for (int i = 0; i < count; i++)
             handTiles[i] = segment[i];
+
+        UpdateTileOrderMetadata(count);
     }
 
     private int InsertLastTileByTileOrder(int count)
@@ -671,6 +702,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             handTiles[i] = handTiles[i - 1];
 
         handTiles[insertIndex] = buffer;
+        UpdateTileOrderMetadata(count);
         return insertIndex;
     }
 
@@ -686,8 +718,13 @@ public class PlayerTehaiUIView : MonoBehaviour
 
     private void ReinitializeInteractables(int count)
     {
-        if (handTiles == null || count <= 0) return;
+        if (handTiles == null) return;
+
+        UpdateTileOrderMetadata(count);
+
         count = Mathf.Clamp(count, 0, handTiles.Count);
+        if (count <= 0) return;
+
         for (int i = 0; i < count; i++)
         {
             var tile = handTiles[i];
@@ -710,6 +747,50 @@ public class PlayerTehaiUIView : MonoBehaviour
         }
     }
 
+    private void UpdateTileOrderMetadata(int activeCount)
+    {
+        if (handTiles == null || handTiles.Count == 0) return;
+
+        int clampedCount = Mathf.Clamp(activeCount, 0, handTiles.Count);
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            if (!interactable) continue;
+
+            int orderIndex = i < clampedCount ? i : -1;
+            interactable.SetOrderIndex(orderIndex);
+        }
+    }
+
+    private void BindTileInteractables()
+    {
+        if (handTiles == null) return;
+
+        foreach (var tile in handTiles)
+        {
+            var interactable = tile ? tile.GetComponent<TileInteractable>() : null;
+            if (!interactable) continue;
+
+            interactable.onClickCodeWithIndex.RemoveListener(HandleDahaiCodeWithIndex);
+            interactable.onClickCodeWithIndex.AddListener(HandleDahaiCodeWithIndex);
+        }
+    }
+
+    private void UnbindTileInteractables()
+    {
+        if (handTiles == null) return;
+
+        foreach (var tile in handTiles)
+        {
+            var interactable = tile ? tile.GetComponent<TileInteractable>() : null;
+            if (!interactable) continue;
+
+            interactable.onClickCodeWithIndex.RemoveListener(HandleDahaiCodeWithIndex);
+        }
+    }
+
     private void UpdateTileActivation()
     {
         for (int i = 0; i < handTiles.Count; i++)
@@ -727,6 +808,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         if (handTiles == null) return;
         foreach (var t in handTiles)
             if (t) t.gameObject.SetActive(false);
+        UpdateTileOrderMetadata(0);
     }
 
     private IEnumerator CoInitialHandWithDrawAnim(List<string> codes)
