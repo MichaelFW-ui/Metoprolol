@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using System.Text.RegularExpressions;
-using UnityEditor.UI;
+// using UnityEditor.UI;
 using System.Collections;
 public class Tehai : IEnumerable<Tile>
 {

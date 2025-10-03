@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -111,3 +112,4 @@ public sealed class AuthCore : IAuthService
         return true;
     }
 }
+#endif

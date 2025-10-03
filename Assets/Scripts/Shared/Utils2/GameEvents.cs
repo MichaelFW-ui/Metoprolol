@@ -1,5 +1,5 @@
 using System;
-
+#if !UNITY_SERVER
 // Lightweight app-wide event hub for client state transitions
 public static class GameEvents
 {
@@ -21,3 +21,4 @@ public static class GameEvents
         MainThreadDispatcher.Post(() => GameStateChanged?.Invoke(state));
     }
 }
+#endif
