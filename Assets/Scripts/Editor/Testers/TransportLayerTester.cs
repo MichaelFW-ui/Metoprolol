@@ -12,11 +12,11 @@ using Networking.Protocol;
 using Debug = UnityEngine.Debug;
 
 /// <summary>
-/// 独立验证 WebSocketTransport（Watson 版）的连通性：
-/// 1) 启动一对传输实例（Server/Client）。
-/// 2) 验证事件 C→S 与 S→C 流程。
-/// 3) 验证请求/响应 C→S→C 流程。
-/// 说明：已移除 HttpListener 与 ClientWebSocket 的反射检查与 URLACL 权限检测。
+/// 独立验证 WebSocketTransport（Fleck 版）的连通性：
+/// 1. 启动一对传输实例（Server/Client）。
+/// 2. 验证事件 C→S 与 S→C 流程。
+/// 3. 验证请求/响应 C→S→C 流程。
+/// 说明：已移除 HttpListener/ClientWebSocket 相关检查；以“收到分配的 ClientId”作为连接就绪判定。
 /// </summary>
 public static class TransportLayerTester
 {
@@ -51,21 +51,21 @@ public static class TransportLayerTester
 
         try
         {
-            // 注册回调
+            // 回调注册
             server.RegisterHandler((senderId, json) => serverState.HandleAsync(server, senderId, json));
             client.RegisterHandler((_, json)          => clientState.HandleAsync(json));
 
             var port = TestPort;
 
-            // 启动服务器（Watson 版无需 URLACL 权限检测）
+            // 启动服务器（Fleck 版无需 URLACL/权限）
             server.StartServer(port);
-            Debug.Log($"🔌 服务器监听地址: ws://127.0.0.1:{port}/ （WatsonWebsocket 无 path 限制）");
+            Debug.Log($"🔌 服务器监听地址: ws://127.0.0.1:{port}/");
 
-            // 启动客户端（path 无意义，保留根形式即可）
+            // 启动客户端（Fleck 不看 path，根路径即可）
             client.StartClient($"ws://localhost:{port}");
             Debug.Log($"🔌 客户端开始连接 ws://localhost:{port}");
 
-            // 等待客户端拿到服务器分配的 ClientId（同时也意味着连接与握手成功）
+            // 以“拿到分配的 ClientId”为 ready 判定
             if (!await WaitUntilAsync(() => GetAssignedClientId(client) > 0, TimeSpan.FromSeconds(5), cts.Token))
             {
                 Debug.LogError("❌ 客户端未收到服务器分配的 ClientId（连接/握手失败）");
@@ -208,7 +208,7 @@ public static class TransportLayerTester
         };
     }
 
-    // —— 通过反射读取 _localClientId（保持你的老接口）
+    // —— 通过反射读取 _localClientId（沿用你原来的做法）
     private static int GetAssignedClientId(WebSocketTransport transport)
     {
         var field = typeof(WebSocketTransport).GetField("_localClientId", BindingFlags.NonPublic | BindingFlags.Instance);
@@ -236,8 +236,8 @@ public static class TransportLayerTester
                 var env = JsonConvert.DeserializeObject<Envelope>(json);
                 if (env == null) return Task.CompletedTask;
 
-                var payload   = ExtractPayload(env.Payload);
-                LastClientId  = senderId;
+                var payload  = ExtractPayload(env.Payload);
+                LastClientId = senderId;
 
                 if (env.Type == MsgType.Event && env.Route == ClientToServerRoute)
                 {
