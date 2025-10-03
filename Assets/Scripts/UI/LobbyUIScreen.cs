@@ -1,7 +1,7 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
-
+#if !UNITY_SERVER
 public class LobbyUIScreen : MonoBehaviour, ILobbyView
 {
     public static LobbyUIScreen Instance;
@@ -23,6 +23,7 @@ public class LobbyUIScreen : MonoBehaviour, ILobbyView
 
     void OnDisable()
     {
+
         GameCoreHost.Instance?.clientCore?.Lobby?.BindView(null);
     }
 
@@ -77,3 +78,4 @@ public class LobbyUIScreen : MonoBehaviour, ILobbyView
     public void RaiseLeaveButton() => OnLeaveButtonClicked?.Invoke();
     public void RaiseJoinButton(string roomId) => OnJoinRoomRequested?.Invoke(roomId);
 }
+#endif

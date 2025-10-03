@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+#if !UNITY_SERVER
 using UnityEditor;
 using UnityEngine;
 using System;
@@ -273,4 +274,5 @@ public static class NetworkLayerTester
         return false;
     }
 }
+#endif
 #endif

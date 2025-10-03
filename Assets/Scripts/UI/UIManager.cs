@@ -1,7 +1,7 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
-
+#if !UNITY_SERVER
 public class UIManager : MonoBehaviour
 {
     public static UIManager Instance;
@@ -54,3 +54,4 @@ public class UIManager : MonoBehaviour
         }
     }
 }
+#endif

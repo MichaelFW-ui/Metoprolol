@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -106,3 +107,4 @@ public sealed class MatchCore : IMatchService
         return Task.FromResult((false, "DiceRequest 未实现"));
     }
 }
+#endif

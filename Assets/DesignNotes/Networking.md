@@ -7,6 +7,9 @@
 - **WebSocketTransport**（实现 `INetworkTransport`）
   - 负责启动/连接、收发文本帧、心跳保活、断线回调。
   - 文件：`Assets/Scripts/Shared/Networking/WebSocketTransport.cs`
+  - 服务端改用 Fleck `WebSocketServer`（替换旧版 HttpListener），无须 URLACL 配置即可在编辑器内启动；客户端仍以内置 `ClientWebSocket` 连接。
+  - 初次握手阶段会由服务器发送 `SYS:ASSIGN_ID:{clientId}`，客户端通过反射读取 `_localClientId` 确认就绪；双方通过 `SYS:PING/SYS:PONG` 维持心跳。
+  - `SetManualStartMode(true)` 可阻止 Awake 自动起服，配合 `UseTransportForTesting(new WebSocketTransport())` 允许在测试或多实例场景下按需指定监听端口。
 
 - **MessageRouter**（路由与请求-应答配对）
   - 解析入站 JSON 为 `Envelope` 并按 `Route` 分发到 `IMessageHandler`。
@@ -160,6 +163,13 @@ sequenceDiagram
   MR->>CFA: 派发到 ClientForwardHandlers
   CFA->>UI: 转发到 ClientGameCore
 ```
+
+## 编辑器验证流程
+
+- **传输层自检**：`Tools ▸ Mahjong ▸ 传输层联通测试` 调用 `TransportLayerTester`，直接拉起一对 `WebSocketTransport` 并验证事件、请求/响应链路，可快速发现 Fleck 端口占用或握手失败。
+- **网络层（Mock）**：`Tools ▸ Mahjong ▸ 网络层联通测试` 使用 `MockNetworkTransport` 双向打通 Facade/Host/Router，在内存中复现登录、房间加入等业务，用于验证 handler 注册与路由映射是否正确。
+- **网络层（真实传输）**：`Tools ▸ Mahjong ▸ 网络层真实传输测试` 会创建真实的客户端/服务器 Host，调用 `SetManualStartMode(true)` 禁止 Awake 自动起服，再通过 `UseTransportForTesting(new WebSocketTransport())` 注入 Fleck 传输并手动监听 `ws://127.0.0.1:17877/`。测试流程涵盖 ClientId 分配、`RouterClient` 请求超时控制以及房间事件广播，可在本地验证“Mock 通过但真实连不上”的场景。
+- 所有测试都会在结束时调用 `ShutdownTransport()` 并重置单例字段，避免残留的 Socket 或静态实例污染后续编辑器会话。
 
 ## Mjai事件
 

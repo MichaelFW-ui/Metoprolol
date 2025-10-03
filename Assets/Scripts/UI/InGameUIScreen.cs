@@ -1,6 +1,6 @@
 using UnityEngine;
 using System;
-
+#if !UNITY_SERVER
 public class InGameUIScreen : MonoBehaviour, IInGameView
 {
     public static InGameUIScreen Instance;
@@ -58,3 +58,4 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
         matchService = service;
     }
 }
+#endif

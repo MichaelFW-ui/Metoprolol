@@ -1,5 +1,5 @@
 using Networking.Protocol;
-
+#if !UNITY_SERVER
 public class ClientGameStatus
 {
 
@@ -20,3 +20,4 @@ public class ClientGameStatus
     }
 
 }
+#endif

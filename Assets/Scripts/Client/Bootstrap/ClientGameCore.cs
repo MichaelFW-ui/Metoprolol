@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections;
 using Unity.Collections;
 using System.Collections.Generic;
@@ -166,3 +167,4 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
         // SceneManager.LoadScene("Login");
     }
 }
+#endif
