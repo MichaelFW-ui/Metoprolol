@@ -162,7 +162,8 @@ public class TileImage : MonoBehaviour
         if (h <= 1.0001f)
         {
             // 再做一次布局并延迟一帧重试
-            StartCoroutine(ApplyAfterLayoutPass());
+            if (gameObject.activeInHierarchy && enabled)
+                StartCoroutine(ApplyAfterLayoutPass());
             return;
         }
 

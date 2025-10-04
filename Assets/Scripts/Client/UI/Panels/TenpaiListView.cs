@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
-using Unity.VisualScripting;
 
 #if !UNITY_SERVER
 /// <summary>
@@ -36,7 +35,7 @@ public sealed class TenpaiListView : MonoBehaviour
     /// <summary>
     /// 设置听牌结果。
     /// </summary>
-    public void SetData(List<TenpaiCandidate> candidates, bool isNoYaku)
+    public void SetData(List<TenpaiCandidate> candidates, bool isNoYaku, bool isFuriten)
     {
         int count = candidates != null ? Mathf.Min(candidates.Count, unitViews.Count) : 0;
 
@@ -50,11 +49,12 @@ public sealed class TenpaiListView : MonoBehaviour
             {
                 var candidate = candidates[i];
                 unit.gameObject.SetActive(true);
-                unit.SetData(candidate.tile, candidate.remain);
+                unit.SetData(candidate.tile, candidate.remain, isFuriten);
             }
             else
             {
                 unit.gameObject.SetActive(false);
+                unit.ResetVisual();
             }
         }
 
