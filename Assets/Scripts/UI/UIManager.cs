@@ -22,9 +22,10 @@ public class UIManager : MonoBehaviour
         GameEvents.GameStateChanged += OnGameStateChanged;
 
         // 初始显示登录界面，隐藏其他
-        if (loginUIManager != null) loginUIManager.Show();
-        if (lobbyUIManager != null) lobbyUIManager.gameObject.SetActive(false);
-        if (inGameUIManager != null) inGameUIManager.gameObject.SetActive(false);
+        // TODO Not Now
+        // if (loginUIManager != null) loginUIManager.Show();
+        // if (lobbyUIManager != null) lobbyUIManager.gameObject.SetActive(false);
+        // if (inGameUIManager != null) inGameUIManager.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
