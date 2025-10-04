@@ -15,6 +15,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
     {
         public List<TenpaiListView.TenpaiCandidate> candidates;
         public bool isNoYaku;
+        public bool furiten;
     }
 
     [Header("手牌视图")]
@@ -76,7 +77,8 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
                     candidates = info.candidates != null
                         ? new List<TenpaiListView.TenpaiCandidate>(info.candidates)
                         : null,
-                    isNoYaku = info.isNoYaku
+                    isNoYaku = info.isNoYaku,
+                    furiten = info.furiten
                 };
 
                 infoByTileCode[code] = copy;
@@ -183,7 +185,10 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
         var candidates = info.candidates != null
             ? new List<TenpaiListView.TenpaiCandidate>(info.candidates)
             : new List<TenpaiListView.TenpaiCandidate>();
-        tenpaiListView.SetData(candidates, info.isNoYaku);
+        tenpaiListView.SetData(candidates, info.isNoYaku, info.furiten);
+
+        if (tehaiView != null)
+            tehaiView.SetFuritenIndicatorVisible(info.furiten);
     }
 
     private void HandleHoverExit(TileInteractable interactable)
@@ -200,6 +205,8 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             return;
         tenpaiListView.UpdateNoYaku(false);
         tenpaiListView.gameObject.SetActive(false);
+        if (tehaiView != null)
+            tehaiView.SetFuritenIndicatorVisible(false);
     }
 
     public void SetRiichi()
@@ -235,6 +242,8 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
         }
 
         riichiLocked = true;
+        if (tehaiView != null)
+            tehaiView.SetFuritenIndicatorVisible(false);
     }
 
     public void UnsetRiichi()
@@ -254,6 +263,8 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
 
         riichiInteractableCache.Clear();
         riichiLocked = false;
+        if (tehaiView != null)
+            tehaiView.SetFuritenIndicatorVisible(false);
     }
 
     private struct ListenerRecord

@@ -53,6 +53,9 @@ public class PlayerTehaiUIView : MonoBehaviour
     [SerializeField] private bool snapshotCaptured = false;
     [SerializeField] private Vector2 initialFirstAnchoredPos;
 
+    [Header("状态显示 / Furiten 指示器")]
+    [SerializeField] private GameObject furitenIndicator;
+
     private Coroutine initialDrawRoutine;
 
     public event Action<string, int> OnTileClickedWithIndex;
@@ -489,6 +492,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         UpdateTileActivation();
         ReinitializeInteractables(n);
         ToggleInteractables(true, n);
+        SetFuritenIndicatorVisible(false);
     }
 
     // ————————— 私有工具 —————————
@@ -809,6 +813,13 @@ public class PlayerTehaiUIView : MonoBehaviour
         foreach (var t in handTiles)
             if (t) t.gameObject.SetActive(false);
         UpdateTileOrderMetadata(0);
+        SetFuritenIndicatorVisible(false);
+    }
+
+    public void SetFuritenIndicatorVisible(bool visible)
+    {
+        if (furitenIndicator && furitenIndicator.activeSelf != visible)
+            furitenIndicator.SetActive(visible);
     }
 
     private IEnumerator CoInitialHandWithDrawAnim(List<string> codes)
