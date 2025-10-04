@@ -5,7 +5,22 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
 {
     public static InGameUIScreen Instance;
 
+    [Header("手牌与听牌展示")]
     [SerializeField] private PlayerTehaiUIView playerTehaiUIView;
+    [SerializeField] private PlayerTehaiTenpaiPresenter tenpaiPresenter;
+    [SerializeField] private TenpaiListView tenpaiListView;
+    [SerializeField] private TableView tableView;
+
+    [Header("操作按钮面板")]
+    [SerializeField] private ButtonPanelLayout buttonPanelLayout;
+    [SerializeField] private InfoButtonListView infoButtonListView;
+
+    [Header("底部测试脚本（可选）")]
+    [SerializeField] private TestTehaiUIAnim testTehaiAnim;
+    [SerializeField] private TestButtonPanelLayout testButtonPanel;
+    [SerializeField] private TestInfoButtonListView testInfoButtons;
+    [SerializeField] private TestRiichiButtonAndTenpai testRiichiFlow;
+
     private IMatchService matchService;
     private string lastSelectedCode;
     private int lastSelectedIndex = -1;
@@ -19,6 +34,24 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     {
         if (!playerTehaiUIView)
             playerTehaiUIView = FindFirstObjectByType<PlayerTehaiUIView>(FindObjectsInactive.Include);
+
+        if (!tenpaiPresenter)
+            tenpaiPresenter = FindFirstObjectByType<PlayerTehaiTenpaiPresenter>(FindObjectsInactive.Include);
+
+        if (!tenpaiListView && tenpaiPresenter != null)
+            tenpaiListView = tenpaiPresenter.GetComponentInChildren<TenpaiListView>(true);
+
+        if (!buttonPanelLayout)
+            buttonPanelLayout = FindFirstObjectByType<ButtonPanelLayout>(FindObjectsInactive.Include);
+
+        if (!infoButtonListView && buttonPanelLayout != null)
+        {
+            // 假定 InfoButtonListView 与 ButtonPanelLayout 同层或子节点
+            infoButtonListView = buttonPanelLayout.GetComponentInChildren<InfoButtonListView>(true);
+        }
+
+        if (!tableView)
+            tableView = FindFirstObjectByType<TableView>(FindObjectsInactive.Include);
 
         if (playerTehaiUIView != null)
             playerTehaiUIView.OnTileClickedWithIndex += HandleDahaiCode;
@@ -57,5 +90,19 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     {
         matchService = service;
     }
+
+    // === 对外暴露的便捷访问器 ===
+
+    public PlayerTehaiUIView TehaiView => playerTehaiUIView;
+    public PlayerTehaiTenpaiPresenter TenpaiPresenter => tenpaiPresenter;
+    public TenpaiListView TenpaiList => tenpaiListView;
+    public TableView Table => tableView;
+    public ButtonPanelLayout ButtonPanel => buttonPanelLayout;
+    public InfoButtonListView InfoButtons => infoButtonListView;
+
+    public TestTehaiUIAnim TehaiTest => testTehaiAnim;
+    public TestButtonPanelLayout ButtonPanelTest => testButtonPanel;
+    public TestInfoButtonListView InfoButtonTest => testInfoButtons;
+    public TestRiichiButtonAndTenpai RiichiFlowTest => testRiichiFlow;
 }
 #endif

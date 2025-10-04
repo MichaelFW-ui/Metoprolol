@@ -5,7 +5,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Networking.Protocol;
 using UnityEngine;
-using UnityEngine.Assertions;
 
 /// <summary>
 /// 客户端对局核心：维护本地 PlayerState，并通过 IInGameView 驱动 UI。
@@ -14,15 +13,11 @@ public sealed class MatchCore : IMatchService
 {
     private readonly ClientGameStatus status;
     private readonly PlayerState playerState;
+    private readonly MatchMjaiPresenter presenter;
     private IInGameView view;
-
-    private Tile lastSelectedTile;
-    private int lastSelectedIndex = -1;
     private Dictionary<string, int> playerInGameIds = new();
 
     public PlayerState PlayerState => playerState;
-    public Tile LastSelectedTile => lastSelectedTile;
-    public int LastSelectedIndex => lastSelectedIndex;
     public IReadOnlyDictionary<string, int> PlayerInGameIds => playerInGameIds;
 
     // ===== Lifecycle =====
@@ -30,6 +25,7 @@ public sealed class MatchCore : IMatchService
     {
         status = gameStatus ?? throw new ArgumentNullException(nameof(gameStatus));
         playerState = new PlayerState(0);
+        presenter = new MatchMjaiPresenter(status, playerState);
     }
 
     // ===== View Binding =====
@@ -44,7 +40,19 @@ public sealed class MatchCore : IMatchService
         view = targetView;
 
         if (view != null)
+        {
             view.AttachMatchService(this);
+
+            if (view is InGameUIScreen screen)
+            {
+                presenter.BindViews(screen.TehaiView,
+                                     screen.TenpaiPresenter,
+                                     screen.TenpaiList,
+                                     screen.ButtonPanel,
+                                     screen.InfoButtons,
+                                     screen.Table);
+            }
+        }
     }
 
 
@@ -54,19 +62,7 @@ public sealed class MatchCore : IMatchService
         if (string.IsNullOrWhiteSpace(code))
             return;
 
-        Assert.IsNotNull(status);
-
-        try
-        {
-            lastSelectedTile = new Tile(code);
-            lastSelectedIndex = orderIndex;
-        }
-        catch (Exception ex)
-        {
-            Debug.LogWarning($"MatchCore.OnHandTileClicked: 解析牌码失败 {code}, {ex.Message}");
-            return;
-        }
-
+        presenter.ApplyPlayerSelection(code, orderIndex);
         view?.ShowTileSelection(code, orderIndex);
     }
 
@@ -74,12 +70,7 @@ public sealed class MatchCore : IMatchService
     // ===== Network Events =====
     public void OnMjaiBatchReceived(MjaiBatchDto batch)
     {
-        if (batch == null)
-            return;
-
-        // TODO: 将 Mjai 批处理应用到 playerState 并刷新 UI。
-        int eventCount = batch.JsonEvents != null ? batch.JsonEvents.Count : 0;
-        Debug.Log($"[MatchCore] 收到 Mjai 批次，事件数: {eventCount}");
+        presenter.HandleMjaiBatch(batch);
     }
 
     /// <summary>网络同步：对局开始。</summary>
@@ -94,10 +85,8 @@ public sealed class MatchCore : IMatchService
             playerState.playerId = (byte)Mathf.Clamp(inGameId, 0, 3);
         }
 
-        lastSelectedTile = null;
-        lastSelectedIndex = -1;
-
         view?.ShowGameStarted(roomId, gameId);
+        presenter.HandleGameStarted(roomId, gameId, playerInGameIds);
     }
 
     // ===== Misc Operations =====
