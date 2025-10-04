@@ -18,49 +18,49 @@ MonoBehaviour:
       anchorIndex: 0
     - type: 6
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 0
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 6
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 3
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 4
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 5
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 7
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 1
       anchorIndex: 1
-    - type: 2
+    - type: 8
       anchorIndex: 2
   - map:
     - type: 0
       anchorIndex: 1
     - type: 1
       anchorIndex: 2
-    - type: 2
+    - type: 8
       anchorIndex: 3
   - map:
     - type: 6
@@ -69,5 +69,5 @@ MonoBehaviour:
       anchorIndex: 1
     - type: 1
       anchorIndex: 2
-    - type: 2
+    - type: 8
       anchorIndex: 3

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-public enum ButtonType { Riichi, Ryukyoku, Cancel, Chi, Pon, Kan, Tsumo, Ron }
+public enum ButtonType { Riichi, Ryukyoku, Cancel, Chi, Pon, Kan, Tsumo, Ron, Skip }
 
 [Serializable]
 public class ButtonEntry

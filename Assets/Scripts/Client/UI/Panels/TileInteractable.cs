@@ -1,8 +1,7 @@
 // 文件名：TileInteractable.cs
-// 作用：给 TileImage 增加“像 Button 一样”的悬停与点击交互。
+// 作用：给 TileImage 增加“像 Button 一样”的悬停与点击交互，且只在 RawImage 的非透明像素上响应。
 // 依赖：同物体上需有 TileImage（RawImage 版本）。
 using System.Collections;
-// using System.Numerics;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -13,7 +12,8 @@ using Vector2 = UnityEngine.Vector2;
 [RequireComponent(typeof(RawImage))]
 public class TileInteractable : MonoBehaviour,
     IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler,
-    ISelectHandler, IDeselectHandler, ISubmitHandler
+    ISelectHandler, IDeselectHandler, ISubmitHandler,
+    ICanvasRaycastFilter                                  // ✅ 新增：像素级命中过滤
 {
     [Header("悬停上浮像素 / Hover Lift (px)")]
     public float hoverLiftPx = 8f;
@@ -45,11 +45,22 @@ public class TileInteractable : MonoBehaviour,
     [Header("事件：悬停离开（回传 code）/ On Hover Exit (code)")]
     public UnityEvent<string> onHoverExitCode;
 
-    // 可选：悬停/点击时改变颜色
     [Header("可选：高亮颜色（Alpha 保持）/ Optional: Highlight Tint")]
     public bool useHighlightTint = false;
     public Color hoverTint = new Color(1f, 1f, 1f, 1f);
     public Color normalTint = new Color(1f, 1f, 1f, 1f);
+
+    // === 新增：透明度命中过滤配置 ===
+    [Header("像素命中过滤 / Alpha Hit Test")]
+    [Tooltip("只在 RawImage 的非透明像素上响应 UI 事件")]
+    public bool alphaHitTest = true;
+
+    [Range(0f, 1f)]
+    [Tooltip("Alpha 阈值（≥该阈值才算命中）")]
+    public float alphaThreshold = 0.1f;
+
+    [Tooltip("Texture2D 不可读时是否直接放行（true：放行；false：屏蔽）")]
+    public bool passWhenTextureNotReadable = true;
 
     private TileImage tileImage;
     private RawImage rawImage;
@@ -77,10 +88,7 @@ public class TileInteractable : MonoBehaviour,
 
     public void Reinitialize()
     {
-        if (!rt)
-        {
-            rt = GetComponent<RectTransform>();
-        }
+        if (!rt) rt = GetComponent<RectTransform>();
 
         baseAnchoredPos = rt.anchoredPosition;
         baseScale = rt.localScale;
@@ -157,7 +165,6 @@ public class TileInteractable : MonoBehaviour,
         InvokeClickEvents();
     }
 
-    // 键盘/手柄可达性（可选但推荐）
     public void OnSelect(BaseEventData eventData)
     {
         if (!interactable || bannedByRules) return;
@@ -193,7 +200,7 @@ public class TileInteractable : MonoBehaviour,
     private IEnumerator AnimRoutine(Vector2 targetPos, Vector3 targetScale)
     {
         Vector2 fromPos = rt.anchoredPosition;
-        UnityEngine.Vector3 fromScale = rt.localScale;
+        Vector3 fromScale = rt.localScale;
         float t = 0f;
         float dur = Mathf.Max(0.01f, animDuration);
 
@@ -260,5 +267,40 @@ public class TileInteractable : MonoBehaviour,
         }
 
         animCo = null;
+    }
+
+    // ---------------- 像素级命中判定（关键） ----------------
+    // 让 GraphicRaycaster 在命中阶段就过滤透明像素
+    public bool IsRaycastLocationValid(Vector2 sp, Camera eventCamera)
+    {
+        if (!alphaHitTest) return true;                 // 未启用则全部命中
+        if (!interactable || bannedByRules) return false;
+
+        if (!rawImage || rawImage.texture == null) return false;
+
+        // 仅支持 Texture2D 的像素读取；RenderTexture/Texture 不可读时可按配置放行或拦截
+        var tex2D = rawImage.texture as Texture2D;
+        if (tex2D == null)
+            return passWhenTextureNotReadable;
+
+        // 1) 屏幕点 -> 本地矩形坐标
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, sp, eventCamera, out var local))
+            return false;
+
+        var rect = rt.rect; // 注意：rect.x/y 已含 pivot 偏移
+        float nx = (local.x - rect.x) / rect.width;   // 归一化到 [0,1]
+        float ny = (local.y - rect.y) / rect.height;
+        if (nx < 0f || nx > 1f || ny < 0f || ny > 1f) return false;
+
+        // 2) 考虑 RawImage.uvRect（平移/缩放/翻转）
+        var uv = rawImage.uvRect;
+        float u = uv.x + nx * uv.width;
+        float v = uv.y + ny * uv.height;
+
+        // 3) 采样像素 Alpha（双线性）
+        //    需要 Texture2D import 设置为 Read/Write Enabled
+        float alpha = tex2D.GetPixelBilinear(u, v).a;
+
+        return alpha >= alphaThreshold;
     }
 }
