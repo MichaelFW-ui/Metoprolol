@@ -283,8 +283,8 @@ public class ButtonPanelLayout : MonoBehaviour
 
     private void TriggerAndHide(ButtonType type, Tile[] tiles)
     {
-        TriggerAction(type, tiles);
         EnterHiddenState();
+        TriggerAction(type, tiles);
     }
 
     private void BuildLookup()
@@ -384,15 +384,10 @@ public class ButtonPanelLayout : MonoBehaviour
             rt.SetParent(anchorParent, worldPositionStays: false);
         }
 
-        rt.anchorMin = anchor.anchorMin;
-        rt.anchorMax = anchor.anchorMax;
-        rt.pivot = anchor.pivot;
-        rt.anchoredPosition = anchor.anchoredPosition;
-        rt.sizeDelta = anchor.sizeDelta;
-        rt.localRotation = anchor.localRotation;
-
+        rt.position = anchor.position;
+        rt.rotation = anchor.rotation;
         rt.SetSiblingIndex(anchor.GetSiblingIndex());
 
-        // Debug.Log($"[ButtonPanelLayout] 对齐 {go.name} → {anchor.name} (父级：{rt.parent?.name ?? "null"})");
+        Debug.Log($"[ButtonPanelLayout] 对齐 {go.name} → {anchor.name} (父级：{rt.parent?.name ?? "null"})");
     }
 }
