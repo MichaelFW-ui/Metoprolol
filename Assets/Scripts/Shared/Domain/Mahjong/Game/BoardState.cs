@@ -131,9 +131,9 @@ public class BoardState
         }
     }
 
-    public bool AbortiveRyukyoku()
+    public bool AbortiveRyukyoku(RyukyokuEvent.RyukyokuType reason)
     {
-        Broadcast(new RyukyokuEvent { deltas = new int[4] });
+        Broadcast(new RyukyokuEvent(reason, new int[4]));
         hasAbortiveRyukyoku = true;
         return true;
     }
@@ -175,7 +175,7 @@ public class BoardState
 
             if (acceptedRiichis == 4)
             {
-                AbortiveRyukyoku();
+                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourRiichi);
                 return PollResult.End;
             }
             // Validate reactions
@@ -203,7 +203,7 @@ public class BoardState
 
             if (checkFourKan && top[0].Type != MjaiEvent.EventTypes.Hora)
             {
-                AbortiveRyukyoku();
+                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourKans);
                 return PollResult.End;
             }
             // 如果是hora，没有任何变化；如果是其他的，理论上只有一个，top[0] is all we got.
@@ -262,7 +262,7 @@ public class BoardState
 
                     if (this.canFourWind && this.CheckFourWind(((DahaiEvent)ev).pai))
                     {
-                        AbortiveRyukyoku();
+                        AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourWindDraw);
                         return PollResult.End;
                     }
 
@@ -328,7 +328,7 @@ public class BoardState
                     return PollResult.End;
 
                 case MjaiEvent.EventTypes.Ryukyoku:
-                    this.AbortiveRyukyoku();
+                    this.AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.NineTerminals);
                     return PollResult.End;
 
                 default:
@@ -811,10 +811,7 @@ public class BoardState
             for (int i = 0; i < 4; i++)
                 this.kyokuDeltas[i] += deltas[i];
 
-            var ryukyoku = new RyukyokuEvent
-            {
-                deltas = deltas
-            };
+            var ryukyoku = new RyukyokuEvent(RyukyokuEvent.RyukyokuType.ExhaustiveDraw, deltas);
             this.Broadcast(ryukyoku);
             this.AddLog(ryukyoku);
             return true;

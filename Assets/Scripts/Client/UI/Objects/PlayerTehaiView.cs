@@ -219,7 +219,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     /// <summary>
     /// 更新手牌数量
     /// </summary>
-    public void UpdateTileCount(int newTileCount)
+    private void UpdateTileCount(int newTileCount)
     {
         if (newTileCount < 1 || newTileCount > handTiles.Count)
         {

@@ -48,9 +48,12 @@ public sealed class MockAuthService : IAuthService
 public sealed class MockLobbyService : ILobbyService
 {
     private readonly List<LobbyPlayerInfo> players = new();
+    private string currentRoomId = string.Empty;
     public bool IsReady => false;
 
     public IReadOnlyList<LobbyPlayerInfo> CurrentPlayers => players.AsReadOnly();
+
+    public string CurrentRoomId => currentRoomId;
 
     public event Action<IReadOnlyList<LobbyPlayerInfo>> LobbyPlayersChanged;
 
@@ -60,10 +63,16 @@ public sealed class MockLobbyService : ILobbyService
         => Task.FromResult((true, string.Empty));
 
     public Task<(bool ok, string err)> JoinRoomAsync(string roomId, CancellationToken ct = default)
-        => Task.FromResult((true, string.Empty));
+    {
+        currentRoomId = roomId ?? string.Empty;
+        return Task.FromResult((true, string.Empty));
+    }
 
     public Task<(bool ok, string err)> LeaveRoomAsync(string roomId = null, CancellationToken ct = default)
-        => Task.FromResult((true, string.Empty));
+    {
+        currentRoomId = string.Empty;
+        return Task.FromResult((true, string.Empty));
+    }
 
     public Task<(bool ok, string err)> SetReadyAsync(bool ready, CancellationToken ct = default)
         => Task.FromResult((true, string.Empty));
@@ -74,6 +83,7 @@ public sealed class MockLobbyService : ILobbyService
         players.Add(new LobbyPlayerInfo(playerId, playerId, false, seat));
         LobbyPlayersChanged?.Invoke(players.AsReadOnly());
         LastJoined = (roomId, playerId, seat);
+        currentRoomId = roomId ?? string.Empty;
     }
 
     public void OnRoomReady(string roomId, string playerId, bool ready)

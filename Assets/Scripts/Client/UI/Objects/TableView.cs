@@ -19,7 +19,7 @@ public class TableView : MonoBehaviour, ITableView
 
     [Header("Others")]
     [SerializeField] private BoardHudRenderer boardHud;
-    
+
     [SerializeField] public DahaiAnimController anim;   // 拖 AnimCoordinator
 
 
@@ -32,6 +32,8 @@ public class TableView : MonoBehaviour, ITableView
 
     public UnityEvent<int> PlayerTsumoAgariCompleted => onPlayerTsumoAgariCompleted;
     public UnityEvent<int> PlayerRonAgariCompleted => onPlayerRonAgariCompleted;
+
+    public BoardHudRenderer BoardHud => boardHud;
 
     private int currentOya = 0;  // 庄家位置
     private int currentDice = 0; // 骰子点数
