@@ -27,7 +27,7 @@ public sealed class TenpaiUnitView : MonoBehaviour
     /// <summary>
     /// 设置听牌信息。
     /// </summary>
-    public void SetData(Tile tile, int remainCount, bool isFuriten)
+    public void SetData(Tile tile, int remainCount, bool isFuriten, bool hasYaku)
     {
         if (tileImage != null)
         {
@@ -37,7 +37,7 @@ public sealed class TenpaiUnitView : MonoBehaviour
                 tileImage.SetCode(tile.ToString());
                 if (colorTint != null)
                 {
-                    if (isFuriten)
+                    if (isFuriten || !hasYaku)
                         colorTint.SetDisabled();
                     else
                         colorTint.ResetColor();
@@ -53,7 +53,11 @@ public sealed class TenpaiUnitView : MonoBehaviour
 
         if (countLabel != null)
         {
-            countLabel.text = remainCount.ToString();
+            if (hasYaku) countLabel.text = remainCount.ToString();
+            else
+            {
+                countLabel.text = "无役";
+            }
         }
     }
 

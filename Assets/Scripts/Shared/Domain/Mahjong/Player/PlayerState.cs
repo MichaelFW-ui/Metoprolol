@@ -1425,5 +1425,24 @@ public class PlayerState
     {
         return minkans.Count + ankans.Count;
     }
-    
+
+    // 应当在3N+2时访问。
+    public bool CanDiscardAndHasYaku(Tile discardTile, Tile ronTile)
+    {
+        if (shanten == 0 && nextShantenDiscards.Any())
+        {
+            var agariCalc = new AgariCalculator(
+                    tehai - discardTile + ronTile,
+                    ronTile,
+                    true,
+                    bakaze,
+                    jikaze,
+                    isMenzen,
+                    pons, chis, ankans, minkans
+                );
+            return agariCalc.HasYaku();
+
+        }
+        else { return false; }
+    }
 }
