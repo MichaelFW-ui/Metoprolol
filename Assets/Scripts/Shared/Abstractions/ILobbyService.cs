@@ -26,6 +26,9 @@ public interface ILobbyService
     /// <summary>最新房间玩家快照</summary>
     IReadOnlyList<LobbyPlayerInfo> CurrentPlayers { get; }
 
+    /// <summary>当前所在房间ID（未在房间时为空字符串或 null）</summary>
+    string CurrentRoomId { get; }
+
     /// <summary>玩家列表更新事件</summary>
     event Action<IReadOnlyList<LobbyPlayerInfo>> LobbyPlayersChanged;
 

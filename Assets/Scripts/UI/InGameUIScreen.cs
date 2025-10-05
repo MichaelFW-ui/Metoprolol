@@ -15,11 +15,12 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     [SerializeField] private ButtonPanelLayout buttonPanelLayout;
     [SerializeField] private InfoButtonListView infoButtonListView;
 
-    [Header("底部测试脚本（可选）")]
-    [SerializeField] private TestTehaiUIAnim testTehaiAnim;
-    [SerializeField] private TestButtonPanelLayout testButtonPanel;
-    [SerializeField] private TestInfoButtonListView testInfoButtons;
-    [SerializeField] private TestRiichiButtonAndTenpai testRiichiFlow;
+
+    // [Header("底部测试脚本（可选）")]
+    // [SerializeField] private TestTehaiUIAnim testTehaiAnim;
+    // [SerializeField] private TestButtonPanelLayout testButtonPanel;
+    // [SerializeField] private TestInfoButtonListView testInfoButtons;
+    // [SerializeField] private TestRiichiButtonAndTenpai testRiichiFlow;
 
     private IMatchService matchService;
     private string lastSelectedCode;
@@ -100,9 +101,9 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     public ButtonPanelLayout ButtonPanel => buttonPanelLayout;
     public InfoButtonListView InfoButtons => infoButtonListView;
 
-    public TestTehaiUIAnim TehaiTest => testTehaiAnim;
-    public TestButtonPanelLayout ButtonPanelTest => testButtonPanel;
-    public TestInfoButtonListView InfoButtonTest => testInfoButtons;
-    public TestRiichiButtonAndTenpai RiichiFlowTest => testRiichiFlow;
+//     public TestTehaiUIAnim TehaiTest => testTehaiAnim;
+    //     public TestButtonPanelLayout ButtonPanelTest => testButtonPanel;
+    //     public TestInfoButtonListView InfoButtonTest => testInfoButtons;
+    //     public TestRiichiButtonAndTenpai RiichiFlowTest => testRiichiFlow;
 }
 #endif

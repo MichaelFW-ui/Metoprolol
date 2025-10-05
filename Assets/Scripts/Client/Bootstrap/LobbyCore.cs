@@ -40,6 +40,8 @@ public sealed class LobbyCore : ILobbyService
 
     public bool IsReady => isReady;
 
+    public string CurrentRoomId => currentRoomId;
+
     // ===== View Binding =====
     public void BindView(ILobbyView newView)
     {

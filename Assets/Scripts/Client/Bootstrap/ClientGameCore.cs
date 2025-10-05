@@ -82,6 +82,18 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 
     public void OnMjaiBatchReceived(MjaiBatchDto batch)
     {
+        if (batch == null)
+            return;
+
+        string expectedRoom = Lobby?.CurrentRoomId;
+        string incomingRoom = batch.RoomId ?? string.Empty;
+
+        if (!string.IsNullOrEmpty(expectedRoom) && !string.Equals(expectedRoom, incomingRoom, StringComparison.Ordinal))
+        {
+            Debug.LogWarning($"[ClientGameCore] 忽略来自其他房间的 Mjai 批次，当前房间={expectedRoom}，包内房间={incomingRoom}");
+            return;
+        }
+
         Match.OnMjaiBatchReceived(batch);
     }
 
