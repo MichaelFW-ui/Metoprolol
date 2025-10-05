@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Unity.VisualScripting;
+using UnityEditor.UI;
 using UnityEngine;
 public class Shanten
 {
@@ -42,6 +44,20 @@ public class Shanten
         }
         return ret;
     }
+
+    public List<int> CalculateNextShantenNeeds(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
+    {
+        var ret = new List<int>();
+        var now_shanten = CalculateShanten(tehai, useChiitoitsu, useKokushi);
+        for (int tid = 0; tid < 34; ++tid)
+        {
+            var s = CalculateShanten(tehai + Tile.From34Index(tid), useChiitoitsu, useKokushi);
+            if (s == now_shanten - 1)
+                ret.Add(tid);
+        }
+        return ret;
+    }
+
 
     public int CalculateShanten(int[] tiles34, bool useChiitoitsu = true, bool useKokushi = true)
     {

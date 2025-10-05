@@ -317,7 +317,7 @@ public class PlayerState
                 case MjaiEvent.EventTypes.EndKyoku:
                 case MjaiEvent.EventTypes.ReachAccepted:
                     return false;
-                
+
                 case MjaiEvent.EventTypes.Ryukyoku:
                     return lastCans.canRyukyoku;
 
@@ -1008,12 +1008,12 @@ public class PlayerState
         }
     } // end of Ankan
 
-/// <summary>
-/// 由于客户端可以连发Mjai了，建议立直的时候连发Reach和Discard.
-/// 或者在MatchCore里面写ReachPending，如果收到了Reach而且ReachPending，则把前端选中的牌打出，Discard.
-/// 都能解决这个问题。
-/// </summary>
-/// <param name="e"></param>
+    /// <summary>
+    /// 由于客户端可以连发Mjai了，建议立直的时候连发Reach和Discard.
+    /// 或者在MatchCore里面写ReachPending，如果收到了Reach而且ReachPending，则把前端选中的牌打出，Discard.
+    /// 都能解决这个问题。
+    /// </summary>
+    /// <param name="e"></param>
     public void Reach(MjaiEvent e)
     {
         var ev = (ReachEvent)e;
@@ -1100,7 +1100,8 @@ public class PlayerState
                 {
                     akasInHand[typeMap[tile.Type]] = true;
                 }
-                tehai.To34Counts()[tid]++;
+                // tehai.To34Counts()[tid]++;
+                tehai += tile;
                 break;
 
             case TehaiChangeType.Discard:
@@ -1115,7 +1116,8 @@ public class PlayerState
                         throw new Exception($"rule violation: no {tile} in tehai to discard");
                     }
                 }
-                tehai.To34Counts()[tid]--;
+                // tehai.To34Counts()[tid]--;
+                tehai -= tile;
                 break;
 
             case TehaiChangeType.FuuroConsume:
@@ -1123,7 +1125,8 @@ public class PlayerState
                 {
                     throw new Exception($"rule violation: no {tile} in tehai to consume");
                 }
-                tehai.To34Counts()[tid]--;
+                // tehai.To34Counts()[tid]--;
+                tehai -= tile;
                 break;
         }
     } // end of MoveTile
@@ -1131,7 +1134,7 @@ public class PlayerState
     public void AddDoraIndicator(Tile tile)
     {
         doraIndicators.Add(tile);
-        int doraTid = tile.NextDora().To34Index();
+        int doraTid = tile.NextMaintainType().To34Index();
         doraFactor[doraTid]++;
     } // end of AddDoraIndicator
 
@@ -1141,7 +1144,7 @@ public class PlayerState
         var ev = (DoraEvent)mjaiEvent;
         Tile tile = new(ev.dora_marker);
         doraIndicators.Add(tile);
-        int doraTid = tile.NextDora().To34Index();
+        int doraTid = tile.NextMaintainType().To34Index();
         doraFactor[doraTid]++;
     } // end of AddDoraIndicator
 
@@ -1220,7 +1223,7 @@ public class PlayerState
             {
                 foreach (var ura in uraIndicators)
                 {
-                    var nextDora = ura.NextDora();
+                    var nextDora = ura.NextMaintainType();
                     uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
                 }
             }
@@ -1370,18 +1373,18 @@ public class PlayerState
         }
     } // end of PadKawaAtStart
 
-private int _CountDorasForTile_akaAndDora(Tile tile)
-{
-    int count = tile.IsRed ? 1 : 0;
-    foreach (var indicator in doraIndicators)
+    private int _CountDorasForTile_akaAndDora(Tile tile)
     {
-        if (tile.Equals(indicator.NextDora()))
+        int count = tile.IsRed ? 1 : 0;
+        foreach (var indicator in doraIndicators)
         {
-            count++;
+            if (tile.Equals(indicator.NextMaintainType()))
+            {
+                count++;
+            }
         }
+        return count;
     }
-    return count;
-}
 
 
     public void UpdateDorasOwned(int actorRel)
@@ -1422,4 +1425,5 @@ private int _CountDorasForTile_akaAndDora(Tile tile)
     {
         return minkans.Count + ankans.Count;
     }
+    
 }

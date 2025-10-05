@@ -26,7 +26,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
 
     private readonly Dictionary<string, TenpaiInfo> infoByTileCode = new();
     private readonly List<ListenerRecord> listenerCache = new();
-    private readonly Dictionary<TileInteractable, bool> riichiInteractableCache = new();
+    private readonly Dictionary<TileInteractable, TileInteractable.InteractionState> riichiInteractableCache = new();
     private bool hasData;
     private bool riichiLocked;
 
@@ -236,9 +236,17 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             string code = tileImage.tile != null ? tileImage.tile.ToString() : null;
             bool allowedToPlay = !string.IsNullOrEmpty(code) && allowed.Contains(code);
 
-            riichiInteractableCache[interactable] = interactable.interactable;
-            interactable.SetInteractable(allowedToPlay);
-            interactable.SetBannedByRules(!allowedToPlay);
+            riichiInteractableCache[interactable] = interactable.CurrentState;
+            if (allowedToPlay)
+            {
+                interactable.SetFullyDisabled(false);
+                interactable.SetHoverOnly(false);
+                interactable.SetInteractable(true);
+            }
+            else
+            {
+                interactable.SetInteractable(false);
+            }
         }
 
         riichiLocked = true;
@@ -257,8 +265,25 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             if (interactable == null)
                 continue;
 
-            interactable.SetInteractable(kv.Value);
-            interactable.SetBannedByRules(!kv.Value);
+            switch (kv.Value)
+            {
+                case TileInteractable.InteractionState.Active:
+                    interactable.SetFullyDisabled(false);
+                    interactable.SetHoverOnly(false);
+                    interactable.SetInteractable(true);
+                    break;
+                case TileInteractable.InteractionState.HoverOnly:
+                    interactable.SetFullyDisabled(false);
+                    interactable.SetInteractable(true);
+                    interactable.SetHoverOnly(true);
+                    break;
+                case TileInteractable.InteractionState.Banned:
+                    interactable.SetInteractable(false);
+                    break;
+                case TileInteractable.InteractionState.Disabled:
+                    interactable.SetFullyDisabled(true);
+                    break;
+            }
         }
 
         riichiInteractableCache.Clear();
