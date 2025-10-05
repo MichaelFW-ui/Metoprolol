@@ -56,14 +56,13 @@ public sealed class TestRiichiButtonAndTenpai : MonoBehaviour
         {
             candidates = new List<TenpaiListView.TenpaiCandidate>
             {
-                new TenpaiListView.TenpaiCandidate(new Tile("2m"), 3),
-                new TenpaiListView.TenpaiCandidate(new Tile("3m"), 2),
-                new TenpaiListView.TenpaiCandidate(new Tile("4m"), 1),
-                new TenpaiListView.TenpaiCandidate(new Tile("5m"), 4),
-                new TenpaiListView.TenpaiCandidate(new Tile("6m"), 3),
-                new TenpaiListView.TenpaiCandidate(new Tile("7m"), 2),
+                new TenpaiListView.TenpaiCandidate(new Tile("2m"), 3, true),
+                new TenpaiListView.TenpaiCandidate(new Tile("3m"), 2, true),
+                new TenpaiListView.TenpaiCandidate(new Tile("4m"), 1, true),
+                new TenpaiListView.TenpaiCandidate(new Tile("5m"), 4, afterRiichi),
+                new TenpaiListView.TenpaiCandidate(new Tile("6m"), 3, afterRiichi),
+                new TenpaiListView.TenpaiCandidate(new Tile("7m"), 2, afterRiichi),
             },
-            isNoYaku = false,
             furiten = false
         };
         mapping[oneMan] = oneInfo;
@@ -73,9 +72,8 @@ public sealed class TestRiichiButtonAndTenpai : MonoBehaviour
         {
             candidates = new List<TenpaiListView.TenpaiCandidate>
             {
-                new TenpaiListView.TenpaiCandidate(new Tile("2z"), 4),
+                new TenpaiListView.TenpaiCandidate(new Tile("2z"), 4, false),
             },
-            isNoYaku = !afterRiichi,
             furiten = true
         };
         mapping[threeMan] = threeInfo;

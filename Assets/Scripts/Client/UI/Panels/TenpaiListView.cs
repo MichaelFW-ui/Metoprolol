@@ -14,10 +14,13 @@ public sealed class TenpaiListView : MonoBehaviour
         public Tile tile;
         public int remain;
 
-        public TenpaiCandidate(Tile tile, int remain)
+        public bool hasYaku;
+
+        public TenpaiCandidate(Tile tile, int remain, bool hasYaku)
         {
             this.tile = tile;
             this.remain = remain;
+            this.hasYaku = hasYaku;
         }
     }
 
@@ -35,7 +38,7 @@ public sealed class TenpaiListView : MonoBehaviour
     /// <summary>
     /// 设置听牌结果。
     /// </summary>
-    public void SetData(List<TenpaiCandidate> candidates, bool isNoYaku, bool isFuriten)
+    public void SetData(List<TenpaiCandidate> candidates, bool isFuriten)
     {
         int count = candidates != null ? Mathf.Min(candidates.Count, unitViews.Count) : 0;
 
@@ -49,7 +52,7 @@ public sealed class TenpaiListView : MonoBehaviour
             {
                 var candidate = candidates[i];
                 unit.gameObject.SetActive(true);
-                unit.SetData(candidate.tile, candidate.remain, isFuriten);
+                unit.SetData(candidate.tile, candidate.remain, isFuriten, candidate.hasYaku);
             }
             else
             {
@@ -58,21 +61,9 @@ public sealed class TenpaiListView : MonoBehaviour
             }
         }
 
-        if (noYakuLabel != null)
-        {
-            noYakuLabel.gameObject.SetActive(isNoYaku);
-        }
-
         UpdateWidth(count);
     }
 
-    public void UpdateNoYaku(bool isNoYaku)
-    {
-        if (noYakuLabel != null)
-        {
-            noYakuLabel.gameObject.SetActive(isNoYaku);
-        }
-    }
 
     private void UpdateWidth(int varietyCount)
     {

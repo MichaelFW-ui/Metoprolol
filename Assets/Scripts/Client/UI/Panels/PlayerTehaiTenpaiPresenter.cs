@@ -14,7 +14,6 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
     public struct TenpaiInfo
     {
         public List<TenpaiListView.TenpaiCandidate> candidates;
-        public bool isNoYaku;
         public bool furiten;
     }
 
@@ -77,7 +76,6 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
                     candidates = info.candidates != null
                         ? new List<TenpaiListView.TenpaiCandidate>(info.candidates)
                         : null,
-                    isNoYaku = info.isNoYaku,
                     furiten = info.furiten
                 };
 
@@ -185,7 +183,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
         var candidates = info.candidates != null
             ? new List<TenpaiListView.TenpaiCandidate>(info.candidates)
             : new List<TenpaiListView.TenpaiCandidate>();
-        tenpaiListView.SetData(candidates, info.isNoYaku, info.furiten);
+        tenpaiListView.SetData(candidates, info.furiten);
 
         if (tehaiView != null)
             tehaiView.SetFuritenIndicatorVisible(info.furiten);
@@ -203,7 +201,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
     {
         if (tenpaiListView == null)
             return;
-        tenpaiListView.UpdateNoYaku(false);
+        // tenpaiListView.UpdateNoYaku(false);
         tenpaiListView.gameObject.SetActive(false);
         if (tehaiView != null)
             tehaiView.SetFuritenIndicatorVisible(false);
