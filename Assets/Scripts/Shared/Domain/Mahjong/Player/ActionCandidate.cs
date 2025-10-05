@@ -19,6 +19,7 @@ public class ActionCandidate
     public bool CanKan => canDaiminkan || canKakan || canAnkan;
     public bool CanAgari => canTsumoAgari || canRonAgari;
     public bool CanPass => CanChi || canPon || canDaiminkan || canRonAgari;
+    public bool CanShowButton => CanChi || canPon || CanKan || canRiichi || canTsumoAgari || canRonAgari || canRyukyoku;
     public bool CanAct => canDiscard || CanChi || canPon || CanKan || canRiichi || CanAgari || canRyukyoku;
 
     public override string ToString()

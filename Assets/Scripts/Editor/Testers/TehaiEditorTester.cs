@@ -23,7 +23,7 @@ public static class TehaiEditorTester
         // Tehai_34 构造
         Tehai_34 t34 = new Tehai_34(tehai.GetTiles());
         Debug.Log("👉 Tehai_34: " + t34);
-        Debug.Log($"    是否含红宝: man:{t34.isManAka}, pin:{t34.isPinAka}, sou:{t34.isSouAka}");
+        Debug.Log($"    是否含红宝: man:{t34.ManAkaCount}, pin:{t34.PinAkaCount}, sou:{t34.SouAkaCount}");
 
         // Tehai_136 构造
         Tehai_136 t136 = new Tehai_136(tehai.GetTiles());

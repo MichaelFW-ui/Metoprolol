@@ -142,8 +142,8 @@ public sealed class TestRiichiButtonAndTenpai : MonoBehaviour
         if (inRiichi)
             return;
 
-        tenpaiPresenter.SetRiichi();
         tenpaiPresenter.SetTenpaiInformation(BuildTenpaiMapping(true));
+        tenpaiPresenter.SetRiichi();
         inRiichi = true;
 
         buttonPanel.SetActions(BuildRiichiOptions());
@@ -155,8 +155,8 @@ public sealed class TestRiichiButtonAndTenpai : MonoBehaviour
             return;
 
         inRiichi = false;
-        tenpaiPresenter.UnsetRiichi();
         tenpaiPresenter.SetTenpaiInformation(BuildTenpaiMapping(false));
+        tenpaiPresenter.UnsetRiichi();
         buttonPanel.SetActions(BuildInitialOptions());
     }
 }

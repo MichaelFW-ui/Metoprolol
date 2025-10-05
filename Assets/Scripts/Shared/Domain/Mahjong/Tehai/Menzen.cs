@@ -12,7 +12,7 @@ public class Menzen : Mentsu
         if (tile.Number > 7 || tile.IsJihai())
         throw new ArgumentException("不能从此牌构成顺子");
         return new Menzen(new[] {
-            tile, tile.NextDora(), tile.NextDora().NextDora()
+            tile, tile.NextMaintainType(), tile.NextMaintainType().NextMaintainType()
         });
     }
 

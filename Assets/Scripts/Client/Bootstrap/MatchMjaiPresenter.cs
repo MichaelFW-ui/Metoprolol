@@ -1,16 +1,20 @@
 #if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Networking.Protocol;
 using Newtonsoft.Json;
+using Unity.VisualScripting;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.TerrainTools;
 
 /// <summary>
 /// 负责处理 Mjai 事件，将其同步到模型与 UI。
 /// </summary>
 public sealed class MatchMjaiPresenter
 {
-    public enum MatchState_ {WaitingForOtherPlayers, WaitingForSelfAction};
+    public enum MatchState_ { WaitingForOtherPlayers, WaitingForSelfAction };
 
     private MatchState_ state = MatchState_.WaitingForOtherPlayers;
     private readonly ClientGameStatus status;
@@ -161,22 +165,301 @@ public sealed class MatchMjaiPresenter
     }
     private void HandleMjaiUIOnUI(MjaiEvent evui)
     {
-        
+        switch (evui)
+        {
+            case DahaiEvent dahai:
+                break;
+            case ChiEvent chi:
+                break;
+            case PonEvent pon:
+                break;
+            case DaiminkanEvent daiminkan:
+                break;
+            case KakanEvent kakan:
+                break;
+            case AnkanEvent ankan:
+                break;
+            case ReachEvent reach:
+                break;
+            case ReachAcceptedEvent reachAccepted:
+                break;
+            case TsumoEvent tsumo:
+                break;
+            case HoraEvent hora:
+                break;
+            case StartKyokuEvent startKyoku:
+                break;
+            case EndKyokuEvent endKyoku:
+                break;
+            case RyukyokuEvent Ryukyoku:
+                break;
+        }
     }
 
-    private void HandleUICans(ActionCandidate lastCans)
+        // TODO 根本没写完。
+    private void HandleUICans(ActionCandidate lastCans, MjaiEvent ev)
     {
+        // 注意，这里的逻辑发生在更新之后， 所以如果是Tsumo之类的事件，需要注意：手牌数量！
+        if (lastCans.canDiscard)
+        {
+            tehaiView.SetAllInteractableState(TileInteractable.InteractionState.Active);
+        }
+        else
+        {
+            tehaiView.SetAllInteractableState(TileInteractable.InteractionState.HoverOnly);
+        }
+        if (!lastCans.CanShowButton)
+        {
+            return;
+        }
 
+        var options = new List<ButtonActionOption>();
+        if (lastCans.CanChi)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Chi,
+                candidateTiles = new List<List<Tile>>()
+            };
+            var tile = (ev as DahaiEvent).pai;
+            if (lastCans.canChiLow)
+            {
+                var tile_ = new Tile(tile);
+                var tile_1 = tile_.NextMaintainType();
+                var tile_2 = tile_.NextMaintainType().NextMaintainType();
+                option.candidateTiles.Add(new List<Tile> { tile_1, tile_2 });
+            }
+            if (lastCans.canChiMid)
+            {
+                var tile_ = new Tile(tile);
+                var tile_1 = tile_.PrevMaintainType();
+                var tile_2 = tile_.NextMaintainType();
+                option.candidateTiles.Add(new List<Tile> { tile_1, tile_2 });
+            }
+            if (lastCans.canChiHigh)
+            {
+                var tile_ = new Tile(tile);
+                var tile_1 = tile_.PrevMaintainType();
+                var tile_2 = tile_.PrevMaintainType().PrevMaintainType();
+                option.candidateTiles.Add(new List<Tile> { tile_1, tile_2 });
+            }
+            options.Add(option);
+        }
+
+        if (lastCans.canPon)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Pon,
+                candidateTiles = new List<List<Tile>>()
+            };
+            var tile = new Tile((ev as DahaiEvent).pai);
+            if (!tile.IsJihai() && tile.Number == 5)
+            {
+                var aka = "0" + tile.Type;
+                var nonAka = "5" + tile.Type;
+                var akaCount = playerState.tehai.GetCertainTileCount(aka);
+                var nonAkaCount = playerState.tehai.GetCertainTileCount(nonAka);
+
+                if (akaCount >= 1 && nonAkaCount >= 1)
+                {
+                    option.candidateTiles.Add(new List<Tile> { aka, nonAka });
+                }
+                if (nonAkaCount >= 2)
+                {
+                    option.candidateTiles.Add(new List<Tile> { nonAka, nonAka });
+                }
+                if (akaCount >= 2)
+                {
+                    option.candidateTiles.Add(new List<Tile> { aka, aka });
+                }
+
+                options.Add(option);
+            }
+            else
+            {
+                option.candidateTiles.Add(new List<Tile> { tile, tile });
+                options.Add(option);
+            }
+        }
+
+        if (lastCans.CanKan)
+        {
+            if (ev is DahaiEvent dev)
+            {
+                // Daiminkan Only
+                var tile = new Tile((dev).pai);
+                if (!tile.IsJihai() && tile.Number == 5)
+                {
+                    // 如果有了规则，就可以直接读取红宝牌的数量了，就不用这样子数数了！
+                    // TODO
+                    // 加入规则之后修改。
+                    var aka = "0" + tile.Type;
+                    var nonAka = "5" + tile.Type;
+                    var akaCount = playerState.tehai.GetCertainTileCount(aka);
+                    var nonAkaCount = playerState.tehai.GetCertainTileCount(nonAka);
+                    var ls = new List<Tile>();
+                    for (int i = 0; i < akaCount; ++i) { ls.Add(aka); }
+                    for (int i = 0; i < nonAkaCount; ++i) { ls.Add(nonAka); }
+                    ls.Add(tile);
+                    var option = new ButtonActionOption
+                    {
+                        type = ButtonType.Kan,
+                        candidateTiles = new List<List<Tile>> { ls }
+                    };
+                    options.Add(option);
+                }
+                else
+                {
+                    var option = new ButtonActionOption
+                    {
+                        type = ButtonType.Kan,
+                        candidateTiles = new List<List<Tile>> { new List<Tile> { tile, tile, tile, tile } }
+                    };
+                    options.Add(option);
+                }
+            }
+            else if (ev is TsumoEvent tev)
+            {
+                // Kakan or Ankan
+                // 注意手牌数量，TsumoEvent结算之后，手牌中含有这张牌的。
+                // 我刚发现playerstate里面有ankan/kakan candidates。写都写了就这样吧。而且我这个兼容多种宝牌配置。
+
+                // Kakan
+                var tile = new Tile(tev.pai);
+                foreach (var pon in playerState.pons)
+                {
+                    if (pon.CalledTile.Deaka() == tile.Deaka())
+                    {
+                        // DeepCopy not needed since Tile is readonly.
+                        List<Tile> tiles = new List<Tile> { tile };
+                        foreach (var t in pon.Tiles)
+                        {
+                            tiles.Add(t);
+                        }
+                        var option = new ButtonActionOption
+                        {
+                            type = ButtonType.Kan,
+                            candidateTiles = new List<List<Tile>> { tiles }
+                        };
+                        options.Add(option);
+                    }
+                }
+
+                // Ankan
+                var counts = playerState.tehai.To34Counts();
+                var indices = counts.Select((value, index) => new { value, index })
+                            .Where(x => x.value >= 4).Select(x => x.index).ToArray();
+                foreach (var ind in indices)
+                {
+                    var code = Tile.From34Index(ind).ToString();
+                    var option = new ButtonActionOption
+                    {
+                        type = ButtonType.Kan,
+                        candidateTiles = new List<List<Tile>> { playerState.tehai.GetCertainTileListIncludingAka(code) }
+                    };
+                    options.Add(option);
+                }
+            }
+        }
+        if (lastCans.canRiichi)
+        {
+            
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Riichi,
+                candidateTiles = new List<List<Tile>>()
+            };
+            options.Add(option);
+        }
+        if (lastCans.canTsumoAgari)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Tsumo,
+                candidateTiles = new List<List<Tile>>()
+            };
+            options.Add(option);
+        }
+
+        if (lastCans.canRonAgari)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Ron,
+                candidateTiles = new List<List<Tile>>()
+            };
+            options.Add(option);
+        }
+
+        if (lastCans.canRyukyoku)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Ryukyoku,
+                candidateTiles = new List<List<Tile>>()
+            };
+            options.Add(option);
+        }
+
+        buttonPanelLayout.SetActions(options);
     }
 
+    public void HandleRiichiButtonClicked()
+    {
+        // TODO 根本没写完。
+        var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
+        var nextShantenDiscards = playerState.nextShantenDiscards;
+        var shanten = new Shanten();
+        for (int tid = 0; tid < 34; ++tid)
+        {
+            if (!nextShantenDiscards[tid])
+                continue;
 
+            Action<Tile> dealWithDiscard = (Tile disTile) =>
+            {
+                var new_tehai = playerState.tehai - Tile.From34Index(tid);
+                var tenpais = shanten.CalculateNextShantenNeeds(new_tehai);
+                var candidates = new List<TenpaiListView.TenpaiCandidate>();
+                bool furiten = false;
+                foreach (var ttid in tenpais)
+                {
+                    candidates.Add(new TenpaiListView.TenpaiCandidate(Tile.From34Index(ttid),
+                                4 - playerState.tilesSeen[ttid]));
+                    if (playerState.discardedTiles[ttid] || ttid == tid)
+                        furiten = true;
+                }
+                var oneInfo = new PlayerTehaiTenpaiPresenter.TenpaiInfo
+                {
+                    candidates = candidates,
+                    isNoYaku = false,
+                    furiten = furiten
+                };
+                tenpaiMapping[disTile] = oneInfo;
+            };
+
+            if (!Tile.From34Index(tid).CanAka())
+            {
+                dealWithDiscard(Tile.From34Index(tid));
+            }
+            else
+            {
+                var t = Tile.From34Index(tid);
+                if (playerState.tehai.Contains(t)) dealWithDiscard(t);
+                if (playerState.tehai.Contains(t.Akaize())) dealWithDiscard(t.Akaize());
+            }
+        }
+        tenpaiPresenter.SetTenpaiInformation(tenpaiMapping);
+        tenpaiPresenter.SetRiichi();
+    }
 
     private void HandleMjaiEventPlayerState(MjaiEvent ev)
     {
+        // 先进行Update，更新了lastCans，才能进行UI的逻辑。
         playerState.Update(ev);
         var lastCans = playerState.lastCans;
         if (lastCans.CanAct)
-            HandleUICans(lastCans);
+            HandleUICans(lastCans, ev);
     }
 
     public void HandleGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerMap)
@@ -186,7 +469,7 @@ public sealed class MatchMjaiPresenter
         this.roomId = roomId;
         this.mapping = playerMap;
         playerState.playerId = (byte)playerMap[status.SelfPlayerId];
-        
+
         boardHudView.SetEastLoc(90.0f * ((4 - playerState.playerId) % 4));
 
     }

@@ -43,7 +43,7 @@ public class Tile : IComparable<Tile>
 
         _type = type;
         _number = number;
-        _isRed = isRed;
+        _isRed = CanAka() ? isRed : false;
 
         _stringRepr = _isRed ? $"0{_type}" : $"{_number}{_type}";
     }
@@ -53,19 +53,22 @@ public class Tile : IComparable<Tile>
     public bool IsJihai() => _type == 'z';
 
     public Tile Deaka() => new Tile(_type, _number, false);
+    public Tile Akaize() => new Tile(_type, _number, true);
     public bool IsAka() => _isRed;
 
     public bool IsYaokyuu() => Type == 'z' || Number == 1 || Number == 9;
-    
+
     public bool IsShuupai() => Type != 'z';
     public bool IsDragon() => Type == 'z' && Number >= 5;
     public bool IsWind() => Type == 'z' && Number <= 4;
-    
+
+    public bool CanAka() => Type != 'z' && Number == 5;
+
     public static Tile FromString(string tileStr)
     {
         if (tileStr.Length != 2)
             throw new ArgumentException("Tile string must be 2 characters");
-            
+
         return new Tile(tileStr);
     }
 
@@ -135,7 +138,7 @@ public class Tile : IComparable<Tile>
         return new Tile(type, number, isRed);
     }
 
-    public Tile NextDora()
+    public Tile NextMaintainType()
     {
         int nextNumber = _number % 9 + 1;
         if (_number == 0)
@@ -143,8 +146,17 @@ public class Tile : IComparable<Tile>
 
         return new Tile(_type, nextNumber, false);
     }
+    public Tile PrevMaintainType()
+    {
+        int nextNumber = (_number + 8) % 9;
+        if (_number == 0)
+            nextNumber = 4;
+
+        return new Tile(_type, nextNumber, false);
+    }
+
     public static implicit operator Tile(string code)
-{
-    return new Tile(code);
-}
+    {
+        return new Tile(code);
+    }
 }

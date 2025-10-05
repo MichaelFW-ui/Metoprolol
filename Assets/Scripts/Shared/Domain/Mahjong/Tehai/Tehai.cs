@@ -84,16 +84,43 @@ public class Tehai : IEnumerable<Tile>
 
     public int[] To34Counts() => To34Index().Counts;
 
-    public static Tehai From34Index(int[] counts, bool isManAka = false, bool isPinAka = false, bool isSouAka = false)
+    public int GetCertainTileCount(string code)
     {
-        var tehai34 = new Tehai_34(counts, isManAka, isPinAka, isSouAka);
+        int ret = 0;
+        foreach (var tile in tiles)
+        {
+            if (code == tile.ToString())
+                ++ret;
+        }
+        return ret;
+    }
+
+    public bool Contains(Tile tile) => tiles.Contains(tile);
+
+    public List<Tile> GetCertainTileListIncludingAka(string code)
+    {
+        var ret = new List<Tile>();
+        foreach (var tile in tiles)
+        {
+            if (tile.Deaka().ToString() == code)
+            {
+                ret.Add(tile);
+            }
+        }
+        return ret;
+    }
+
+
+    public static Tehai From34Index(int[] counts, int ManAkaCount = 0, int SouAkaCount = 0, int PinAkaCount = 0)
+    {
+        var tehai34 = new Tehai_34(counts, ManAkaCount, SouAkaCount, PinAkaCount);
         return new Tehai(tehai34.ToTiles());
     }
 
-    public static Tehai From34Index(byte[] counts, bool isManAka = false, bool isPinAka = false, bool isSouAka = false)
+    public static Tehai From34Index(byte[] counts, int ManAkaCount = 0, int SouAkaCount = 0, int PinAkaCount = 0)
     {
         var intCounts = counts.Select(b => (int)b).ToArray();
-        return From34Index(intCounts, isManAka, isPinAka, isSouAka);
+        return From34Index(intCounts, ManAkaCount, SouAkaCount, PinAkaCount);
     }
     public IEnumerator<Tile> GetEnumerator() => tiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -129,18 +156,15 @@ public class Tehai_136
 public class Tehai_34
 {
     public int[] Counts { get; private set; } = new int[34];
-    public bool isManAka, isSouAka, isPinAka;
-
-    // 用于记录每个花色的红牌数量（最多1张）
-    private Dictionary<char, int> redCount = new();
+    public int ManAkaCount, SouAkaCount, PinAkaCount;
 
     public Tehai_34() { }
-    public Tehai_34(int[] counts, bool isManAka, bool isSouAka, bool isPinAka)
+    public Tehai_34(int[] counts, int ManAkaCount = 0, int SouAkaCount = 0, int PinAkaCount = 0)
     {
         this.Counts = counts;
-        this.isManAka = isManAka;
-        this.isSouAka = isSouAka;
-        this.isPinAka = isPinAka;
+        this.ManAkaCount = ManAkaCount;
+        this.SouAkaCount = SouAkaCount;
+        this.PinAkaCount = PinAkaCount;
     }
 
     public Tehai_34(IEnumerable<Tile> tiles)
@@ -154,14 +178,10 @@ public class Tehai_34
             {
                 switch (tile.Type)
                 {
-                    case 'm': isManAka = true; break;
-                    case 'p': isPinAka = true; break;
-                    case 's': isSouAka = true; break;
+                    case 'm': ++ManAkaCount; break;
+                    case 'p': ++PinAkaCount; break;
+                    case 's': ++SouAkaCount; break;
                 }
-
-                if (!redCount.ContainsKey(tile.Type))
-                    redCount[tile.Type] = 0;
-                redCount[tile.Type]++;
             }
         }
     }
@@ -177,7 +197,7 @@ public class Tehai_34
             // 若有红牌，就用红牌名替换部分对应的 tile（只一张）
             if (baseTile.Number == 5)
             {
-                int red = redCount.ContainsKey(baseTile.Type) ? redCount[baseTile.Type] : 0;
+                int red = baseTile.Type == 'm' ? ManAkaCount : (baseTile.Type == 'p' ? PinAkaCount : SouAkaCount);
                 int normal = count - red;
 
                 for (int j = 0; j < red; j++) result.Add("0" + baseTile.Type);
@@ -210,6 +230,21 @@ public class Tehai_34
     {
         var result = tehai.Clone();
         result.Counts[tile.To34Index()]++;
+        if (tile.IsAka())
+        {
+            switch (tile.Type)
+            {
+                case 'm':
+                    ++result.ManAkaCount;
+                    break;
+                case 'p':
+                    ++result.PinAkaCount;
+                    break;
+                case 's':
+                    ++result.SouAkaCount;
+                    break;
+            }
+        }
         return result;
     }
 
@@ -218,6 +253,21 @@ public class Tehai_34
     {
         var result = tehai.Clone();
         result.Counts[tile.To34Index()]--;
+        if (tile.IsAka())
+        {
+            switch (tile.Type)
+            {
+                case 'm':
+                    --result.ManAkaCount;
+                    break;
+                case 'p':
+                    --result.PinAkaCount;
+                    break;
+                case 's':
+                    --result.SouAkaCount;
+                    break;
+            }
+        }
         return result;
     }
 
@@ -225,7 +275,7 @@ public class Tehai_34
     public int this[Tile tile]
     {
         get => Counts[tile.To34Index()];
-        set => Counts[tile.To34Index()] = value;
+        // set => Counts[tile.To34Index()] = value;
     }
 
     // 克隆
@@ -245,11 +295,9 @@ public class Tehai_34
             Tile baseTile = Tile.From34Index(i);
             int count = Counts[i];
 
-            int red = redCount.ContainsKey(baseTile.Type) && baseTile.Number == 5
-                ? redCount[baseTile.Type]
-                : 0;
-
+            int red = baseTile.Type == 'm' ? ManAkaCount : (baseTile.Type == 'p' ? PinAkaCount : SouAkaCount);
             int normal = count - red;
+
 
             for (int j = 0; j < red; j++)
                 list.Add(new Tile(baseTile.Type, 5, true));
@@ -259,5 +307,5 @@ public class Tehai_34
 
         return list;
     }
-    
+
 }

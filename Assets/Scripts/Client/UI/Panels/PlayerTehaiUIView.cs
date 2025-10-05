@@ -768,6 +768,39 @@ public class PlayerTehaiUIView : MonoBehaviour
         }
     }
 
+    public void SetAllInteractableState(TileInteractable.InteractionState state)
+    {
+        ClearAllBan();
+        if (handTiles == null) return;
+
+        foreach (var tile in handTiles)
+        {
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            if (!interactable) continue;
+
+            switch (state)
+            {
+                case TileInteractable.InteractionState.Active:
+                    interactable.SetFullyDisabled(false);
+                    interactable.SetHoverOnly(false);
+                    interactable.SetInteractable(true);
+                    break;
+                case TileInteractable.InteractionState.HoverOnly:
+                    interactable.SetFullyDisabled(false);
+                    interactable.SetInteractable(true);
+                    interactable.SetHoverOnly(true);
+                    break;
+                case TileInteractable.InteractionState.Banned:
+                    interactable.SetInteractable(false);
+                    break;
+                case TileInteractable.InteractionState.Disabled:
+                    interactable.SetFullyDisabled(true);
+                    break;
+            }
+        }
+    }
+
     private void BindTileInteractables()
     {
         if (handTiles == null) return;
