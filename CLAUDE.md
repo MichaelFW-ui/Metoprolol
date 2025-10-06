@@ -316,6 +316,19 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
   - 实现IAuthService接口，包含网络调用方法和UI交互方法
   - 管理View绑定（BindView）、用户输入处理（OnInputChanged）、登录注册流程
   - 通过ClientNetworkFacade统一处理网络调用，避免直接API调用
+- `MatchMjaiPresenter.cs` - Mjai事件处理的核心Presenter，负责游戏事件与UI的同步
+  - 接收MjaiBatchDto事件批次，解析并更新游戏状态和UI
+  - 实现UI坐标转换，将服务器事件转换为当前玩家视角
+  - 管理手牌视图、听牌提示、按钮面板等UI组件
+  - 实现复杂的听牌分析和动作候选生成逻辑（Chi/Pon/Kan/Riichi/Tsumo/Ron）
+  - 当前状态：基础架构完成，具体事件处理待实现（HandleMjaiBatch为空）
+- `PlayerTehaiTenpaiPresenter.cs` - 听牌显示专用Presenter
+  - 根据手牌Hover状态展示听牌列表和振听状态
+  - 管理听牌信息的映射和显示逻辑
+  - 支持立直模式下的手牌交互状态管理
+- `MatchCore.cs` / `LobbyCore.cs` - 客户端游戏状态管理核心
+  - 统一管理对应模块的Presenter和View绑定
+  - 提供服务接口实现，协调多个Presenter的工作
 - View通过接口与Presenter交互，符合MVP模式设计原则
 
 **Model Components:**
@@ -331,9 +344,11 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
 - Business logic, data management, and game rule enforcement
 
 **Assembly Pattern:**
-- Presenters are independent classes (not MonoBehaviour)
+- Presenters are independent classes (not MonoBehaviour)，除了`PlayerTehaiTenpaiPresenter`
 - Dependency injection used for component assembly
 - `ClientGameCore.cs` acts as entry point for MVP setup
+- 服务层架构：ClientGameCore创建并管理各个Core（AuthCore/LobbyCore/MatchCore）
+- 各Core负责管理对应的Presenter和View绑定，实现模块化设计
 
 ### Current Development Focus
 Based on git history and recent commits:
@@ -341,11 +356,18 @@ Based on git history and recent commits:
   - Fuuro (meld) view components completion
   - TableView main table view implementation
   - TileFace orientation issue resolution
+  - 听牌系统和立直按钮UI逻辑完成
 - Multiplayer networking implementation (基础架构已完成)
   - 网络层核心组件已实现：Transport、Router、Facade、Handlers
   - Mjai事件处理框架已就绪，支持事件批次和同步机制
   - 认证和房间管理系统已实现
 - Game logic implementation (tiles, hands, scoring)
+  - PlayerState核心游戏逻辑已完整实现（1346行复杂业务逻辑）
+  - 听牌分析和动作候选生成算法完成
+- MVP架构系统完善
+  - MatchMjaiPresenter基础架构完成，事件处理逻辑待实现
+  - PlayerTehaiTenpaiPresenter听牌显示系统完成
+  - 服务层Core架构（AuthCore/LobbyCore/MatchCore）已建立
 - Scene setup and prefabs
 - Table UI component architecture design (MVP pattern)
 

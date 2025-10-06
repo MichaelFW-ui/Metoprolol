@@ -49,13 +49,13 @@
 ## 5. Tenpai 相关组件
 
 ### 5.1 PlayerTehaiTenpaiPresenter
-- `void SetTenpaiInformation(Dictionary<Tile, TenpaiInfo>)`：设置听牌映射（含 `isNoYaku`、`furiten` 标记）。
+- `void SetTenpaiInformation(Dictionary<Tile, TenpaiInfo>)`：设置听牌映射（含 `furiten` 标记）。
 - `void ClearTenpaiInformation()`、`void SetRiichi()`、`void UnsetRiichi()`：管理听牌展示和立直限制。
 - `void HandleMjaiBatch(...)`、`HandleGameStarted(...)` 等将在 Presenter 逻辑中实现。
 
 ### 5.2 TenpaiListView / TenpaiUnitView
-- `TenpaiListView.SetData(List<TenpaiCandidate>, bool isNoYaku, bool isFuriten)`：刷新听牌列表，`TenpaiCandidate` 包含 `Tile tile` 与剩余张数。
-- `TenpaiUnitView.SetData(Tile tile, int remain, bool isFuriten)`：展示单个听牌，`furiten` 时调用 `TileColorTint.SetDisabled()`。
+- `TenpaiListView.SetData(List<TenpaiCandidate>, bool isFuriten)`：刷新听牌列表，`TenpaiCandidate` 包含 `Tile tile`、剩余张数和是否有役。
+- `TenpaiUnitView.SetData(Tile tile, int remain, bool isFuriten, bool hasYaku)`：展示单个听牌，支持无役状态显示，`furiten` 或无役时调用 `TileColorTint.SetDisabled()`。
 
 ## 6. TileColorTint
 
@@ -66,6 +66,7 @@
 - `SetHand` / `SetHandNoAnim` / `InitialHandWithDrawAnim` / `SetTsumoWithoutHand`：UI 层直接控制。
 - `DiscardAt` / `FuuroAt` / `ConformLast` / `ResetAll`：与手牌操作相关的基础 API。
 - `SetBannedByRulesForCode` / `ClearAllBan`：禁用/恢复牌交互。
+- `SetAllInteractableState(TileInteractable.InteractionState state)`：批量设置所有手牌的交互状态（Active/HoverOnly/Banned/Disabled）。
 - `SetFuritenIndicatorVisible(bool)`：控制振听提示。
 
 ## 8. ButtonPanelLayout & InfoButtonListView
@@ -74,9 +75,23 @@
 - `ButtonPanelLayout.OnActionInvoked`：监听最终按钮确认。
 - `InfoButtonListView.SetButtonGroups(List<List<Tile>>)`：构造候选按钮；`OnInfoButtonClicked` 返回按钮索引与牌数组。
 
-## 9. 其它基础类型
+## 9. TileInteractable
+
+- `enum InteractionState { Active, HoverOnly, Banned, Disabled }`：定义牌的交互状态。
+- `void SetInteractable(bool)`、`SetHoverOnly(bool)`、`SetFullyDisabled(bool)`：设置不同的交互状态。
+- `InteractionState CurrentState`：获取当前交互状态。
+
+## 10. MatchMjaiPresenter
+
+- `void HandleMjaiBatch(MjaiBatchDto batch)`：处理Mjai事件批次。
+- `void HandleRiichiButtonClicked()`：处理立直按钮点击事件。
+- `void ApplyPlayerSelection(string tileCode, int orderIndex)`：应用玩家选择。
+- `PlayerState Model`、`PlayerTehaiUIView TehaiView`、`PlayerTehaiTenpaiPresenter TenpaiPresenter` 等：访问各个组件。
+
+## 11. 其它基础类型
 
 - `Tile` / `Tehai` / `FuuroBase`（`FuuroPon/Kan/Ankan`）均在 `Assets/Scripts/Shared/Domain/Mahjong` 下，提供 Mahjong 领域模型。
+- `PlayerState.CanDiscardAndHasYaku(Tile discardTile, Tile ronTile)`：检查弃牌后是否有役。
 
 ---
 

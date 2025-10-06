@@ -8,7 +8,13 @@ public class HoraEvent : MjaiEvent
     public int[] deltas;
     public List<string> ura_markers;
 
-    public YakuResultCompressed yaku;
+    public AgariYakuAndDoraResultCompressed yaku;
+
+    public string tehai;
+    public string fuuro;
+    public string winningTile;
+
+
 
     public override byte? Actor() => actor;
     public override bool IsInGameAnnounce() => true;

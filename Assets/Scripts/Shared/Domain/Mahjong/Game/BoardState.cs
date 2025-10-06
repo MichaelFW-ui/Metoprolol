@@ -466,10 +466,10 @@ public class BoardState
                 isRon,
                 this.board.uraIndicators
                     .Take(5 - this.board.doraIndicators.Count)
-                    .ToList()
+                    .ToList(), out var yaku
             );
 
-            var yaku = this.playerStates[hora.actor].yaku;
+            // var yaku = this.playerStates[hora.actor].yaku;
 
             // 处理得分
             if (isRon)
@@ -492,6 +492,7 @@ public class BoardState
 
                 for (int i = 0; i < 4; i++)
                     this.kyokuDeltas[i] += deltas[i];
+                playerStates[hora.actor].GetTehaiAndFuuroOverview(out var agariTehai, out var agariFuuro);
 
                 var horaEv = new HoraEvent
                 {
@@ -499,7 +500,10 @@ public class BoardState
                     target = hora.target,
                     deltas = deltas,
                     ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
-                    yaku = yaku.Compress()
+                    yaku = yaku.Compress(),
+                    tehai = agariTehai,
+                    fuuro = agariFuuro,
+                    winningTile = winningTile.ToString()
                 };
                 this.Broadcast(horaEv);
                 this.AddLog(horaEv);
@@ -541,14 +545,27 @@ public class BoardState
 
                 for (int i = 0; i < 4; i++)
                     this.kyokuDeltas[i] += deltas[i];
-
+                playerStates[hora.actor].GetTehaiAndFuuroOverview(out var agariTehai, out var agariFuuro);
+                // 手牌中含有winning Tile，需要去除；
+                var winningCode = winningTile?.ToString();
+                if (!string.IsNullOrEmpty(agariTehai) && !string.IsNullOrEmpty(winningCode))
+                {
+                    int removeIndex = agariTehai.IndexOf(winningCode, StringComparison.Ordinal);
+                    if (removeIndex >= 0)
+                    {
+                        agariTehai = agariTehai.Remove(removeIndex, winningCode.Length);
+                    }
+                }
                 var horaEv = new HoraEvent
                 {
                     actor = hora.actor,
                     target = hora.target,
                     deltas = deltas,
                     ura_markers = this.playerStates[hora.actor].riichiAccepted[0] ? uraIndicators : new List<string>(),
-                    yaku = yaku.Compress()
+                    yaku = yaku.Compress(),
+                    tehai = agariTehai,
+                    fuuro = agariFuuro,
+                    winningTile = winningTile.ToString()
                 };
                 this.Broadcast(horaEv);
                 this.AddLog(horaEv);
