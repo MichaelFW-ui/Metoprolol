@@ -32,6 +32,8 @@ public sealed class MatchMjaiPresenter
     private String roomId;
     private IReadOnlyDictionary<string, int> mapping;
 
+    int lastClick = -1;
+
     public MatchMjaiPresenter(ClientGameStatus gameStatus, PlayerState state)
     {
         status = gameStatus ?? throw new ArgumentNullException(nameof(gameStatus));
@@ -116,6 +118,16 @@ public sealed class MatchMjaiPresenter
                 break;
             case StartKyokuEvent startKyoku:
                 startKyoku.oya = Rotate(startKyoku.oya);
+                if (startKyoku.scores != null && startKyoku.scores.Length == 4)
+                {
+                    var rotatedScores = new int[startKyoku.scores.Length];
+                    for (int seat = 0; seat < startKyoku.scores.Length; seat++)
+                    {
+                        var uiSeat = Rotate((byte)seat);
+                        rotatedScores[uiSeat] = startKyoku.scores[seat];
+                    }
+                    startKyoku.scores = rotatedScores;
+                }
                 break;
         }
 
@@ -168,6 +180,11 @@ public sealed class MatchMjaiPresenter
         switch (evui)
         {
             case DahaiEvent dahai:
+                if (dahai.Actor() == 0)
+                {
+                    tehaiView.DiscardAt(lastClick);
+                    tehaiView.ConformLast();
+                }
                 break;
             case ChiEvent chi:
                 break;
@@ -188,6 +205,14 @@ public sealed class MatchMjaiPresenter
             case HoraEvent hora:
                 break;
             case StartKyokuEvent startKyoku:
+                tehaiView.InitialHandWithDrawAnim(startKyoku.tehais[0]);
+                // TODO设置一大堆UI。
+                Table.RevealDoraIndicator(0, Tile.FromString(startKyoku.dora_marker));
+                Table.BoardHud.SetRound(startKyoku.kyoku);
+                Table.BoardHud.SetHonba(startKyoku.honba);
+                Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
+                Table.BoardHud.SetScores(startKyoku.scores);
+                Table.BoardHud.SetEastAt(startKyoku.oya);
                 break;
             case EndKyokuEvent endKyoku:
                 break;
@@ -207,13 +232,12 @@ public sealed class MatchMjaiPresenter
 
             Action<Tile> dealWithDiscard = (Tile disTile) =>
             {
-                var new_tehai = playerState.tehai - Tile.From34Index(tid);
+                var new_tehai = playerState.tehai - disTile;
                 var tenpais = shanten.CalculateNextShantenNeeds(new_tehai);
                 var candidates = new List<TenpaiListView.TenpaiCandidate>();
                 bool furiten = false;
                 foreach (var ttid in tenpais)
                 {
-
                     candidates.Add(new TenpaiListView.TenpaiCandidate(Tile.From34Index(ttid),
                                 4 - playerState.tilesSeen[ttid],
                                 playerState.CanDiscardAndHasYaku(disTile, Tile.From34Index(ttid))));
@@ -470,7 +494,7 @@ public sealed class MatchMjaiPresenter
 
             Action<Tile> dealWithDiscard = (Tile disTile) =>
             {
-                var new_tehai = playerState.tehai - Tile.From34Index(tid);
+                var new_tehai = playerState.tehai - disTile;
                 var tenpais = shanten.CalculateNextShantenNeeds(new_tehai);
                 var candidates = new List<TenpaiListView.TenpaiCandidate>();
                 bool furiten = false;

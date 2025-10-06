@@ -70,6 +70,11 @@ public class BoardHudRenderer : MonoBehaviour
         ForceRender();
     }
 
+    public void SetEastAt(int ind)
+    {
+        SetEastLoc(ind * 90.0f);
+    }
+
     public void ForceRender()
     {
         if (boardHudCamera == null || boardRT == null) return;

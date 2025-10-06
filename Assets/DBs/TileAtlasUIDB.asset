@@ -12,5 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c8657a42308c0426dbed9b62b33e5cfd, type: 3}
   m_Name: TileAtlasUIDB
   m_EditorClassIdentifier: 
-  atlasTexture: {fileID: 2800000, guid: 230557236f3ce4516bc447b3d54881aa, type: 3}
-  jsonMeta: {fileID: 4900000, guid: 9e4ce807827c54bf09b2d111038e55c2, type: 3}
+  atlasTexture: {fileID: 2800000, guid: 0e6310ac788c23d4a812b0a5f9b7e3a3, type: 3}
+  jsonMeta: {fileID: 4900000, guid: b53c25396a652aa4abdb5fbf3f2b1ba3, type: 3}

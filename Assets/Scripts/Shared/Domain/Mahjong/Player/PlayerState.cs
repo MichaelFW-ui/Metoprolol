@@ -85,7 +85,7 @@ public class PlayerState
     public List<Tile> kakanCandidates = new();
     public bool chankanChance = false;
 
-    public YakuResult yaku = new();
+    public AgariYakuAndDoraResult yaku = new();
 
 
 
@@ -98,6 +98,32 @@ public class PlayerState
             throw new ArgumentException("player_id must be in [0, 3]");
 
         this.playerId = playerId;
+    }
+
+    public void GetTehaiAndFuuroOverview(out string tehai, out string fuuro)
+    {
+        tehai = this.tehai.ToString();
+
+        var segments = new List<string>();
+
+        if (chis.Count > 0)
+        {
+            segments.AddRange(chis.Select(c => c.ToViewString()));
+        }
+        if (pons.Count > 0)
+        {
+            segments.AddRange(pons.Select(p => p.ToViewString(playerId)));
+        }
+        if (minkans.Count > 0)
+        {
+            segments.AddRange(minkans.Select(k => k.ToViewString(playerId)));
+        }
+        if (ankans.Count > 0)
+        {
+            segments.AddRange(ankans.Select(a => a.ToViewString()));
+        }
+
+        fuuro = segments.Count > 0 ? string.Join("", segments) : string.Empty;
     }
 
     public string BriefInfo()
@@ -1170,7 +1196,7 @@ public class PlayerState
         }
     } // end of UpdateWaitsAndFuriten
 
-    public AgariPoint GetAgariPoints(bool isRon, List<Tile> uraIndicators)
+    public AgariPoint GetAgariPoints(bool isRon, List<Tile> uraIndicators, out AgariYakuAndDoraResult yakuresult)
     {
         try
         {
@@ -1227,9 +1253,13 @@ public class PlayerState
                     uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
                 }
             }
-
-            var points = agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount).GetAgariPoint(relOya == 0);
-            this.yaku = agariCalc.yaku;
+            var agari = agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount);
+            var points = agari.GetAgariPoint(relOya == 0);
+            // this.yaku = agariCalc.yaku;
+            var aka = GetAkaDoraCount(0);
+            this.yaku = AgariYakuAndDoraResult.FromBase(agariCalc.yaku, dorasOwned[0]-aka, aka, uraDoraCount);
+            this.yaku.Han = agari.Han;
+            this.yaku.Fu = agari.Fu;
             if (isRon)
             {
                 if (riichiAccepted[0]) yaku.Riichi = true; // 立直
@@ -1247,11 +1277,13 @@ public class PlayerState
                 if (tilesLeft == 0 && !atRinshan) yaku.Haitei = true; // 海底摸月
                 if (atRinshan) yaku.RinshanKaihou = true; // 岭上开花
             }
+            yakuresult = this.yaku;
             return points;
         }
         catch (Exception ex)
         {
             Debug.LogError($"GetAgariPoints failed: {ex.Message}");
+            yakuresult = new AgariYakuAndDoraResult();
             return new AgariPoint(); // 返回默认值
         }
     }
@@ -1418,6 +1450,40 @@ public class PlayerState
         catch (Exception ex)
         {
             Debug.LogError($"UpdateDorasOwned failed: {ex.Message}");
+        }
+    }
+
+    public int GetAkaDoraCount(int actorRel)
+    {
+        try
+        {
+            int doraCount = 0;
+
+            //  1. 统计副露中的所有牌
+            for (int i = 0; i < fuuroOverview[actorRel].Count; i++)
+            {
+                var fuuro = fuuroOverview[actorRel][i];
+                foreach (var tile in fuuro)
+                {
+                    doraCount += tile.IsRed ? 1 : 0;
+                }
+            }
+
+            //  2. 如果是自己（actorRel=0），还统计手牌 tehai
+            if (actorRel == 0 && tehai != null)
+            {
+                foreach (var tile in tehai)
+                {
+                    doraCount += tile.IsRed ? 1 : 0;
+                }
+            }
+
+            return doraCount;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"GetAkaDoraCount failed: {ex.Message}");
+            return -1;
         }
     }
 

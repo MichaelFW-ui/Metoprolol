@@ -12,6 +12,7 @@ Open the project through Unity Hub with editor 6000.0.48f1 selected. Automated b
 ## Coding Style & Naming Conventions
 Use four-space indentation, braces on new lines, PascalCase for types, camelCase for fields, and ALL_CAPS for invariants. Keep commit messages, logging, and UI copy in Chinese unless localisation requires otherwise. Preserve the MVP split inside `Client/UI/`, and avoid leaking client logic into server/shared code. Format with Rider or Unity’s C# preset and keep `.meta` files paired with asset edits.
 除了新建文件，其他任何情况下都禁止使用Python进行Edit操作。
+使用简体中文回答用户问题。
 
 ## Testing Guidelines
 Rely on Unity’s Test Framework for edit-mode coverage. Place new NUnit fixtures beside related systems in `Assets/Scripts/Editor/Testers/`, naming them after the subsystem (e.g., `ShantenEditorTest`). Use representative tile-string cases and retain the existing Chinese log phrasing. Store batch run logs under `Logs/` and attach them when reporting failures. Add Play Mode coverage under `Assets/Tests/PlayMode/` if runtime behaviour needs validation.
