@@ -57,8 +57,38 @@ public class PlayerTehaiUIView : MonoBehaviour
     [SerializeField] private GameObject furitenIndicator;
 
     private Coroutine initialDrawRoutine;
+    [SerializeField, Tooltip("当前是否存在运行中的动画协程")]
+    private bool isAnimationDone = true;
+    private readonly List<CoroutineTracker> runningCoroutines = new List<CoroutineTracker>();
+    private readonly Queue<Action> afterAnimationQueue = new Queue<Action>();
+    private readonly HashSet<string> bannedOverrides = new();
+    private TileInteractable.InteractionState allShould = TileInteractable.InteractionState.HoverOnly;
+
+    public bool IsAnimationDone => isAnimationDone;
+    public TehaiUIViewState CurrentState => state;
+    public int ActiveTileCount => Mathf.Clamp(actualTileCount, 0, handTiles?.Count ?? 0);
+
+    public void RunAfterAnimation(Action action)
+    {
+        if (action == null)
+            return;
+
+        if (isAnimationDone)
+        {
+            action();
+            return;
+        }
+
+        afterAnimationQueue.Enqueue(action);
+    }
 
     public event Action<string, int> OnTileClickedWithIndex;
+
+    private sealed class CoroutineTracker
+    {
+        public Coroutine Handle;
+        public IEnumerator Enumerator;
+    }
 
     // ————————— 生命周期 —————————
 
@@ -89,43 +119,18 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// <summary>获取内部 TileImage 列表（从左到右）</summary>
     public List<TileImage> GetTileImages() => handTiles;
 
-    public void SetBannedByRulesForCode(string code, bool banned)
+    public void SetBannedByRulesForCode(string code)
     {
         if (string.IsNullOrEmpty(code) || handTiles == null) return;
-
-        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
-        for (int i = 0; i < count; i++)
-        {
-            var tileImage = handTiles[i];
-            if (!tileImage) continue;
-
-            bool match = false;
-            if (!string.IsNullOrEmpty(tileImage.code))
-            {
-                match = tileImage.code == code;
-            }
-            else if (tileImage.tile != null)
-            {
-                match = tileImage.tile.ToString() == code;
-            }
-
-            if (!match) continue;
-
-            var interactable = tileImage.GetComponent<TileInteractable>();
-            interactable?.SetBannedByRules(banned);
-        }
+        bannedOverrides.Add(code);
+        ApplyDesiredStates();
     }
 
     public void ClearAllBan()
     {
         if (handTiles == null) return;
-        for (int i = 0; i < handTiles.Count; i++)
-        {
-            var tile = handTiles[i];
-            if (!tile) continue;
-            var interactable = tile.GetComponent<TileInteractable>();
-            interactable?.SetBannedByRules(false);
-        }
+        bannedOverrides.Clear();
+        ApplyDesiredStates();
     }
 
     /// <summary>
@@ -135,7 +140,7 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// </summary>
     public void SetHand(List<string> codes, bool lastIsTsumo)
     {
-        StopAllCoroutines();
+        StopAllAnimations();
         if (codes == null) { ClearAll(); return; }
 
         // 渲染 code
@@ -155,6 +160,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = n;
         InitializeGapFromTileWidth();
         state = DetermineState(actualTileCount, lastIsTsumo);
+        UpdateAllShouldFromState();
         ConformLast();
     }
 
@@ -200,22 +206,27 @@ public class PlayerTehaiUIView : MonoBehaviour
             return;
         }
 
-        StopAllCoroutines();
-        if (initialDrawRoutine != null)
-        {
-            StopCoroutine(initialDrawRoutine);
-            initialDrawRoutine = null;
-        }
-
-        initialDrawRoutine = StartCoroutine(CoInitialHandWithDrawAnim(codes));
+        StopAllAnimations();
+        SkipAllTileAnims();
+        initialDrawRoutine = RunTrackedCoroutine(CoInitialHandWithDrawAnim(codes));
     }
-
+    public void SkipAllTileAnims()
+    {
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            if (!interactable) continue;
+            interactable.SkipAnim();
+        }
+    }
     /// <summary>
     /// 直接设置手牌并即时排布（无动画）
     /// </summary>
     public void SetHandNoAnim(List<string> codes, bool lastIsTsumo)
     {
-        StopAllCoroutines();
+        StopAllAnimations();
         if (codes == null) { ClearAll(); return; }
 
         int n = Mathf.Min(codes.Count, handTiles.Count);
@@ -233,7 +244,8 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = n;
         InitializeGapFromTileWidth();
         state = DetermineState(actualTileCount, lastIsTsumo);
-        ToggleInteractables(false, actualTileCount);
+        UpdateAllShouldFromState();
+        SetActiveTilesTemporarilyDisabled();
 
         Vector2 basePos = GetFirstAnchoredPos();
         switch (state)
@@ -254,7 +266,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         ApplyTargetsInstant(targets, actualTileCount);
         UpdateTileActivation();
         ReinitializeInteractables(actualTileCount);
-        ToggleInteractables(true, actualTileCount);
+        ApplyDesiredStates();
     }
 
     /// <summary>
@@ -296,11 +308,12 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         // 前 actualTileCount 张保持显示
         UpdateTileActivation();
-        ToggleInteractables(false, actualTileCount);
+        SetActiveTilesTemporarilyDisabled();
         UpdateTileOrderMetadata(actualTileCount);
 
         // 标记状态（需整体归位）
         state = TehaiUIViewState.AfterDahai;
+        UpdateAllShouldFromState();
     }
 
     public void HandleDahaiCodeWithIndex(string code, int orderIndex)
@@ -370,7 +383,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         int currentCount = count;
         Vector2 basePos = GetFirstAnchoredPos();
 
-        ToggleInteractables(false, currentCount);
+        SetActiveTilesTemporarilyDisabled();
 
         for (int idx = matchedIndices.Count - 1; idx >= 0; idx--)
         {
@@ -392,10 +405,12 @@ public class PlayerTehaiUIView : MonoBehaviour
         }
 
         actualTileCount = currentCount;
-        StopAllCoroutines();
+        StopAllAnimations();
         UpdateTileActivation();
         ReinitializeInteractables(currentCount);
         state = TehaiUIViewState.AfterDahai;
+        UpdateAllShouldFromState();
+        SetActiveTilesTemporarilyDisabled();
     }
 
     /// <summary>
@@ -442,15 +457,15 @@ public class PlayerTehaiUIView : MonoBehaviour
         }
 
         bool animateNormal = state == TehaiUIViewState.Normal && NeedsAdjust(targets, count, spacingTolerance);
-        StopAllCoroutines();
-        ToggleInteractables(false, count);
+        StopAllAnimations();
+        SetActiveTilesTemporarilyDisabled();
         if (animateNormal)
         {
-            StartCoroutine(CoAdjustAll(targets, count, () =>
+            RunTrackedCoroutine(CoAdjustAll(targets, count, () =>
             {
                 UpdateTileActivation();
                 ReinitializeInteractables(count);
-                ToggleInteractables(true, count);
+                ApplyDesiredStates();
             }));
         }
         else
@@ -458,7 +473,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             ApplyTargetsInstant(targets, count);
             UpdateTileActivation();
             ReinitializeInteractables(count);
-            ToggleInteractables(true, count);
+            ApplyDesiredStates();
         }
     }
 
@@ -467,14 +482,16 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// </summary>
     public void ResetAll()
     {
-        StopAllCoroutines();
+        StopAllAnimations();
         state = TehaiUIViewState.Normal;
-        ToggleInteractables(false, actualTileCount);
+        UpdateAllShouldFromState();
+        SetActiveTilesTemporarilyDisabled();
 
         if (!snapshotCaptured || handTiles == null || handTiles.Count == 0)
         {
             actualTileCount = 0;
-            ToggleInteractables(false, 0);
+            SetActiveTilesTemporarilyDisabled();
+            ApplyDesiredStates();
             return;
         }
 
@@ -491,7 +508,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = n;
         UpdateTileActivation();
         ReinitializeInteractables(n);
-        ToggleInteractables(true, n);
+        ApplyDesiredStates();
         SetFuritenIndicatorVisible(false);
     }
 
@@ -565,31 +582,33 @@ public class PlayerTehaiUIView : MonoBehaviour
 /// <param name="count"></param>
     private void HandleAfterDahai(Vector2 basePos, int count)
     {
-        ToggleInteractables(false, count);
+        SetActiveTilesTemporarilyDisabled();
         InsertLastTileByTileOrder(count);
         var targets = BuildLinearAnchoredPositions(basePos, count);
 
         bool needAdjust = NeedsAdjust(targets, count, spacingTolerance);
         if (needAdjust)
         {
-            StopAllCoroutines();
-            ToggleInteractables(false, count);
-            StartCoroutine(CoAdjustAll(targets, count, () =>
+            StopAllAnimations();
+            SetActiveTilesTemporarilyDisabled();
+            RunTrackedCoroutine(CoAdjustAll(targets, count, () =>
             {
-                state = TehaiUIViewState.Normal;
+                state = actualTileCount % 3 == 1 ? TehaiUIViewState.Normal : TehaiUIViewState.HasFuuro;
+                UpdateAllShouldFromState();
                 UpdateTileActivation();
                 ReinitializeInteractables(count);
-                ToggleInteractables(true, count);
+                ApplyDesiredStates();
             }));
         }
         else
         {
-            StopAllCoroutines();
-            state = TehaiUIViewState.Normal;
+            StopAllAnimations();
+            state = actualTileCount % 3 == 1 ? TehaiUIViewState.Normal : TehaiUIViewState.HasFuuro;
+            UpdateAllShouldFromState();
             ApplyTargetsInstant(targets, count);
             UpdateTileActivation();
             ReinitializeInteractables(count);
-            ToggleInteractables(true, count);
+            ApplyDesiredStates();
         }
     }
 
@@ -736,18 +755,60 @@ public class PlayerTehaiUIView : MonoBehaviour
             var interactable = tile.GetComponent<TileInteractable>();
             interactable?.Reinitialize();
         }
+
+        ApplyDesiredStates();
     }
 
-    private void ToggleInteractables(bool enable, int count)
+    private void SetActiveTilesTemporarilyDisabled()
     {
-        if (handTiles == null || count <= 0) return;
-        count = Mathf.Clamp(count, 0, handTiles.Count);
+        if (handTiles == null) return;
+        int count = ActiveTileCount;
         for (int i = 0; i < count; i++)
         {
             var tile = handTiles[i];
             if (!tile) continue;
             var interactable = tile.GetComponent<TileInteractable>();
-            interactable?.SetInteractable(enable);
+            if (!interactable) continue;
+
+            var code = GetTileCode(tile);
+            if (!string.IsNullOrEmpty(code) && bannedOverrides.Contains(code))
+            {
+                interactable.SetInteractionState(TileInteractable.InteractionState.Banned);
+            }
+            else
+            {
+                interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
+            }
+        }
+    }
+
+    private void ApplyDesiredStates()
+    {
+        if (handTiles == null) return;
+        int activeCount = ActiveTileCount;
+
+        for (int i = 0; i < handTiles.Count; i++)
+        {
+            var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            if (!interactable) continue;
+
+            var code = GetTileCode(tile);
+            if (!string.IsNullOrEmpty(code) && bannedOverrides.Contains(code))
+            {
+                interactable.SetInteractionState(TileInteractable.InteractionState.Banned);
+                continue;
+            }
+
+            if (i < activeCount && tile.gameObject.activeSelf)
+            {
+                interactable.SetInteractionState(allShould);
+            }
+            else
+            {
+                interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
+            }
         }
     }
 
@@ -770,35 +831,8 @@ public class PlayerTehaiUIView : MonoBehaviour
 
     public void SetAllInteractableState(TileInteractable.InteractionState state)
     {
-        ClearAllBan();
-        if (handTiles == null) return;
-
-        foreach (var tile in handTiles)
-        {
-            if (!tile) continue;
-            var interactable = tile.GetComponent<TileInteractable>();
-            if (!interactable) continue;
-
-            switch (state)
-            {
-                case TileInteractable.InteractionState.Active:
-                    interactable.SetFullyDisabled(false);
-                    interactable.SetHoverOnly(false);
-                    interactable.SetInteractable(true);
-                    break;
-                case TileInteractable.InteractionState.HoverOnly:
-                    interactable.SetFullyDisabled(false);
-                    interactable.SetInteractable(true);
-                    interactable.SetHoverOnly(true);
-                    break;
-                case TileInteractable.InteractionState.Banned:
-                    interactable.SetInteractable(false);
-                    break;
-                case TileInteractable.InteractionState.Disabled:
-                    interactable.SetFullyDisabled(true);
-                    break;
-            }
-        }
+        allShould = state;
+        ApplyDesiredStates();
     }
 
     private void BindTileInteractables()
@@ -835,17 +869,22 @@ public class PlayerTehaiUIView : MonoBehaviour
             if (!handTiles[i]) continue;
             handTiles[i].gameObject.SetActive(i < actualTileCount);
         }
+
+        ApplyDesiredStates();
     }
 
     private void ClearAll()
     {
-        StopAllCoroutines();
+        StopAllAnimations();
         state = TehaiUIViewState.Normal;
+        UpdateAllShouldFromState();
         actualTileCount = 0;
+        bannedOverrides.Clear();
         if (handTiles == null) return;
         foreach (var t in handTiles)
             if (t) t.gameObject.SetActive(false);
         UpdateTileOrderMetadata(0);
+        ApplyDesiredStates();
         SetFuritenIndicatorVisible(false);
     }
 
@@ -853,6 +892,116 @@ public class PlayerTehaiUIView : MonoBehaviour
     {
         if (furitenIndicator && furitenIndicator.activeSelf != visible)
             furitenIndicator.SetActive(visible);
+    }
+
+    private Coroutine RunTrackedCoroutine(IEnumerator routine)
+    {
+        if (routine == null)
+            return null;
+
+        var tracker = new CoroutineTracker { Enumerator = routine };
+        runningCoroutines.Add(tracker);
+        isAnimationDone = false;
+
+        IEnumerator Runner()
+        {
+            try
+            {
+                while (routine.MoveNext())
+                {
+                    yield return routine.Current;
+                }
+            }
+            finally
+            {
+                if (routine is IDisposable disposable)
+                    disposable.Dispose();
+
+                tracker.Enumerator = null;
+                tracker.Handle = null;
+                runningCoroutines.Remove(tracker);
+                if (runningCoroutines.Count == 0)
+                {
+                    isAnimationDone = true;
+                    FlushAfterAnimationQueue();
+                }
+            }
+        }
+
+        tracker.Handle = StartCoroutine(Runner());
+        if (tracker.Handle == null)
+        {
+            if (routine is IDisposable disposable)
+                disposable.Dispose();
+            runningCoroutines.Remove(tracker);
+            if (runningCoroutines.Count == 0)
+            {
+                isAnimationDone = true;
+                FlushAfterAnimationQueue();
+            }
+        }
+
+        return tracker.Handle;
+    }
+
+    private void StopAllAnimations()
+    {
+        if (runningCoroutines.Count > 0)
+        {
+            foreach (var tracker in runningCoroutines)
+            {
+                if (tracker == null) continue;
+
+                if (tracker.Handle != null)
+                {
+                    StopCoroutine(tracker.Handle);
+                    tracker.Handle = null;
+                }
+
+                if (tracker.Enumerator is IDisposable disposable)
+                {
+                    disposable.Dispose();
+                    tracker.Enumerator = null;
+                }
+            }
+            runningCoroutines.Clear();
+        }
+
+        initialDrawRoutine = null;
+        isAnimationDone = true;
+        FlushAfterAnimationQueue();
+    }
+
+    private string GetTileCode(TileImage tileImage)
+    {
+        if (tileImage == null) return null;
+        if (!string.IsNullOrEmpty(tileImage.code))
+            return tileImage.code;
+        return tileImage.tile?.ToString();
+    }
+
+    private void UpdateAllShouldFromState()
+    {
+        allShould = state == TehaiUIViewState.HasTsumo || state == TehaiUIViewState.HasFuuro
+            ? TileInteractable.InteractionState.Active
+            : TileInteractable.InteractionState.HoverOnly;
+    }
+
+    private void FlushAfterAnimationQueue()
+    {
+        ApplyDesiredStates();
+        while (afterAnimationQueue.Count > 0)
+        {
+            var action = afterAnimationQueue.Dequeue();
+            try
+            {
+                action?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
+        }
     }
 
     private IEnumerator CoInitialHandWithDrawAnim(List<string> codes)
@@ -863,6 +1012,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             Debug.LogWarning("InitialHandWithDrawAnim: handTiles 数量不足以展示 13 张");
             yield break;
         }
+        allShould = TileInteractable.InteractionState.Disabled;
 
         // 预设 code 并全部隐藏
         for (int i = 0; i < limit; i++)
@@ -876,7 +1026,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = 0;
         UpdateTileActivation();
         InitializeGapFromTileWidth();
-        ToggleInteractables(false, limit);
+        SetActiveTilesTemporarilyDisabled();
 
         Vector2 basePos = GetFirstAnchoredPos();
         int[] batches = { 4, 4, 4, 1 };
@@ -893,6 +1043,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             var targets = BuildLinearAnchoredPositions(basePos, actualTileCount);
             ApplyTargetsInstant(targets, actualTileCount);
             ReinitializeInteractables(actualTileCount);
+            SetActiveTilesTemporarilyDisabled();
 
             revealCount = targetReveal;
             if (revealCount >= 13)
@@ -905,12 +1056,17 @@ public class PlayerTehaiUIView : MonoBehaviour
         actualTileCount = Mathf.Min(13, limit);
         UpdateTileActivation();
         state = TehaiUIViewState.Normal;
+        // 一帧都不行。难崩。
+        // UpdateAllShouldFromState();
         ReinitializeInteractables(actualTileCount);
 
         // 稍作停顿再触发排序动画
         yield return null;
-
+        // 应该放在这里
+        UpdateAllShouldFromState();
         initialDrawRoutine = null;
         ConformLast();
+        // allShould = TileInteractable.InteractionState.HoverOnly;
+        // ReinitializeInteractables(actualTileCount);
     }
 }

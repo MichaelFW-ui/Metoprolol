@@ -2,6 +2,9 @@ using System.Collections.Generic;
 
 namespace Networking.Protocol
 {
+    /// <summary>
+    /// 要求From和To是双边包含的。
+    /// </summary>
     public sealed class MjaiBatchDto
     {
         public string RoomId { get; set; }

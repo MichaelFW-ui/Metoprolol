@@ -10,6 +10,9 @@ public interface IMatchService
     /// <summary>UI 点击手牌时回调。</summary>
     void OnHandTileClicked(string code, int orderIndex);
 
+    /// <summary>操作按钮被确认时回调。</summary>
+    void OnActionButtonInvoked(ButtonType type, Tile[] tiles);
+
     /// <summary>服务器触发对局开始。</summary>
     void OnGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerInGameIds);
 

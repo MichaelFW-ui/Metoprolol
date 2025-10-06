@@ -5,7 +5,8 @@ using UnityEditor;
 
 public static class PivotTools
 {
-    [MenuItem("Tools/Pivot/Wrap With Pivot At Geometry Center  (Batch) %#p")]
+    [MenuItem("Tools/Pivot/Wrap With Pivot At Geometry Center  (Batch)")]
+    // [MenuItem("Tools/Pivot/Wrap With Pivot At Geometry Center  (Batch) %#p")]
     public static void WrapWithPivotAtCenter()
     {
         var selection = Selection.gameObjects;

@@ -237,13 +237,11 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             riichiInteractableCache[interactable] = interactable.CurrentState;
             if (allowedToPlay)
             {
-                interactable.SetFullyDisabled(false);
-                interactable.SetHoverOnly(false);
-                interactable.SetInteractable(true);
+                interactable.SetInteractionState(TileInteractable.InteractionState.Active);
             }
             else
             {
-                interactable.SetInteractable(false);
+                interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
             }
         }
 
@@ -263,25 +261,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             if (interactable == null)
                 continue;
 
-            switch (kv.Value)
-            {
-                case TileInteractable.InteractionState.Active:
-                    interactable.SetFullyDisabled(false);
-                    interactable.SetHoverOnly(false);
-                    interactable.SetInteractable(true);
-                    break;
-                case TileInteractable.InteractionState.HoverOnly:
-                    interactable.SetFullyDisabled(false);
-                    interactable.SetInteractable(true);
-                    interactable.SetHoverOnly(true);
-                    break;
-                case TileInteractable.InteractionState.Banned:
-                    interactable.SetInteractable(false);
-                    break;
-                case TileInteractable.InteractionState.Disabled:
-                    interactable.SetFullyDisabled(true);
-                    break;
-            }
+            interactable.SetInteractionState(kv.Value);
         }
 
         riichiInteractableCache.Clear();

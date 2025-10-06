@@ -19,7 +19,7 @@
 | `void ConformLast()` | 根据当前状态重新排布手牌，在 AfterDahai 状态下执行整体归位动画。 |
 | `void ResetAll()` | 重置为初始快照位置，同时重新启用交互。 |
 | `List<TileImage> GetTileImages()` | 返回内部持有的 `TileImage` 列表，供其他系统（如测试、悬停逻辑）访问。 |
-| `void SetBannedByRulesForCode(string code, bool banned)` / `void ClearAllBan()` | 设置/清除某牌码的“规则禁止”状态，会同步影响 `TileInteractable`。 |
+| `void SetBannedByRulesForCode(string code)` / `void ClearAllBan()` | 设置/清除某牌码的“规则禁止”状态，会同步影响 `TileInteractable`。 |
 | `void SetFuritenIndicatorVisible(bool visible)` | 控制序列化的 `furitenIndicator`（UI 节点）显隐，用于提醒玩家“当前振听”。 |
 
 ### 1.2 内部协作点
