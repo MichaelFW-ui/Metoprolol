@@ -72,7 +72,7 @@ public sealed class TestRiichiButtonAndTenpai : MonoBehaviour
         {
             candidates = new List<TenpaiListView.TenpaiCandidate>
             {
-                new TenpaiListView.TenpaiCandidate(new Tile("2z"), 4, false),
+                new TenpaiListView.TenpaiCandidate(new Tile("2z"), 4, afterRiichi),
             },
             furiten = true
         };

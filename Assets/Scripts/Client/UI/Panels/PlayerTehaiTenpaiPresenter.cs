@@ -241,7 +241,7 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
             }
             else
             {
-                interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
+                interactable.SetInteractionState(TileInteractable.InteractionState.Banned);
             }
         }
 
