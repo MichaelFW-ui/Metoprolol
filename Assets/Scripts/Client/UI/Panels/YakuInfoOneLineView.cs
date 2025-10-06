@@ -30,7 +30,7 @@ public class YakuInfoOneLineView : MonoBehaviour
         if (hanValueLabel)
         {
             hanValueLabel.text = hanValue.ToString();
-            bool isCompact = hanValueLabel.text.Length > 2;
+            bool isCompact = hanValueLabel.text.Length >= 2;
             float scale = isCompact ? compactScale : normalScale;
             hanValueLabel.rectTransform.localScale = Vector3.one * scale;
         }
