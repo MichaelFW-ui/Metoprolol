@@ -556,6 +556,8 @@ public sealed class MatchMjaiPresenter
 
     public void HandleRiichiButtonClicked()
     {
+        Debug.Log("Not Entering");
+        return;
         // TODO 根本没写完。
         var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
         var nextShantenDiscards = playerState.nextShantenDiscards;
