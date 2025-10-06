@@ -22,6 +22,7 @@ public class TestTehaiUIAnim : MonoBehaviour
             return;
         }
         parsed3NPlus1 = ParseCodes(codes3NPlus1Encoded);
+        // tehaiUI.gameObject.SetActive(false);
         Debug.Log("[Ready] 按空格执行手牌 UI 步骤");
     }
 
@@ -38,6 +39,8 @@ public class TestTehaiUIAnim : MonoBehaviour
         switch (step)
         {
             case 0:
+                // tehaiUI.gameObject.SetActive(true); 
+                tehaiUI.ResetAll();
                 tehaiUI.InitialHandWithDrawAnim(parsed3NPlus1);
                 Debug.Log("[Step1] InitialHandWithDrawAnim");
                 break;

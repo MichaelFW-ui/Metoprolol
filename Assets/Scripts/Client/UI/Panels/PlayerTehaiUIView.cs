@@ -299,8 +299,9 @@ public class PlayerTehaiUIView : MonoBehaviour
         Vector2 outPos = basePos + new Vector2(gapOfTilesX * count, 0f);
 
         // 放到“场外位”（末尾）并隐藏
-        var rt = (RectTransform)target.transform;
-        rt.anchoredPosition = outPos;
+        var container = GetContainer(target);
+        if (container)
+            container.anchoredPosition = outPos;
         target.gameObject.SetActive(false);
 
         // 实际张数 -1
@@ -327,6 +328,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             Debug.LogWarning($"HandleDahaiCodeWithIndex: orderIndex 超出范围 (index={orderIndex}, max={maxIndex})");
             return;
         }
+        // Debug.Log($"clicked {orderIndex}");
 
         OnTileClickedWithIndex?.Invoke(code, orderIndex);
     }
@@ -395,9 +397,9 @@ public class PlayerTehaiUIView : MonoBehaviour
             handTiles.Insert(handTiles.Count, target);
 
             Vector2 outPos = basePos + new Vector2(gapOfTilesX * currentCount, 0f);
-            var rt = target ? (RectTransform)target.transform : null;
-            if (rt)
-                rt.anchoredPosition = outPos;
+            var container = GetContainer(target);
+            if (container)
+                container.anchoredPosition = outPos;
             if (target)
                 target.gameObject.SetActive(false);
 
@@ -500,10 +502,17 @@ public class PlayerTehaiUIView : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             if (!handTiles[i]) continue;
-            var rt = (RectTransform)handTiles[i].transform;
-            rt.anchoredPosition = targets[i];
+            var container = GetContainer(handTiles[i]);
+            if (container)
+                container.anchoredPosition = targets[i];
             handTiles[i].gameObject.SetActive(true);
+             var tile = handTiles[i];
+            if (!tile) continue;
+            var interactable = tile.GetComponent<TileInteractable>();
+            if (!interactable) continue;
+            interactable.ResetBaseScale();
         }
+        
 
         actualTileCount = n;
         UpdateTileActivation();
@@ -554,8 +563,9 @@ public class PlayerTehaiUIView : MonoBehaviour
             return layoutAnchor.anchoredPosition;
 
         if (handTiles == null || handTiles.Count == 0) return Vector2.zero;
-        var first = handTiles[0] ? (RectTransform)handTiles[0].transform : null;
-        return first ? first.anchoredPosition : Vector2.zero;
+        var first = handTiles[0];
+        var container = GetContainer(first);
+        return container ? container.anchoredPosition : Vector2.zero;
     }
 
     private Vector2[] BuildLinearAnchoredPositions(Vector2 basePos, int count)
@@ -617,8 +627,9 @@ public class PlayerTehaiUIView : MonoBehaviour
         float tol2 = tol * tol;
         for (int i = 0; i < count; i++)
         {
-            var rt = (RectTransform)handTiles[i].transform;
-            var cur = rt.anchoredPosition;
+            var container = GetContainerAtIndex(i);
+            if (!container) continue;
+            var cur = container.anchoredPosition;
             if ((cur - targets[i]).sqrMagnitude > tol2)
                 return true;
         }
@@ -630,8 +641,8 @@ public class PlayerTehaiUIView : MonoBehaviour
         var starts = new Vector2[count];
         for (int i = 0; i < count; i++)
         {
-            var rt = (RectTransform)handTiles[i].transform;
-            starts[i] = rt.anchoredPosition;
+            var container = GetContainerAtIndex(i);
+            starts[i] = container ? container.anchoredPosition : Vector2.zero;
         }
 
         float t = 0f, dur = Mathf.Max(0.0001f, adjustDuration);
@@ -642,9 +653,10 @@ public class PlayerTehaiUIView : MonoBehaviour
 
             for (int i = 0; i < count; i++)
             {
-                var rt = (RectTransform)handTiles[i].transform;
+                var container = GetContainerAtIndex(i);
+                if (!container) continue;
                 Vector2 p = Vector2.LerpUnclamped(starts[i], targets[i], u);
-                rt.anchoredPosition = p;
+                container.anchoredPosition = p;
             }
             yield return null;
         }
@@ -652,8 +664,9 @@ public class PlayerTehaiUIView : MonoBehaviour
         // 强制终点对齐
         for (int i = 0; i < count; i++)
         {
-            var rt = (RectTransform)handTiles[i].transform;
-            rt.anchoredPosition = targets[i];
+            var container = GetContainerAtIndex(i);
+            if (!container) continue;
+            container.anchoredPosition = targets[i];
         }
 
         onDone?.Invoke();
@@ -665,9 +678,9 @@ public class PlayerTehaiUIView : MonoBehaviour
         {
             var tile = handTiles[i];
             if (!tile) continue;
-            var rt = tile.transform as RectTransform;
-            if (!rt) continue;
-            rt.anchoredPosition = targets[i];
+            var container = GetContainer(tile);
+            if (!container) continue;
+            container.anchoredPosition = targets[i];
         }
     }
 
@@ -763,6 +776,7 @@ public class PlayerTehaiUIView : MonoBehaviour
     {
         if (handTiles == null) return;
         int count = ActiveTileCount;
+        // for (int i = 0; i < handTiles.Count; i++)
         for (int i = 0; i < count; i++)
         {
             var tile = handTiles[i];
@@ -774,10 +788,12 @@ public class PlayerTehaiUIView : MonoBehaviour
             if (!string.IsNullOrEmpty(code) && bannedOverrides.Contains(code))
             {
                 interactable.SetInteractionState(TileInteractable.InteractionState.Banned);
+                interactable.SkipAnim();
             }
             else
             {
                 interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
+                interactable.SkipAnim();
             }
         }
     }
@@ -798,16 +814,19 @@ public class PlayerTehaiUIView : MonoBehaviour
             if (!string.IsNullOrEmpty(code) && bannedOverrides.Contains(code))
             {
                 interactable.SetInteractionState(TileInteractable.InteractionState.Banned);
+                interactable.SkipAnim();
                 continue;
             }
 
             if (i < activeCount && tile.gameObject.activeSelf)
             {
                 interactable.SetInteractionState(allShould);
+                interactable.SkipAnim();
             }
             else
             {
                 interactable.SetInteractionState(TileInteractable.InteractionState.Disabled);
+                interactable.SkipAnim();
             }
         }
     }
@@ -846,6 +865,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 
             interactable.onClickCodeWithIndex.RemoveListener(HandleDahaiCodeWithIndex);
             interactable.onClickCodeWithIndex.AddListener(HandleDahaiCodeWithIndex);
+            // Debug.Log("Bind One");
         }
     }
 
@@ -980,6 +1000,19 @@ public class PlayerTehaiUIView : MonoBehaviour
         return tileImage.tile?.ToString();
     }
 
+    private RectTransform GetContainer(TileImage tile)
+    {
+        if (!tile) return null;
+        return tile.transform.parent as RectTransform ?? tile.transform as RectTransform;
+    }
+
+    private RectTransform GetContainerAtIndex(int index)
+    {
+        if (handTiles == null || index < 0 || index >= handTiles.Count)
+            return null;
+        return GetContainer(handTiles[index]);
+    }
+
     private void UpdateAllShouldFromState()
     {
         allShould = state == TehaiUIViewState.HasTsumo || state == TehaiUIViewState.HasFuuro
@@ -1062,6 +1095,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         // 稍作停顿再触发排序动画
         yield return null;
+        
         // 应该放在这里
         UpdateAllShouldFromState();
         initialDrawRoutine = null;

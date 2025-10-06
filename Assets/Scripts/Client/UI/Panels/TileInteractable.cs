@@ -96,6 +96,8 @@ public class TileInteractable : MonoBehaviour,
 
     public int OrderIndex => orderIndex;
 
+    private bool hasInitialied = false;
+
     public bool interactable => interactionState == InteractionState.Active;
     public bool bannedByRules => interactionState == InteractionState.Banned;
     public InteractionState CurrentState => interactionState;
@@ -137,7 +139,8 @@ public class TileInteractable : MonoBehaviour,
     public void Reinitialize()
     {
         if (!rt) rt = GetComponent<RectTransform>();
-
+        if (hasInitialied)
+            return;
         baseAnchoredPos = rt.anchoredPosition;
         baseScale = rt.localScale;
         originalSiblingIndex = rt.GetSiblingIndex();
@@ -149,6 +152,7 @@ public class TileInteractable : MonoBehaviour,
 
         animTargetPos = baseAnchoredPos;
         animTargetScale = baseScale;
+        hasInitialied = true;
     }
 
     public void SetActiveState() => SetInteractionState(InteractionState.Active);
@@ -217,6 +221,9 @@ public class TileInteractable : MonoBehaviour,
 
     public void ResetBaseScale()
     {
+        if (animCo != null)
+            StopCoroutine(animCo);
+        animCo = null;
         rt.anchoredPosition = baseAnchoredPos;
         rt.localScale = baseScale;
         if (useHighlightTint)
@@ -297,8 +304,11 @@ public class TileInteractable : MonoBehaviour,
 
         if (rt != null)
         {
-            rt.anchoredPosition = animTargetPos;
-            rt.localScale = animTargetScale;
+            // FATAL::: 这里的skipAnim导致产生了anim之后马上实现了
+            // 然后就会出现莫名其妙的，只用一帧内部的OnPointerEnter就实现了放大！
+            // rt.anchoredPosition = animTargetPos;
+            // rt.localScale = animTargetScale;
+            ResetBaseScale();
         }
     }
 
@@ -342,6 +352,7 @@ public class TileInteractable : MonoBehaviour,
 
     private IEnumerator ClickBumpRoutine()
     {
+        yield return null;
         Vector3 pressedScale = baseScale * (hoverScale * 0.97f);
         Vector2 pressedPos = baseAnchoredPos + new Vector2(0f, hoverLiftPx * 0.85f);
 
@@ -350,6 +361,11 @@ public class TileInteractable : MonoBehaviour,
 
         float downDur = animDuration * 0.4f;
         float upDur = animDuration * 0.6f;
+
+        Vector2 targetPos = baseAnchoredPos + new Vector2(0f, hoverLiftPx);
+        Vector3 targetScale = baseScale * hoverScale;
+        animTargetPos = targetPos;
+        animTargetScale = targetScale;
 
         float t = 0f;
         while (t < 1f)
@@ -362,10 +378,6 @@ public class TileInteractable : MonoBehaviour,
         }
 
         t = 0f;
-        Vector2 targetPos = baseAnchoredPos + new Vector2(0f, hoverLiftPx);
-        Vector3 targetScale = baseScale * hoverScale;
-        animTargetPos = targetPos;
-        animTargetScale = targetScale;
         while (t < 1f)
         {
             t += Time.unscaledDeltaTime / upDur;
