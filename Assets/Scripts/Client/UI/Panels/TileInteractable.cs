@@ -18,9 +18,13 @@ public class TileInteractable : MonoBehaviour,
 {
     public enum InteractionState
     {
+        // 能点，有动画
         Active,
+        // 有悬浮动画，不能点击
         HoverOnly,
+        // 不能交互，灰色
         Banned,
+        // 不能交互，没有更改颜色
         Disabled
     }
 
@@ -87,12 +91,20 @@ public class TileInteractable : MonoBehaviour,
     private Coroutine animCo;
     private Color originalColor;
     private int orderIndex = -1;
+    private Vector2 animTargetPos;
+    private Vector3 animTargetScale;
 
     public int OrderIndex => orderIndex;
 
     public bool interactable => interactionState == InteractionState.Active;
     public bool bannedByRules => interactionState == InteractionState.Banned;
     public InteractionState CurrentState => interactionState;
+
+    public void SetInteractionState(InteractionState state)
+    {
+        interactionState = state;
+        ApplyCurrentTint();
+    }
 
     void Awake()
     {
@@ -134,33 +146,18 @@ public class TileInteractable : MonoBehaviour,
             rt.SetSiblingIndex(originalSiblingIndex);
 
         ApplyCurrentTint();
+
+        animTargetPos = baseAnchoredPos;
+        animTargetScale = baseScale;
     }
 
-    public void SetInteractable(bool value)
-    {
-        interactionState = value ? InteractionState.Active : InteractionState.Banned;
-        ApplyCurrentTint();
-    }
+    public void SetActiveState() => SetInteractionState(InteractionState.Active);
 
-    public void SetBannedByRules(bool value)
-    {
-        interactionState = value ? InteractionState.Banned : InteractionState.Active;
-        ApplyCurrentTint();
-    }
+    public void SetHoverOnlyState() => SetInteractionState(InteractionState.HoverOnly);
 
-    public void SetHoverOnly(bool value)
-    {
-        if (interactionState == InteractionState.Disabled)
-            return;
-        interactionState = value ? InteractionState.HoverOnly : InteractionState.Active;
-        ApplyCurrentTint();
-    }
+    public void SetBannedState() => SetInteractionState(InteractionState.Banned);
 
-    public void SetFullyDisabled(bool value)
-    {
-        interactionState = value ? InteractionState.Disabled : InteractionState.Active;
-        ApplyCurrentTint();
-    }
+    public void SetDisabledState() => SetInteractionState(InteractionState.Disabled);
 
     public void SetOrderIndex(int index)
     {
@@ -203,7 +200,12 @@ public class TileInteractable : MonoBehaviour,
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (!CanHover()) return;
+        if (!CanHover())
+        {
+            rt.anchoredPosition = baseAnchoredPos;
+            rt.localScale = baseScale;
+            return;
+        }
         if (bringToFront)
             rt.SetSiblingIndex(originalSiblingIndex);
         PlayAnim(baseAnchoredPos, baseScale);
@@ -211,6 +213,18 @@ public class TileInteractable : MonoBehaviour,
             rawImage.color = normalTint;
 
         onHoverExitCode?.Invoke(tileImage != null ? tileImage.code : string.Empty);
+    }
+
+    public void ResetBaseScale()
+    {
+        rt.anchoredPosition = baseAnchoredPos;
+        rt.localScale = baseScale;
+        if (useHighlightTint)
+            rawImage.color = normalTint;
+    }
+    private void OnDisable()
+    {
+        ResetBaseScale();
     }
 
     public void OnPointerClick(PointerEventData eventData)
@@ -251,10 +265,41 @@ public class TileInteractable : MonoBehaviour,
 
     private void PlayAnim(Vector2 targetPos, Vector3 targetScale)
     {
+        animTargetPos = targetPos;
+        animTargetScale = targetScale;
+
         if (!CanHover())
+        {
+            if (animCo != null)
+            {
+                StopCoroutine(animCo);
+                animCo = null;
+            }
+            rt.anchoredPosition = animTargetPos;
+            rt.localScale = animTargetScale;
             return;
+        }
+
         if (animCo != null) StopCoroutine(animCo);
         animCo = StartCoroutine(AnimRoutine(targetPos, targetScale));
+    }
+
+    public void SkipAnim()
+    {
+        if (animCo != null)
+        {
+            StopCoroutine(animCo);
+            animCo = null;
+        }
+
+        if (rt == null)
+            rt = GetComponent<RectTransform>();
+
+        if (rt != null)
+        {
+            rt.anchoredPosition = animTargetPos;
+            rt.localScale = animTargetScale;
+        }
     }
 
     private IEnumerator AnimRoutine(Vector2 targetPos, Vector3 targetScale)
@@ -319,6 +364,8 @@ public class TileInteractable : MonoBehaviour,
         t = 0f;
         Vector2 targetPos = baseAnchoredPos + new Vector2(0f, hoverLiftPx);
         Vector3 targetScale = baseScale * hoverScale;
+        animTargetPos = targetPos;
+        animTargetScale = targetScale;
         while (t < 1f)
         {
             t += Time.unscaledDeltaTime / upDur;

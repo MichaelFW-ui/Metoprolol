@@ -60,7 +60,7 @@ public class TestTehaiUIAnim : MonoBehaviour
                 break;
             case 5:
                 tehaiUI.ConformLast();
-                tehaiUI.SetBannedByRulesForCode("4m", true);
+                tehaiUI.SetBannedByRulesForCode("4m");
                 Debug.Log("[Step6] ConformLast");
                 break;
             case 6:

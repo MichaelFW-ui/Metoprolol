@@ -105,6 +105,21 @@ public sealed class MockMatchService : IMatchService
 {
     public void BindView(IInGameView view) { }
     public void OnHandTileClicked(string code, int orderIndex) { }
+    public void OnActionButtonInvoked(ButtonType type, Tile[] tiles)
+    {
+        Tile[] snapshot;
+        if (tiles == null || tiles.Length == 0)
+        {
+            snapshot = Array.Empty<Tile>();
+        }
+        else
+        {
+            snapshot = new Tile[tiles.Length];
+            Array.Copy(tiles, snapshot, tiles.Length);
+        }
+
+        LastButtonAction = (type, snapshot);
+    }
     public void OnMjaiBatchReceived(MjaiBatchDto batch) { LastBatch = batch; }
     public Task<(bool ok, string err)> DiceRequest(CancellationToken ct = default)
         => Task.FromResult((true, string.Empty));
@@ -116,4 +131,5 @@ public sealed class MockMatchService : IMatchService
 
     public MjaiBatchDto LastBatch { get; private set; }
     public (string roomId, string gameId, Dictionary<string, int> mapping)? LastGameStarted { get; private set; }
+    public (ButtonType type, Tile[] tiles)? LastButtonAction { get; private set; }
 }

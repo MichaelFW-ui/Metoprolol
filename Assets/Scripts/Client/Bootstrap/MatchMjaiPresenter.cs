@@ -34,10 +34,40 @@ public sealed class MatchMjaiPresenter
 
     int lastClick = -1;
 
+/// <summary>
+/// 这个变量用来解决立直牌的问题。首先在按下riichi按钮之后，应当设置
+/// shouldDiscardRiichiTile=true
+/// 并且这时候，需要发送两个事件，riichi（原文reach）和DahaiEvent。
+/// 之后会在服务器检测对于Dahai的所有玩家反应。
+/// 什么情况下立直失败？流局，四家立直或者四风连打。
+/// 放铳，就是有人发送了Hora。这时候游戏直接结束。
+/// 其他情况下立直成功，但是有可能被副露走。
+/// 所以如果在shouldDiscardRiichiTile=true的时候，发出了DahaiEvent之后，
+/// 收到的DahaiEvent的下一个是TsumoEvent，就是下家摸牌了，
+/// 就shouldDiscardRiichiTile=false，这张牌固定了。
+/// 所以，必须精确检查DahaiEvent的下一个事件。怎么检查？
+/// 使用第二个变量shouldCheckRiichiTile, 在shouldDiscardRiichiTile=true之后的
+/// 每一次dahai都设置为true,然后在下一次接受信息的时候检查，并设置为false。
+/// 如果牌没了Chi/Pon/Kan走了，就不管。如果是下家的TsumoEvent，
+/// 则设置shouldDiscardRiichiTile = false，这个话题结束了。
+/// 完美啊。
+/// </summary>
+    bool shouldDiscardRiichiTile = false;
+    bool shouldCheckRiichiTile = false;
+
+
+
+    private Action<MjaiEvent> sendAction;
+
     public MatchMjaiPresenter(ClientGameStatus gameStatus, PlayerState state)
     {
         status = gameStatus ?? throw new ArgumentNullException(nameof(gameStatus));
         playerState = state ?? throw new ArgumentNullException(nameof(state));
+    }
+
+    public void BindActionDispatcher(Action<MjaiEvent> dispatcher)
+    {
+        sendAction = dispatcher;
     }
 
     public void BindViews(PlayerTehaiUIView tehai,
@@ -60,11 +90,38 @@ public sealed class MatchMjaiPresenter
         }
     }
 
-    public void HandleMjaiBatch(MjaiBatchDto batch)
+    public void HandleMjaiBatch(MjaiBatchDto batch, IReadOnlyList<MjaiEvent> events = null)
     {
         if (batch == null) return;
-        Debug.Log($"[MatchMjaiPresenter] Handle batch {batch.JsonEvents?.Count ?? 0}");
-        // TODO: 解析事件，更新 playerState 与 UI。
+        var count = events?.Count ?? batch.JsonEvents?.Count ?? 0;
+        Debug.Log($"[MatchMjaiPresenter] Handle batch {count}");
+        // TODO: 处理解析后的事件，更新 playerState 与 UI。
+
+        if (events == null)
+        {
+            return;
+        }
+
+        foreach (var mjaiEvent in events)
+        {
+            HandleMjaiEventPlayerState(mjaiEvent);
+        }
+    }
+
+    public void HandleActionButton(ButtonType type, Tile[] tiles)
+    {
+        var payload = tiles ?? Array.Empty<Tile>();
+        Debug.Log($"[MatchMjaiPresenter] 收到按钮 {type}，候选数量={payload.Length}");
+
+        switch (type)
+        {
+            case ButtonType.Riichi:
+                HandleRiichiButtonClicked();
+                break;
+            default:
+                Debug.Log($"[MatchMjaiPresenter] 按钮 {type} 尚未实现具体逻辑。");
+                break;
+        }
     }
 
     private MjaiEvent TranslateToUISpace(MjaiEvent ev)
@@ -187,6 +244,11 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case ChiEvent chi:
+                if (chi.Actor() == 0)
+                {
+                    tehaiView.FuuroAt(new List<Tile>(chi.consumed.Select(t => Tile.FromString(t))));
+                    tehaiView.ConformLast();
+                }
                 break;
             case PonEvent pon:
                 break;
@@ -215,6 +277,7 @@ public sealed class MatchMjaiPresenter
                 Table.BoardHud.SetEastAt(startKyoku.oya);
                 break;
             case EndKyokuEvent endKyoku:
+            // EndKyoku播放结束之后，需要返回一个NoneEvent告诉服务器可以开始下一局了。
                 break;
             case RyukyokuEvent Ryukyoku:
                 break;
@@ -269,6 +332,16 @@ public sealed class MatchMjaiPresenter
     // TODO 根本没写完。
     private void HandleUICans(ActionCandidate lastCans, MjaiEvent ev)
     {
+        if (tehaiView != null && !tehaiView.IsAnimationDone)
+        {
+            tehaiView.RunAfterAnimation(() =>
+            {
+                var follow = playerState?.lastCans ?? lastCans;
+                HandleUICans(follow, ev);
+            });
+            return;
+        }
+
         // 注意，这里的逻辑发生在更新之后， 所以如果是Tsumo之类的事件，需要注意：手牌数量！
         if (lastCans.canDiscard)
         {
@@ -531,10 +604,14 @@ public sealed class MatchMjaiPresenter
     private void HandleMjaiEventPlayerState(MjaiEvent ev)
     {
         // 先进行Update，更新了lastCans，才能进行UI的逻辑。
+        // 但是Update需要时间，这个时间用来放动画。
+        HandleMjaiEventUI(ev);
         playerState.Update(ev);
         var lastCans = playerState.lastCans;
         if (lastCans.CanAct)
+        {
             HandleUICans(lastCans, ev);
+        }
     }
 
     public void HandleGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerMap)
@@ -549,9 +626,37 @@ public sealed class MatchMjaiPresenter
 
     }
 
-    public void ApplyPlayerSelection(string tileCode, int orderIndex)
+    public void ApplyHandTileClick(string tileCode, int orderIndex)
     {
-        // TODO: 将玩家选择转换为 Mjai 请求或 UI 状态。暂留空实现。
+        if (string.IsNullOrWhiteSpace(tileCode) || tehaiView == null)
+            return;
+
+        Tile discardTile;
+        try
+        {
+            discardTile = new Tile(tileCode);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[MatchMjaiPresenter] 无法解析手牌码 {tileCode}: {ex.Message}");
+            return;
+        }
+
+        var activeCount = tehaiView.ActiveTileCount;
+        bool isLastTile = activeCount > 0 && orderIndex == activeCount - 1;
+        bool isTsumogiri = tehaiView.CurrentState == TehaiUIViewState.HasTsumo && isLastTile;
+
+        tehaiView.DiscardAt(orderIndex);
+        tehaiView.ConformLast();
+
+        var dahaiEvent = new DahaiEvent
+        {
+            actor = playerState.playerId,
+            pai = discardTile.ToString(),
+            tsumogiri = isTsumogiri
+        };
+
+        sendAction?.Invoke(dahaiEvent);
     }
 
     public PlayerState Model => playerState;
@@ -561,5 +666,7 @@ public sealed class MatchMjaiPresenter
     public ButtonPanelLayout ButtonPanel => buttonPanelLayout;
     public InfoButtonListView InfoButtons => infoButtonListView;
     public TableView Table => tableView;
+    public bool IsHandAnimationDone => tehaiView == null || tehaiView.IsAnimationDone;
+    public string CurrentRoomId => roomId;
 }
 #endif

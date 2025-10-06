@@ -82,6 +82,8 @@ public class Game
                 if (kyokuResult.hasAbortiveRyukyoku)
                 {
                     Honba++;
+                    // 玩家回应NoneEvent视为结束动画等待新的开局。
+                    Array.Fill(actionCandidate, true);
                     return responses;
                 }
 
@@ -92,6 +94,8 @@ public class Game
                         Honba = 0;
                     else
                         Honba++;
+                    // 玩家回应NoneEvent视为结束动画等待新的开局。
+                    Array.Fill(actionCandidate, true);
                     return responses;
                 }
 
@@ -107,7 +111,8 @@ public class Game
                         return responses;
                     }
                 }
-
+                // 玩家回应NoneEvent视为结束动画等待新的开局。
+                Array.Fill(actionCandidate, true);
                 InRenchan = true;
                 Honba++;
                 break;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Networking.Protocol;
+using Newtonsoft.Json;
 using UnityEngine;
 
 /// <summary>
@@ -16,9 +17,12 @@ public sealed class MatchCore : IMatchService
     private readonly MatchMjaiPresenter presenter;
     private IInGameView view;
     private Dictionary<string, int> playerInGameIds = new();
+    private long seqExpecting = 0;
 
     public PlayerState PlayerState => playerState;
     public IReadOnlyDictionary<string, int> PlayerInGameIds => playerInGameIds;
+    public long SeqExpecting => seqExpecting;
+    public bool IsHandAnimationDone => presenter?.IsHandAnimationDone ?? true;
 
     // ===== Lifecycle =====
     public MatchCore(ClientGameStatus gameStatus)
@@ -26,6 +30,7 @@ public sealed class MatchCore : IMatchService
         status = gameStatus ?? throw new ArgumentNullException(nameof(gameStatus));
         playerState = new PlayerState(0);
         presenter = new MatchMjaiPresenter(status, playerState);
+        presenter.BindActionDispatcher(DispatchPlayerAction);
     }
 
     // ===== View Binding =====
@@ -57,20 +62,129 @@ public sealed class MatchCore : IMatchService
 
 
     // ===== UI Interaction =====
+    /// <summary>
+    /// 手牌点击之后，可以直接播放动画。因为打牌是没有那么多问题的。
+    /// 但是按钮点击的问题，就需要发送到服务器并等待回应了。因为有时候并不是一定能打出去。
+    /// </summary>
+    /// <param name="code"></param>
+    /// <param name="orderIndex"></param>
     public void OnHandTileClicked(string code, int orderIndex)
     {
         if (string.IsNullOrWhiteSpace(code))
             return;
 
-        presenter.ApplyPlayerSelection(code, orderIndex);
+        presenter.ApplyHandTileClick(code, orderIndex);
         view?.ShowTileSelection(code, orderIndex);
+    }
+
+
+    public void OnActionButtonInvoked(ButtonType type, Tile[] tiles)
+    {
+        Tile[] snapshot;
+        if (tiles == null || tiles.Length == 0)
+        {
+            snapshot = Array.Empty<Tile>();
+        }
+        else
+        {
+            snapshot = new Tile[tiles.Length];
+            Array.Copy(tiles, snapshot, tiles.Length);
+        }
+
+        try
+        {
+            presenter.HandleActionButton(type, snapshot);
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[MatchCore] 处理按钮 {type} 失败: {ex.Message}");
+        }
+    }
+
+    private void DispatchPlayerAction(MjaiEvent action)
+    {
+        if (action == null)
+            return;
+
+        var facade = ClientNetworkFacade.Instance;
+        if (facade == null)
+        {
+            Debug.LogError("[MatchCore] ClientNetworkFacade 实例缺失，无法发送 MjaiAction。");
+            return;
+        }
+
+        var roomId = presenter.CurrentRoomId;
+        if (string.IsNullOrEmpty(roomId))
+        {
+            Debug.LogWarning("[MatchCore] 当前房间未初始化，忽略打牌请求。");
+            return;
+        }
+
+        var req = new MjaiActionReq
+        {
+            RoomId = roomId,
+            ExpectedSeq = seqExpecting,
+            ActionJson = JsonConvert.SerializeObject(action)
+        };
+
+        facade.SendMjaiAction(req);
+        seqExpecting++;
     }
 
 
     // ===== Network Events =====
     public void OnMjaiBatchReceived(MjaiBatchDto batch)
     {
-        presenter.HandleMjaiBatch(batch);
+        if (batch == null)
+        {
+            Debug.LogWarning("[MatchCore] 收到空的 MjaiBatchDto");
+            return;
+        }
+
+        if (batch.FromSeq != seqExpecting)
+        {
+            Debug.LogWarning($"[MatchCore] 期望序号 {seqExpecting}，但批次从 {batch.FromSeq} 开始，准备尝试补齐");
+            seqExpecting = batch.FromSeq;
+        }
+
+        var parsedEvents = new List<MjaiEvent>();
+        var rawEvents = batch.JsonEvents ?? new List<string>();
+
+        foreach (var json in rawEvents)
+        {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                seqExpecting++;
+                Debug.LogWarning("[MatchCore] 遇到空的事件字符串，跳过");
+                continue;
+            }
+
+            try
+            {
+                var mjaiEvent = MjaiEvent.Parse(json);
+                if (mjaiEvent != null)
+                {
+                    parsedEvents.Add(mjaiEvent);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[MatchCore] 解析 Mjai 事件失败: {ex.Message}\n{json}");
+            }
+            finally
+            {
+                seqExpecting++;
+            }
+        }
+
+        // 对齐服务器给出的 ToSeq，避免解析失败导致序号滞后
+        var nextSeq = batch.ToSeq + 1;
+        if (nextSeq > seqExpecting)
+        {
+            seqExpecting = nextSeq;
+        }
+
+        presenter.HandleMjaiBatch(batch, parsedEvents);
     }
 
     /// <summary>网络同步：对局开始。</summary>
@@ -84,6 +198,8 @@ public sealed class MatchCore : IMatchService
         {
             playerState.playerId = (byte)Mathf.Clamp(inGameId, 0, 3);
         }
+
+        seqExpecting = 0;
 
         view?.ShowGameStarted(roomId, gameId);
         presenter.HandleGameStarted(roomId, gameId, playerInGameIds);

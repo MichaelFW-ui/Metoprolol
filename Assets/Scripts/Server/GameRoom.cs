@@ -32,6 +32,8 @@ public class GameRoom
 
     public bool[] canActs;
 
+
+// CurSeq表示收到的上一个事件。该发送CurSeq+1的事件了
     public int CurSeq { get; private set; }
 
     public event Action<CollectionsCompletedArgs> Completed;
@@ -45,6 +47,7 @@ public class GameRoom
         Players = new HashSet<string>();
         ReadyPlayers = new HashSet<string>();
         State = GameRoomState.WaitingForPlayers;
+        CurSeq = -1;
     }
 
     public void SetState(GameRoomState state)

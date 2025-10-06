@@ -78,7 +78,7 @@
 ## 9. TileInteractable
 
 - `enum InteractionState { Active, HoverOnly, Banned, Disabled }`：定义牌的交互状态。
-- `void SetInteractable(bool)`、`SetHoverOnly(bool)`、`SetFullyDisabled(bool)`：设置不同的交互状态。
+- `void SetInteractionState(TileInteractable.InteractionState state)`：设置交互状态。
 - `InteractionState CurrentState`：获取当前交互状态。
 
 ## 10. MatchMjaiPresenter

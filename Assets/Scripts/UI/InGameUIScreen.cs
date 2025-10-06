@@ -57,6 +57,9 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
         if (playerTehaiUIView != null)
             playerTehaiUIView.OnTileClickedWithIndex += HandleDahaiCode;
 
+        if (buttonPanelLayout != null)
+            buttonPanelLayout.OnActionInvoked.AddListener(HandleButtonPanelAction);
+
         matchService = GameCoreHost.Instance?.clientCore?.Match;
         matchService?.BindView(this);
     }
@@ -66,6 +69,9 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
         if (playerTehaiUIView != null)
             playerTehaiUIView.OnTileClickedWithIndex -= HandleDahaiCode;
 
+        if (buttonPanelLayout != null)
+            buttonPanelLayout.OnActionInvoked.RemoveListener(HandleButtonPanelAction);
+
         matchService?.BindView(null);
         matchService = null;
     }
@@ -73,6 +79,11 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     public void HandleDahaiCode(string code, int index)
     {
         matchService?.OnHandTileClicked(code, index);
+    }
+
+    private void HandleButtonPanelAction(ButtonType type, Tile[] tiles)
+    {
+        matchService?.OnActionButtonInvoked(type, tiles);
     }
 
     public void ShowTileSelection(string code, int index)
