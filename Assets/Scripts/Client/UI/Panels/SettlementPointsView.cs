@@ -50,7 +50,8 @@ public class SettlementPointsView : MonoBehaviour
             if (!anchor) continue;
 
             var (name, value) = yakuInfos[i];
-            var view = Instantiate(yakuLinePrefab, anchor.position, anchor.rotation, anchor);
+            var parent = anchor.parent;
+            var view = Instantiate(yakuLinePrefab, anchor.position, anchor.rotation, parent);
             view.gameObject.SetActive(true);
             view.SetData(name, value);
             spawnedYakuViews.Add(view);
@@ -62,8 +63,8 @@ public class SettlementPointsView : MonoBehaviour
         }
 
         string pointText = points.ToString();
-        string fuText = fu.ToString();
-        string hanText = han.ToString();
+        string fuText = fu.ToString() + "符";
+        string hanText = han.ToString() + "番";
 
         if (sequential)
         {

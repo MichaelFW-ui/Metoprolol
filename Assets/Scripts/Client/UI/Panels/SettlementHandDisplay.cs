@@ -97,7 +97,7 @@ public class SettlementHandDisplay : MonoBehaviour
      /// <summary>
     /// 强制刷新所有父布局（避免 Unity 的延迟布局问题）。
     /// </summary>
-    private void RefreshLayouts()
+    public void RefreshLayouts()
     {
         Canvas.ForceUpdateCanvases();
 
