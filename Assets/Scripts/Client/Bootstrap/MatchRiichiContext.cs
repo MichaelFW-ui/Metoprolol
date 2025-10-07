@@ -12,17 +12,24 @@ public sealed class MatchRiichiContext
     private bool shouldDeliverDahaiInstantlyAfterRiichiReceived;
     private DahaiEvent pendingDahai;
     private Coroutine simulateTsumogiriRoutine;
-
-    /// <summary>
-    /// 外部描述：shouldDiscardRiichiTile=true → 发送立直舍牌后等待下一事件判断是否固定。
-    /// 使用 shouldCheckRiichiTile 在下一事件到达时判断是否需要复位。
-    /// （当前逻辑尚未启用，保留字段与注释以便未来实现。）
-    /// </summary>
-    public bool ShouldDiscardRiichiTile { get; set; }
-    public bool ShouldCheckRiichiTile { get; set; }
+    private readonly bool[] shouldDiscardRiichiTile = new bool[4];
 
     public bool InRiichiState { get; set; }
     public bool UIClickedRiichiButton { get; set; }
+
+    public bool GetShouldDiscardRiichiTile(int seat)
+    {
+        if (seat < 0 || seat >= shouldDiscardRiichiTile.Length)
+            return false;
+        return shouldDiscardRiichiTile[seat];
+    }
+
+    public void SetShouldDiscardRiichiTile(int seat, bool value)
+    {
+        if (seat < 0 || seat >= shouldDiscardRiichiTile.Length)
+            return;
+        shouldDiscardRiichiTile[seat] = value;
+    }
 
     public void StashPendingDahai(DahaiEvent dahai)
     {
@@ -73,6 +80,41 @@ public sealed class MatchRiichiContext
                 Debug.LogWarning(delayedFailureMessage);
             }
         }
+    }
+
+    public void ProcessUiEvent(MjaiEvent ev)
+    {
+        if (ev == null)
+            return;
+
+        switch (ev)
+        {
+            case ReachEvent reach when reach.Actor().HasValue:
+                SetShouldDiscardRiichiTile(reach.Actor().Value, true);
+                break;
+            case TsumoEvent tsumo when tsumo.Actor().HasValue:
+                int actor = tsumo.Actor().Value;
+                int prevSeat = (actor + 3) % 4;
+                if (GetShouldDiscardRiichiTile(prevSeat))
+                    ClearShouldDiscardRiichiTile(prevSeat);
+                break;
+            case StartKyokuEvent:
+            case RyukyokuEvent:
+            case EndKyokuEvent:
+                ResetShouldDiscardRiichiTile();
+                break;
+        }
+    }
+
+    private void ClearShouldDiscardRiichiTile(int seat)
+    {
+        SetShouldDiscardRiichiTile(seat, false);
+    }
+
+    private void ResetShouldDiscardRiichiTile()
+    {
+        for (int i = 0; i < shouldDiscardRiichiTile.Length; i++)
+            shouldDiscardRiichiTile[i] = false;
     }
 }
 #endif

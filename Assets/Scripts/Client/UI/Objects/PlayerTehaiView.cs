@@ -39,7 +39,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         AnimationCurve.EaseInOut(0, 0, 1, 1);
 
     // 实际手牌长度（可能小于14张）
-    private int actualTileCount = 14;
+    public int actualTileCount { get; private set; } = 14;
     private bool snapshotCaptured = false;
     private Vector3 initialFirstTileLocalPos;
     private Quaternion[] initialLocalRotations;
