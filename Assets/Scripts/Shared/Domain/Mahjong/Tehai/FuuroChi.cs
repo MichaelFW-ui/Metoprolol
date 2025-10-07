@@ -67,9 +67,14 @@ public class FuuroChi : Fuuro, IEnumerable<Tile>
     public string ToViewString()
     {
         return $"{string.Join("", Tiles)}";
-        
+
     }
 
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public static FuuroChi FromChiEvent(ChiEvent ev)
+    {
+        return new FuuroChi(Tile.FromString(ev.pai), Tile.FromString(ev.consumed[0]), Tile.FromString(ev.consumed[1]));
+    }
 }

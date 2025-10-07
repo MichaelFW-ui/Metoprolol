@@ -45,4 +45,18 @@ public class KawaView : MonoBehaviour, IKawaView
             }
         }
     }
+
+    public TileView PeekLastTile()
+    {
+        for (int i = lines.Count - 1; i >= 0; i--)
+        {
+            var ln = lines[i];
+            if (ln == null) continue;
+            if (ln.Count <= 0) continue;
+            var tv = ln.PeekLastTile();
+            if (tv != null)
+                return tv;
+        }
+        return null;
+    }
 }

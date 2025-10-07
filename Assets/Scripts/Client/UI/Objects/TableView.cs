@@ -1,19 +1,21 @@
 using UnityEngine;
+using System;
 using System.Collections.Generic;
 using System.Collections;
 using UnityEngine.Events;
+using System.Linq;
 
 public class TableView : MonoBehaviour, ITableView
 {
     [Header("山牌相关")]
     [SerializeField] private YamaView yamaView;
-    
+
     [Header("玩家手牌 (4个玩家)")]
     [SerializeField] private PlayerTehaiView[] playerTehaiViews = new PlayerTehaiView[4];
-    
+
     [Header("牌河 (4个玩家)")]
     [SerializeField] private KawaView[] kawaViews = new KawaView[4];
-    
+
     [Header("副露区域 (4个玩家)")]
     [SerializeField] private MeldStripLayout3D[] meldStripLayouts = new MeldStripLayout3D[4];
 
@@ -37,13 +39,13 @@ public class TableView : MonoBehaviour, ITableView
 
     private int currentOya = 0;  // 庄家位置
     private int currentDice = 0; // 骰子点数
-    
+
     void Awake()
     {
         // 验证所有组件都已设置
         if (yamaView == null)
             Debug.LogError("TableView: YamaView 未设置！");
-            
+
         for (int i = 0; i < 4; i++)
         {
             if (playerTehaiViews[i] == null)
@@ -60,7 +62,7 @@ public class TableView : MonoBehaviour, ITableView
                 Debug.LogWarning($"TableView: PlayerTehaiViews[{i}] 未配置 TehaiRotator，摸牌/和牌演出将无法播放");
         }
     }
-    
+
     public void SetOya(int oya)
     {
         if (oya < 0 || oya > 3)
@@ -68,12 +70,12 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"SetOya: oya必须在0-3之间，当前值: {oya}");
             return;
         }
-        
+
         currentOya = oya;
         yamaView.oyaFrom = oya;
         // 可以在这里添加UI更新逻辑，比如标记庄家位置
     }
-    
+
     public void SetDice(int dice)
     {
         if (dice < 2 || dice > 12)
@@ -81,17 +83,17 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"SetDice: dice必须在2-12之间，当前值: {dice}");
             return;
         }
-        
+
         currentDice = dice;
-        
-        
+
+
     }
-    
+
     public void YamaDrawInitialTiles()
     {
-       yamaView.SimulateDiceAt(currentDice); 
+        yamaView.SimulateDiceAt(currentDice);
     }
-    
+
     public void YamaDrawOneTile()
     {
         // 摸一张牌
@@ -100,7 +102,7 @@ public class TableView : MonoBehaviour, ITableView
             yamaView.DrawNormal();
         }
     }
-    
+
     public void YamaDrawOneTileFromRinnshan()
     {
         // 岭上摸牌（杠后摸牌）
@@ -109,7 +111,7 @@ public class TableView : MonoBehaviour, ITableView
             yamaView.DrawFromRinnshan();
         }
     }
-    
+
     public void RevealDoraIndicator(int idx, Tile tile)
     {
         // 翻开宝牌指示牌
@@ -118,7 +120,7 @@ public class TableView : MonoBehaviour, ITableView
             yamaView.SetDoraIndicator(idx, tile);
         }
     }
-    
+
     public void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
@@ -145,9 +147,9 @@ public class TableView : MonoBehaviour, ITableView
 
     //     var tv = kawaViews[playerIdUIDomain];
     //     tv.AddTile(tile, riichi);
-        
+
     // }
-    
+
     public void RemoveLastPai(int playerIdUIDomain)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
@@ -155,15 +157,179 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogError($"RemoveLastPai: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
-        
+
         // 移除牌河中的最后一张牌（比如吃碰杠操作时）
         if (kawaViews[playerIdUIDomain] != null)
         {
             kawaViews[playerIdUIDomain].TakeLastTile();
         }
     }
-    
+
+    private void KakanTehai(int playerIdUIDomain, Tile tile)
+    {
+        // 需要注意红宝牌问题。
+    }
+
+/// <summary>
+    /// 这里只接受暗杠
+    /// </summary>
+    /// <param name="playerIdUIDomain"></param>
+    /// <param name="tile"></param>
+    private void AnkanTehai(int playerIdUIDomain, Tile tile)
+    {
+
+    }
+
+    /// <summary>
+    /// 不应该处理暗杠
+    /// 这里只接受：吃、碰、大明杠
+    /// </summary>
+    /// <param name="playerIdUIDomain"></param>
+    /// <param name="fuuroType"></param>
+    /// <param name="tiles"></param>
+    /// <param name="consumedFrom"></param>
+    private void FuuroTehai(int playerIdUIDomain, FuuroType fuuroType, List<Tile> tiles, int consumedFrom)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] FuuroTehai 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        var meldStrip = GetMeldStrip(playerIdUIDomain);
+        if (meldStrip == null)
+        {
+            Debug.LogWarning($"[TableView] FuuroTehai 未找到 MeldStripLayout3D (player={playerIdUIDomain})");
+            return;
+        }
+
+        if (tiles == null || tiles.Count == 0)
+        {
+            Debug.LogWarning("[TableView] FuuroTehai tiles 为空");
+            return;
+        }
+
+        KawaView consumedKawa = null;
+        TileView consumedSourceTile = null;
+        string consumedCode = null;
+        if (consumedFrom >= 0 && consumedFrom < kawaViews.Length)
+        {
+            consumedKawa = kawaViews[consumedFrom];
+            consumedSourceTile = consumedKawa?.PeekLastTile();
+            if (consumedSourceTile != null)
+                consumedCode = consumedSourceTile.GetCode();
+        }
+
+        // 确保正确
+        fuuroType = NormalizeFuuroType(fuuroType, playerIdUIDomain, consumedFrom);
+        string fuuroString = BuildFuuroString(fuuroType, tiles, consumedCode);
+        Debug.LogWarning($"{fuuroString}");
+        if (string.IsNullOrEmpty(fuuroString))
+        {
+            Debug.LogWarning("[TableView] FuuroTehai 未能生成任何牌面信息");
+            return;
+        }
+        Debug.Log($"{fuuroType}");
+        var meldView = meldStrip.AddFuuro(fuuroType, fuuroString);
+        if (meldView == null)
+        {
+            Debug.LogWarning("[TableView] FuuroTehai AddFuuro 失败");
+            return;
+        }
+
+        var targetsByInd = new List<TileView>();
+        var beginByInd = new List<TileView>();
+        var handTileViews = tehaiView.GetTileViews();
+        var strsToSearch = new List<string>(tiles.Select(t => t.ToString()));
+        strsToSearch.Add(consumedCode);
+        for (int i = 0; i < tiles.Count + 1; ++i)
+        {
+            var code = strsToSearch[i];
+            foreach (var targetTile in meldView.MeldTiles)
+            {
+                // EQUAL : TileView.GetCode == TileView.GetCode
+                if (targetTile.GetCode() == code && !targetsByInd.Contains(targetTile))
+                {
+                    targetsByInd.Add(targetTile);
+                    break;
+                }
+            }
+            if (i == tiles.Count)
+            {
+                beginByInd.Add(kawaViews[consumedFrom].PeekLastTile());
+            }
+            else
+            {
+                foreach (var beginTile in handTileViews)
+                {
+                    if (beginTile.GetCode() == code && !beginByInd.Contains(beginTile))
+                    {
+                        beginByInd.Add(beginTile);
+                        break;
+                    }
+                }
+            }
+        }
+
+        for (int i = 0; i < tiles.Count + 1; ++i)
+        {
+            var from = beginByInd[i];
+            var to = targetsByInd[i];
+            // to.SetCode();
+            to.gameObject.SetActive(false);
+
+            PlayTileAnimation(from, to.transform, () =>
+            {
+                to.gameObject.SetActive(true);
+            });
+
+            tehaiView.RemoveTileForFuuro(from);
+        }
+
+
+        tehaiView.ConformLast();
+    }
+
     public void AddFuuro(int playerIdUIDomain, Fuuro fuuroTranslated)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
+        {
+            Debug.LogError($"AddFuuro: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
+            return;
+        }
+        switch (fuuroTranslated)
+        {
+            case FuuroAnkan ankan:
+                AnkanTehai(playerIdUIDomain, ankan.Tiles[0]);
+                break;
+            case FuuroChi chi:
+                FuuroTehai(playerIdUIDomain, FuuroType.PonLeft, new List<Tile> { chi[1], chi[2] }, (playerIdUIDomain + 3) % 4);
+                break;
+            case FuuroPon pon:
+                FuuroTehai(playerIdUIDomain, FuuroType.PonLeft, new List<Tile> { pon[1], pon[2] }, pon.FromPlayerId);
+                break;
+            case FuuroKan kan:
+                if (kan.IsKakan)
+                    KakanTehai(playerIdUIDomain, kan[3]);
+                else
+                    FuuroTehai(playerIdUIDomain, FuuroType.MinKanLeft, new List<Tile> { kan[1], kan[2], kan[3] }, kan.FromPlayerId);
+                break;
+            default:
+                Debug.LogWarning("FUCK YOU");
+                break;
+        }
+    }
+
+
+
+    public void AddFuuroOnlyMeld(int playerIdUIDomain, Fuuro fuuroTranslated)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
@@ -195,11 +361,84 @@ public class TableView : MonoBehaviour, ITableView
 
             // 添加到副露区域
             layout.AddFuuro(fuuroType, fuuroString);
-            
+
         }
     }
-    
-   
+
+    private FuuroType NormalizeFuuroType(FuuroType type, int selfSeat, int consumedFrom)
+    {
+        bool isPonGroup = type == FuuroType.PonLeft || type == FuuroType.PonMiddle || type == FuuroType.PonRight;
+        bool isMinKanGroup = type == FuuroType.MinKanLeft || type == FuuroType.MinKanMiddle || type == FuuroType.MinKanRight;
+
+        if ((!isPonGroup && !isMinKanGroup) || consumedFrom < 0)
+            return type;
+
+        int relative = (consumedFrom - selfSeat + 4) % 4;
+
+
+        FuuroType MapRelative(FuuroType left, FuuroType mid, FuuroType right)
+        {
+            return relative switch
+            {
+                3 => left,
+                2 => mid,
+                1 => right,
+                _ => mid
+            };
+        }
+
+        if (isPonGroup)
+        {
+            return MapRelative(FuuroType.PonLeft, FuuroType.PonMiddle, FuuroType.PonRight);
+        }
+
+        return MapRelative(FuuroType.MinKanLeft, FuuroType.MinKanMiddle, FuuroType.MinKanRight);
+    }
+    private string BuildFuuroString(FuuroType type, List<Tile> handTiles, string consumedCode)
+    {
+        var strs = handTiles.Select(s => s.ToString()).ToArray();
+        switch (type)
+        {
+            case FuuroType.PonLeft:
+                return consumedCode + strs[0] + strs[1];
+            case FuuroType.PonMiddle:
+                return strs[0] + consumedCode + strs[1];
+            case FuuroType.PonRight:
+                return strs[0] + strs[1] + consumedCode;
+            case FuuroType.MinKanLeft:
+                return consumedCode + strs[0] + strs[1] + strs[2];
+            case FuuroType.MinKanMiddle:
+                return strs[0] + consumedCode + strs[1] + strs[2];
+            case FuuroType.MinKanRight:
+                return strs[0] + strs[1] + strs[2] + consumedCode;
+            case FuuroType.Ankan:
+                return strs[0] + strs[1] + strs[2] + strs[3];
+            default:
+                return "FUCK YOU";
+        }
+    }
+
+
+    private void PlayTileAnimation(TileView startTile, Transform targetTransform, System.Action onComplete)
+    {
+        if (startTile == null || targetTransform == null)
+        {
+            startTile?.SetActive(false);
+            onComplete?.Invoke();
+            return;
+        }
+
+        if (anim != null)
+        {
+            anim.Play(startTile, targetTransform, onComplete);
+        }
+        else
+        {
+            startTile.SetActive(false);
+            onComplete?.Invoke();
+        }
+    }
+
     // 辅助方法：将Fuuro转换为FuuroType
     private FuuroType ConvertFuuroType(Fuuro fuuroTranslated, int currentPlayerIdUIDomain)
     {
@@ -250,7 +489,7 @@ public class TableView : MonoBehaviour, ITableView
             return FuuroType.PonMiddle;
         }
     }
-    
+
     // 辅助方法：将Fuuro转换为字符串表示
     private string ConvertFuuroToString(Fuuro fuuro, int currentPlayerId)
     {
@@ -279,7 +518,7 @@ public class TableView : MonoBehaviour, ITableView
             return string.Join("", fuuro.Tiles);
         }
     }
-    
+
     // 便捷方法：清空所有视图
     public void ClearAllViews()
     {
@@ -289,14 +528,14 @@ public class TableView : MonoBehaviour, ITableView
             if (tehaiView != null)
                 tehaiView.ResetAll();
         }
-        
+
         // 清空所有牌河
         foreach (var kawaView in kawaViews)
         {
             if (kawaView != null)
                 kawaView.ClearAll();
         }
-        
+
         // 清空所有副露区域
         foreach (var meldStrip in meldStripLayouts)
         {
@@ -304,19 +543,19 @@ public class TableView : MonoBehaviour, ITableView
                 meldStrip.ClearAll();
         }
     }
-    
+
     // 便捷方法：获取当前庄家位置
     public int GetOyaPosition()
     {
         return currentOya;
     }
-    
+
     // 便捷方法：获取当前骰子点数
     public int GetDiceValue()
     {
         return currentDice;
     }
-    
+
     public PlayerTehaiView GetPlayerTehaiView(int playerIdUIDomain)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)

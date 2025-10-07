@@ -216,6 +216,7 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case ChiEvent chi:
+                ((ITableView)tableView).AddFuuro(chi.actor, FuuroChi.FromChiEvent(chi));
                 break;
             case PonEvent pon:
                 break;

@@ -69,6 +69,12 @@ public sealed class KawaLineView : MonoBehaviour
         return true;
     }
 
+    public TileView PeekLastTile()
+    {
+        if (count <= 0) return null;
+        return slots[count - 1];
+    }
+
     // --------- 核心排布 ----------
     public void Rebuild()
     {
