@@ -16,17 +16,28 @@ public class SettlementHandDisplay : MonoBehaviour
     [Header("结算指示牌")]
     [SerializeField] private TileImage pointerTile;
 
+    [Header("宝牌指示器")]
+    [SerializeField] private DoraIndicatorUI doraIndicator;
+    [SerializeField] private DoraIndicatorUI uraDoraIndicator;
+
     [Header("是否在SetTiles后强制刷新布局")]
     [SerializeField] private bool forceRebuildLayout = true;
 
     /// <summary>
-    /// 按顺序填入牌面代号（允许特殊牌背），缺少的槽位自动隐藏。
+    /// 按顺序填入手牌、补充牌、指示牌与宝牌信息。
     /// </summary>
-    public void SetTiles(List<string> mainCodes, List<string> extraCodes, string pointerCode)
+    public void SetTiles(
+        List<string> mainCodes,
+        List<string> extraCodes,
+        string pointerCode,
+        List<string> doraCodes,
+        List<string> uraDoraCodes)
     {
         ApplyTileList(mainHandTiles, mainCodes);
         ApplyTileList(extraTiles, extraCodes);
         ApplyPointer(pointerCode);
+        ApplyDoraIndicators(doraIndicator, doraCodes);
+        ApplyDoraIndicators(uraDoraIndicator, uraDoraCodes);
 
         if (forceRebuildLayout)
             RefreshLayouts();
@@ -43,6 +54,8 @@ public class SettlementHandDisplay : MonoBehaviour
         {
             pointerTile.gameObject.SetActive(true);
         }
+        ApplyDoraIndicators(doraIndicator, null);
+        ApplyDoraIndicators(uraDoraIndicator, null);
         if (forceRebuildLayout)
             RefreshLayouts();
     }
@@ -84,6 +97,16 @@ public class SettlementHandDisplay : MonoBehaviour
         }
     }
 
+    private static void ApplyDoraIndicators(DoraIndicatorUI indicator, List<string> codes)
+    {
+        if (!indicator)
+        {
+            return;
+        }
+
+        indicator.SetDoraIndicators(codes);
+    }
+
     private static void SetListActive(List<TileImage> targets, bool active)
     {
         if (targets == null) return;
@@ -94,7 +117,7 @@ public class SettlementHandDisplay : MonoBehaviour
         }
     }
 
-     /// <summary>
+    /// <summary>
     /// 强制刷新所有父布局（避免 Unity 的延迟布局问题）。
     /// </summary>
     public void RefreshLayouts()

@@ -21,6 +21,16 @@ public class TestSettlementResultsUI : MonoBehaviour
 
     [SerializeField] private string pointerCode = "0p";
 
+    [SerializeField] private List<string> doraCodes = new()
+    {
+        "1z","2z","3z"
+    };
+
+    [SerializeField] private List<string> uraDoraCodes = new()
+    {
+        "4z","5z"
+    };
+
     [Header("结算数值")]
     [SerializeField] private int points = 48000;
     [SerializeField] private int fu = 40;
@@ -61,7 +71,7 @@ public class TestSettlementResultsUI : MonoBehaviour
             return;
         }
 
-        handDisplay.SetTiles(mainCodes, extraCodes, pointerCode);
+        handDisplay.SetTiles(mainCodes, extraCodes, pointerCode, doraCodes, uraDoraCodes);
         handDisplay.RefreshLayouts();
     }
 
@@ -97,10 +107,12 @@ public class TestSettlementResultsUI : MonoBehaviour
             return;
         }
 
-        var yakuList = new List<(string, int)>(yakuNames.Count);
+        var yakuList = new List<(string yakuName, int hanValue, bool isYakuman)>(yakuNames.Count);
         foreach (var name in yakuNames)
         {
-            yakuList.Add((name, 13));
+            bool isYakuman = Random.value > 0.5f;
+            int hanValue = isYakuman ? 1 : Random.Range(1, 13);
+            yakuList.Add((name, hanValue, isYakuman));
         }
 
         pointsView.ShowSettlement(

@@ -31,7 +31,13 @@ public class SettlementPointsView : MonoBehaviour
     /// <summary>
     /// 完整设置结算信息，并根据 sequential 参数决定展示方式。
     /// </summary>
-    public void ShowSettlement(string slogan, int points, int fu, int han, IReadOnlyList<(string yakuName, int hanValue)> yakuInfos, bool sequential)
+    public void ShowSettlement(
+        string slogan,
+        int points,
+        int fu,
+        int han,
+        IReadOnlyList<(string yakuName, int hanValue, bool isYakuman)> yakuInfos,
+        bool sequential)
     {
         ResetView();
 
@@ -49,11 +55,11 @@ public class SettlementPointsView : MonoBehaviour
             var anchor = yakuAnchors[i];
             if (!anchor) continue;
 
-            var (name, value) = yakuInfos[i];
+            var (name, value, isYakuman) = yakuInfos[i];
             var parent = anchor.parent;
             var view = Instantiate(yakuLinePrefab, anchor.position, anchor.rotation, parent);
             view.gameObject.SetActive(true);
-            view.SetData(name, value);
+            view.SetData(name, value, isYakuman);
             spawnedYakuViews.Add(view);
         }
 
