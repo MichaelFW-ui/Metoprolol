@@ -8,8 +8,6 @@ using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TerrainTools;
-using System.Collections;
-using UnityEngine.UI;
 
 /// <summary>
 /// 负责处理 Mjai 事件，将其同步到模型与 UI。
@@ -38,36 +36,7 @@ public sealed class MatchMjaiPresenter
 
     List<ButtonActionOption> lastOptions;
 
-    private bool inRiichiState = false;
-
-    private bool shouldDeliverDahaiInstantlyAfterRiichiReceived = false;
-    private DahaiEvent lastDahai = null;
-
-    private bool UIClickedRiichiButton = false;
-    private Coroutine simulateTsumogiriRoutine;
-
-    /// <summary>
-    /// 这个变量用来解决立直牌的问题。首先在按下riichi按钮之后，应当设置
-    /// shouldDiscardRiichiTile=true
-    /// 并且这时候，需要发送两个事件，riichi（原文reach）和DahaiEvent。
-    /// 之后会在服务器检测对于Dahai的所有玩家反应。
-    /// 什么情况下立直失败？流局，四家立直或者四风连打。
-    /// 放铳，就是有人发送了Hora。这时候游戏直接结束。
-    /// 其他情况下立直成功，但是有可能被副露走。
-    /// 所以如果在shouldDiscardRiichiTile=true的时候，发出了DahaiEvent之后，
-    /// 收到的DahaiEvent的下一个是TsumoEvent，就是下家摸牌了，
-    /// 就shouldDiscardRiichiTile=false，这张牌固定了。
-    /// 所以，必须精确检查DahaiEvent的下一个事件。怎么检查？
-    /// 使用第二个变量shouldCheckRiichiTile, 在shouldDiscardRiichiTile=true之后的
-    /// 每一次dahai都设置为true,然后在下一次接受信息的时候检查，并设置为false。
-    /// 如果牌没了Chi/Pon/Kan走了，就不管。如果是下家的TsumoEvent，
-    /// 则设置shouldDiscardRiichiTile = false，这个话题结束了。
-    /// 完美啊。
-    /// </summary>
-    bool shouldDiscardRiichiTile = false;
-    bool shouldCheckRiichiTile = false;
-
-
+    private readonly MatchRiichiContext riichiContext = new MatchRiichiContext();
 
     private Action<MjaiEvent> sendAction;
 
@@ -129,17 +98,17 @@ public sealed class MatchMjaiPresenter
         {
             case ButtonType.Riichi:
                 HandleRiichiButtonClicked();
-                UIClickedRiichiButton = true;
+                riichiContext.UIClickedRiichiButton = true;
                 break;
             case ButtonType.Cancel:
-                if (UIClickedRiichiButton)
+                if (riichiContext.UIClickedRiichiButton)
                 {
                     HandleCancelAfterRiichi();
-                    UIClickedRiichiButton = false;
+                    riichiContext.UIClickedRiichiButton = false;
                 }
                 break;
             case ButtonType.Skip:
-                if (inRiichiState)
+                if (riichiContext.InRiichiState)
                 {
                     SimulateTsumogiri();
                 }
@@ -292,7 +261,7 @@ public sealed class MatchMjaiPresenter
             if (reachAccepted.Actor() == 0)
                 {
                     // TODO
-                    inRiichiState = true;
+                    riichiContext.InRiichiState = true;
                 }
                 break;
             case TsumoEvent tsumo:
@@ -308,7 +277,7 @@ public sealed class MatchMjaiPresenter
                 Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
                 Table.BoardHud.SetScores(startKyoku.scores);
                 Table.BoardHud.SetEastAt(startKyoku.oya);
-                inRiichiState = false;
+                riichiContext.InRiichiState = false;
                 break;
             case EndKyokuEvent endKyoku:
                 // EndKyoku播放结束之后，需要返回一个NoneEvent告诉服务器可以开始下一局了。
@@ -379,7 +348,7 @@ public sealed class MatchMjaiPresenter
         // 注意，这里的逻辑发生在playerState更新之后， 所以如果是Tsumo之类的事件，需要注意：手牌数量！
         if (lastCans.canDiscard)
         {
-            if (inRiichiState)
+            if (riichiContext.InRiichiState)
             {
                 if (lastCans.canTsumoAgari)
                 {
@@ -613,7 +582,7 @@ public sealed class MatchMjaiPresenter
 
         lastOptions = options;
         buttonPanelLayout.SetActions(options);
-        if (inRiichiState)
+        if (riichiContext.InRiichiState)
         {
             HandleOptionsAfterRiichi();
         }
@@ -621,31 +590,13 @@ public sealed class MatchMjaiPresenter
 
     private void SimulateTsumogiri()
     {
-        if (tableView == null)
-        {
-            if (!PerformTsumogiri())
-            {
-                Debug.LogWarning("[MatchMjaiPresenter] 模拟摸切失败：未能定位到可打出的牌。");
-            }
-            return;
-        }
-
-        if (simulateTsumogiriRoutine != null)
-        {
-            return;
-        }
-
-        simulateTsumogiriRoutine = tableView.StartCoroutine(CoSimulateTsumogiri());
-    }
-
-    private IEnumerator CoSimulateTsumogiri()
-    {
-        yield return new WaitForSeconds(0.5f);
-        simulateTsumogiriRoutine = null;
-        if (!PerformTsumogiri())
-        {
-            Debug.LogWarning("[MatchMjaiPresenter] 模拟摸切失败：协程结束时未能定位到可打出的牌。");
-        }
+        riichiContext.ScheduleAutoTsumogiri(
+            tableView,
+            PerformTsumogiri,
+            0.5f,
+            "[MatchMjaiPresenter] 模拟摸切失败：未能定位到可打出的牌。",
+            "[MatchMjaiPresenter] 模拟摸切失败：协程结束时未能定位到可打出的牌。"
+        );
     }
 
     private bool PerformTsumogiri()
@@ -755,13 +706,10 @@ public sealed class MatchMjaiPresenter
     {
         // 先进行Update，更新了lastCans，才能进行UI的逻辑。
         // 但是Update需要时间，这个时间用来放动画。
-        HandleMjaiEventUI(ev);
         playerState.Update(ev);
-        if (shouldDeliverDahaiInstantlyAfterRiichiReceived)
+        HandleMjaiEventUI(ev);
+        if (riichiContext.TryConsumePendingDahai(d => sendAction?.Invoke(d)))
         {
-            shouldDeliverDahaiInstantlyAfterRiichiReceived = false;
-            sendAction?.Invoke(lastDahai);
-            lastDahai = null;
             return;
         }
         var lastCans = playerState.lastCans;
@@ -803,7 +751,7 @@ public sealed class MatchMjaiPresenter
         bool isTsumogiri = tehaiView.CurrentState == TehaiUIViewState.HasTsumo && isLastTile;
 
 
-        if (!UIClickedRiichiButton)
+        if (!riichiContext.UIClickedRiichiButton)
         {
             tenpaiPresenter.ClearTenpaiInformation();
             tehaiView.DiscardAt(orderIndex);
@@ -835,10 +783,9 @@ public sealed class MatchMjaiPresenter
             };
 
             // ??如何同时发送两个事件？
-            lastDahai = dahaiEvent;
-            shouldDeliverDahaiInstantlyAfterRiichiReceived = true;
+            riichiContext.StashPendingDahai(dahaiEvent);
             sendAction?.Invoke(riichiEvent);
-            UIClickedRiichiButton = false;
+            riichiContext.UIClickedRiichiButton = false;
         }
 
     }
