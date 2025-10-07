@@ -120,10 +120,11 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
         if (count == 0) { UpdateTileActivation(); return; }
 
-        Vector3 baseLocal = handTiles[0].transform.localPosition;
+        Vector3 baseLocal = initialFirstTileLocalPos;
+        // Vector3 baseLocal = handTiles[0].transform.localPosition;
         var targetLocals = BuildTargetLocalPositions(baseLocal, count);
 
-        if (state == TehaiUIViewState.AfterDahai)
+        if (state == TehaiUIViewState.AfterDahai || state == TehaiUIViewState.Normal)
         {
             bool needAdjust = NeedsAdjust(targetLocals, count, spacingTolerance);
             if (needAdjust)
@@ -281,6 +282,28 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         UpdateTileActivation();
     }
 
+    public void RemoveTileForFuuro(TileView tile)
+    {
+        if (tile == null || handTiles == null || handTiles.Count == 0)
+            return;
+
+        int idx = handTiles.IndexOf(tile);
+        if (idx < 0)
+            return;
+
+        int count = Mathf.Clamp(actualTileCount, 0, handTiles.Count);
+        if (idx >= count)
+            return;
+
+        handTiles.RemoveAt(idx);
+        handTiles.Insert(handTiles.Count, tile);
+
+        actualTileCount = Mathf.Max(0, count - 1);
+        tile.SetActive(false);
+        UpdateTileActivation();
+        state = TehaiUIViewState.AfterDahai;
+    }
+
     public void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo)
     {
         state = curState;
@@ -353,12 +376,6 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     void IPlayerTehaiView.DahaiTehai(TehaiUIViewState curState, bool tsumoGiri)
     {
         throw new NotImplementedException();
-    }
-
-    // 仅供测试脚本调用，实际逻辑还是用 SetTehai 设置状态
-    public void SetStateForTest(TehaiUIViewState newState)
-    {
-        state = newState;
     }
 
     public void InitialHandWithDrawAnim()

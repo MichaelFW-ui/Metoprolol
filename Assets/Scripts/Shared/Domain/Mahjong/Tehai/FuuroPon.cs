@@ -73,4 +73,15 @@ public class FuuroPon : Fuuro, IEnumerable<Tile>
 
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public static FuuroPon FromPonEvent(PonEvent ev)
+    {
+        if (ev == null) throw new ArgumentNullException(nameof(ev));
+        return new FuuroPon(
+            Tile.FromString(ev.pai),
+            Tile.FromString(ev.consumed[0]),
+            Tile.FromString(ev.consumed[1]),
+            ev.target
+        );
+    }
 }

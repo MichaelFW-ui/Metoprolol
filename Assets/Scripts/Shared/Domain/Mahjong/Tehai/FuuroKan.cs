@@ -40,6 +40,7 @@ public class FuuroKan : Fuuro, IEnumerable<Tile>
 
     /// <summary>
     /// 加杠（由Pon升级）
+    /// 加杠的牌在第四个。
     /// </summary>
     public FuuroKan(Tile calledTile, List<Tile> otherTiles, int fromPlayerId, bool isKakan)
         : base(new[] { calledTile }.Concat(otherTiles).ToArray())
@@ -83,4 +84,27 @@ public class FuuroKan : Fuuro, IEnumerable<Tile>
 
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public static FuuroKan FromDaiminkanEvent(DaiminkanEvent ev)
+    {
+        if (ev == null) throw new ArgumentNullException(nameof(ev));
+        return new FuuroKan(
+            Tile.FromString(ev.pai),
+            Tile.FromString(ev.consumed[0]),
+            Tile.FromString(ev.consumed[1]),
+            Tile.FromString(ev.consumed[2]),
+            ev.target
+        );
+    }
+
+    public static FuuroKan FromKakanEvent(KakanEvent ev, int fromPlayerId)
+    {
+        if (ev == null) throw new ArgumentNullException(nameof(ev));
+        return new FuuroKan(
+            Tile.FromString(ev.pai),
+            ev.consumed.Select(Tile.FromString).ToList(),
+            fromPlayerId,
+            true
+        );
+    }
 }

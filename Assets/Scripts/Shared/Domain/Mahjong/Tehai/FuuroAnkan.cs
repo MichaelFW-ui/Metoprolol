@@ -63,4 +63,15 @@ public class FuuroAnkan : Fuuro, IEnumerable<Tile>
 
     public override IEnumerator<Tile> GetEnumerator() => _orderedTiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    public static FuuroAnkan FromAnkanEvent(AnkanEvent ev)
+    {
+        if (ev == null) throw new ArgumentNullException(nameof(ev));
+        return new FuuroAnkan(
+            Tile.FromString(ev.consumed[0]),
+            Tile.FromString(ev.consumed[1]),
+            Tile.FromString(ev.consumed[2]),
+            Tile.FromString(ev.consumed[3])
+        );
+    }
 }

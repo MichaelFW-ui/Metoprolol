@@ -28,6 +28,12 @@ public interface ITableView
 
     void AddFuuro(int playerIdUIDomain, Fuuro fuuroTranslated);
 
+    void AddFuuroOnlyMeld(int playerIdUIDomain, Fuuro fuuroTranslated);
+
+    // void FuuroTehai(int playerIdUIDomain, FuuroType fuuroType, List<Tile> tiles, int consumedFrom);
+
+    // void AnkanTehai(int playerIdUIDomain, Tile tile);
+
     void ClearMelds(int playerIdUIDomain);
 
     void SetTehai(int playerIdUIDomain, Tehai tehai);
