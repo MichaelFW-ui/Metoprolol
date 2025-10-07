@@ -465,6 +465,10 @@ public class TableView : MonoBehaviour, ITableView
         }
 
         var handTiles = tehaiView.GetTileViews();
+        if (tsumoGiri)
+        {
+            idx = tehaiView.actualTileCount - 1;
+        }
         if (handTiles == null || idx < 0 || idx >= handTiles.Count)
         {
             Debug.LogWarning($"[TableView] DahaiTehai idx 越界 (idx={idx})");
@@ -555,10 +559,10 @@ public class TableView : MonoBehaviour, ITableView
         Tehai baseTehai = tehai ?? new Tehai();
         if (tile == null)
         {
-            Debug.LogWarning("[TableView] PlayerTsumoAgari 缺少 tsumo Tile，直接展示手牌");
-            tehaiView.SetTehai(TehaiUIViewState.Normal, baseTehai, false);
-            tehaiView.ConformLast();
-            onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
+            Debug.LogWarning("[TableView] PlayerTsumoAgari 缺少 tsumo Tile，错误");
+            // tehaiView.SetTehai(TehaiUIViewState.Normal, baseTehai, false);
+            // tehaiView.ConformLast();
+            // onPlayerTsumoAgariCompleted?.Invoke(playerIdUIDomain);
             return;
         }
 

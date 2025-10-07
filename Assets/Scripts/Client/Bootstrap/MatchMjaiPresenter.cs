@@ -189,6 +189,7 @@ public sealed class MatchMjaiPresenter
     private void HandleMjaiEventUI(MjaiEvent ev)
     {
         var evui = TranslateToUISpace(ev);
+        riichiContext.ProcessUiEvent(evui);
         if (evui.Actor() == 0)
         {
             HandleMjaiUIOnUI(evui);
@@ -201,6 +202,18 @@ public sealed class MatchMjaiPresenter
         switch (evui)
         {
             case DahaiEvent dahai:
+                var tsumogiri = dahai.tsumogiri;
+                var shouldriichi = riichiContext.GetShouldDiscardRiichiTile(dahai.actor);
+                if (dahai.actor == 0)
+                    ((ITableView)tableView).DahaiTehai(dahai.actor, lastClick, tsumogiri, shouldriichi);
+                else
+                {
+                    var tileCount = tableView.GetPlayerTehaiView(dahai.actor).actualTileCount;
+                    // 对手的手摸切是信息，但是手切哪一张不是信息。就随机化。
+                    System.Random rng = new System.Random();
+                    int unknownRandomized = rng.Next(0, tileCount); 
+                    ((ITableView)tableView).DahaiTehai(dahai.actor, unknownRandomized, tsumogiri, shouldriichi);
+                }
                 break;
             case ChiEvent chi:
                 break;
@@ -287,7 +300,7 @@ public sealed class MatchMjaiPresenter
         }
     }
 
-    private Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo> handleMenzenTenpaiInfo(bool[] nextShantenDiscards)
+    private Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo> handleMenzenTenpaiInfo(bool[] nextShantenDiscards, bool riichi)
     {
         var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
         var shanten = new Shanten();
@@ -306,7 +319,7 @@ public sealed class MatchMjaiPresenter
                 {
                     candidates.Add(new TenpaiListView.TenpaiCandidate(Tile.From34Index(ttid),
                                 4 - playerState.tilesSeen[ttid],
-                                playerState.CanDiscardAndHasYaku(disTile, Tile.From34Index(ttid))));
+                                riichi || playerState.CanDiscardAndHasYaku(disTile, Tile.From34Index(ttid))));
                     if (playerState.discardedTiles[ttid] || ttid == tid)
                         furiten = true;
                 }
@@ -359,7 +372,7 @@ public sealed class MatchMjaiPresenter
                     };
                     options.Add(option);
                     tehaiView.SetAllInteractableState(TileInteractable.InteractionState.HoverOnly);
-                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards, true);
                     tenpaiPresenter.SetTenpaiInformation(mapping);
                     tenpaiPresenter.UnsetRiichi();
                 }
@@ -370,7 +383,7 @@ public sealed class MatchMjaiPresenter
                 tehaiView.SetAllInteractableState(TileInteractable.InteractionState.Active);
                 if (playerState.shanten == 0 && playerState.nextShantenDiscards.Any())
                 {
-                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards, false);
                     tenpaiPresenter.SetTenpaiInformation(mapping);
                     tenpaiPresenter.UnsetRiichi();
                 }
@@ -582,10 +595,6 @@ public sealed class MatchMjaiPresenter
 
         lastOptions = options;
         buttonPanelLayout.SetActions(options);
-        if (riichiContext.InRiichiState)
-        {
-            HandleOptionsAfterRiichi();
-        }
     }
 
     private void SimulateTsumogiri()
@@ -646,7 +655,7 @@ public sealed class MatchMjaiPresenter
     {
         if (playerState.shanten == 0 && playerState.nextShantenDiscards.Any())
         {
-            var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+            var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards, false);
             tenpaiPresenter.SetTenpaiInformation(mapping);
             tenpaiPresenter.UnsetRiichi();
             buttonPanelLayout.SetActions(lastOptions);
@@ -658,46 +667,7 @@ public sealed class MatchMjaiPresenter
         // Debug.Log("Not Entering");
         // return;
         // TODO 根本没写完。
-        var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
-        var nextShantenDiscards = playerState.nextShantenDiscards;
-        var shanten = new Shanten();
-        for (int tid = 0; tid < 34; ++tid)
-        {
-            if (!nextShantenDiscards[tid])
-                continue;
-
-            Action<Tile> dealWithDiscard = (Tile disTile) =>
-            {
-                var new_tehai = playerState.tehai - disTile;
-                var tenpais = shanten.CalculateNextShantenNeeds(new_tehai);
-                var candidates = new List<TenpaiListView.TenpaiCandidate>();
-                bool furiten = false;
-                foreach (var ttid in tenpais)
-                {
-                    candidates.Add(new TenpaiListView.TenpaiCandidate(Tile.From34Index(ttid),
-                                4 - playerState.tilesSeen[ttid], true));
-                    if (playerState.discardedTiles[ttid] || ttid == tid)
-                        furiten = true;
-                }
-                var oneInfo = new PlayerTehaiTenpaiPresenter.TenpaiInfo
-                {
-                    candidates = candidates,
-                    furiten = furiten
-                };
-                tenpaiMapping[disTile] = oneInfo;
-            };
-
-            if (!Tile.From34Index(tid).CanAka())
-            {
-                dealWithDiscard(Tile.From34Index(tid));
-            }
-            else
-            {
-                var t = Tile.From34Index(tid);
-                if (playerState.tehai.Contains(t)) dealWithDiscard(t);
-                if (playerState.tehai.Contains(t.Akaize())) dealWithDiscard(t.Akaize());
-            }
-        }
+        var tenpaiMapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards, true);
         tenpaiPresenter.SetTenpaiInformation(tenpaiMapping);
         tenpaiPresenter.SetRiichi();
     }
@@ -716,6 +686,11 @@ public sealed class MatchMjaiPresenter
         if (lastCans.CanAct)
         {
             HandleUICans(lastCans, ev);
+            if (riichiContext.InRiichiState)
+            {
+                // 这里决定是否自动打出手牌。
+                HandleOptionsAfterRiichi();
+            }
         }
     }
 
@@ -732,6 +707,7 @@ public sealed class MatchMjaiPresenter
 
     public void ApplyHandTileClick(string tileCode, int orderIndex)
     {
+        lastClick = orderIndex;
         if (string.IsNullOrWhiteSpace(tileCode) || tehaiView == null)
             return;
 
