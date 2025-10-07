@@ -8,6 +8,8 @@ using Unity.VisualScripting;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.TerrainTools;
+using System.Collections;
+using UnityEngine.UI;
 
 /// <summary>
 /// 负责处理 Mjai 事件，将其同步到模型与 UI。
@@ -34,24 +36,34 @@ public sealed class MatchMjaiPresenter
 
     int lastClick = -1;
 
-/// <summary>
-/// 这个变量用来解决立直牌的问题。首先在按下riichi按钮之后，应当设置
-/// shouldDiscardRiichiTile=true
-/// 并且这时候，需要发送两个事件，riichi（原文reach）和DahaiEvent。
-/// 之后会在服务器检测对于Dahai的所有玩家反应。
-/// 什么情况下立直失败？流局，四家立直或者四风连打。
-/// 放铳，就是有人发送了Hora。这时候游戏直接结束。
-/// 其他情况下立直成功，但是有可能被副露走。
-/// 所以如果在shouldDiscardRiichiTile=true的时候，发出了DahaiEvent之后，
-/// 收到的DahaiEvent的下一个是TsumoEvent，就是下家摸牌了，
-/// 就shouldDiscardRiichiTile=false，这张牌固定了。
-/// 所以，必须精确检查DahaiEvent的下一个事件。怎么检查？
-/// 使用第二个变量shouldCheckRiichiTile, 在shouldDiscardRiichiTile=true之后的
-/// 每一次dahai都设置为true,然后在下一次接受信息的时候检查，并设置为false。
-/// 如果牌没了Chi/Pon/Kan走了，就不管。如果是下家的TsumoEvent，
-/// 则设置shouldDiscardRiichiTile = false，这个话题结束了。
-/// 完美啊。
-/// </summary>
+    List<ButtonActionOption> lastOptions;
+
+    private bool inRiichiState = false;
+
+    private bool shouldDeliverDahaiInstantlyAfterRiichiReceived = false;
+    private DahaiEvent lastDahai = null;
+
+    private bool UIClickedRiichiButton = false;
+    private Coroutine simulateTsumogiriRoutine;
+
+    /// <summary>
+    /// 这个变量用来解决立直牌的问题。首先在按下riichi按钮之后，应当设置
+    /// shouldDiscardRiichiTile=true
+    /// 并且这时候，需要发送两个事件，riichi（原文reach）和DahaiEvent。
+    /// 之后会在服务器检测对于Dahai的所有玩家反应。
+    /// 什么情况下立直失败？流局，四家立直或者四风连打。
+    /// 放铳，就是有人发送了Hora。这时候游戏直接结束。
+    /// 其他情况下立直成功，但是有可能被副露走。
+    /// 所以如果在shouldDiscardRiichiTile=true的时候，发出了DahaiEvent之后，
+    /// 收到的DahaiEvent的下一个是TsumoEvent，就是下家摸牌了，
+    /// 就shouldDiscardRiichiTile=false，这张牌固定了。
+    /// 所以，必须精确检查DahaiEvent的下一个事件。怎么检查？
+    /// 使用第二个变量shouldCheckRiichiTile, 在shouldDiscardRiichiTile=true之后的
+    /// 每一次dahai都设置为true,然后在下一次接受信息的时候检查，并设置为false。
+    /// 如果牌没了Chi/Pon/Kan走了，就不管。如果是下家的TsumoEvent，
+    /// 则设置shouldDiscardRiichiTile = false，这个话题结束了。
+    /// 完美啊。
+    /// </summary>
     bool shouldDiscardRiichiTile = false;
     bool shouldCheckRiichiTile = false;
 
@@ -117,7 +129,22 @@ public sealed class MatchMjaiPresenter
         {
             case ButtonType.Riichi:
                 HandleRiichiButtonClicked();
+                UIClickedRiichiButton = true;
                 break;
+            case ButtonType.Cancel:
+                if (UIClickedRiichiButton)
+                {
+                    HandleCancelAfterRiichi();
+                    UIClickedRiichiButton = false;
+                }
+                break;
+            case ButtonType.Skip:
+                if (inRiichiState)
+                {
+                    SimulateTsumogiri();
+                }
+                break;
+
             default:
                 Debug.Log($"[MatchMjaiPresenter] 按钮 {type} 尚未实现具体逻辑。");
                 break;
@@ -239,8 +266,9 @@ public sealed class MatchMjaiPresenter
             case DahaiEvent dahai:
                 if (dahai.Actor() == 0)
                 {
-                    tehaiView.DiscardAt(lastClick);
-                    tehaiView.ConformLast();
+                    // 打牌动画被提前到点击的时候就播放了。
+                    // tehaiView.DiscardAt(lastClick);
+                    // tehaiView.ConformLast();
                 }
                 break;
             case ChiEvent chi:
@@ -261,6 +289,11 @@ public sealed class MatchMjaiPresenter
             case ReachEvent reach:
                 break;
             case ReachAcceptedEvent reachAccepted:
+            if (reachAccepted.Actor() == 0)
+                {
+                    // TODO
+                    inRiichiState = true;
+                }
                 break;
             case TsumoEvent tsumo:
                 break;
@@ -275,9 +308,10 @@ public sealed class MatchMjaiPresenter
                 Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
                 Table.BoardHud.SetScores(startKyoku.scores);
                 Table.BoardHud.SetEastAt(startKyoku.oya);
+                inRiichiState = false;
                 break;
             case EndKyokuEvent endKyoku:
-            // EndKyoku播放结束之后，需要返回一个NoneEvent告诉服务器可以开始下一局了。
+                // EndKyoku播放结束之后，需要返回一个NoneEvent告诉服务器可以开始下一局了。
                 break;
             case RyukyokuEvent Ryukyoku:
                 break;
@@ -341,28 +375,45 @@ public sealed class MatchMjaiPresenter
             });
             return;
         }
-
-        // 注意，这里的逻辑发生在更新之后， 所以如果是Tsumo之类的事件，需要注意：手牌数量！
+        var options = new List<ButtonActionOption>();
+        // 注意，这里的逻辑发生在playerState更新之后， 所以如果是Tsumo之类的事件，需要注意：手牌数量！
         if (lastCans.canDiscard)
         {
-            tehaiView.SetAllInteractableState(TileInteractable.InteractionState.Active);
-            if (playerState.shanten == 0 && playerState.nextShantenDiscards.Any())
+            if (inRiichiState)
             {
-                var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
-                tenpaiPresenter.SetTenpaiInformation(mapping);
-                tenpaiPresenter.UnsetRiichi();
+                if (lastCans.canTsumoAgari)
+                {
+                    var option = new ButtonActionOption
+                    {
+                        type = ButtonType.Tsumo,
+                        candidateTiles = new List<List<Tile>>()
+                    };
+                    options.Add(option);
+                    tehaiView.SetAllInteractableState(TileInteractable.InteractionState.HoverOnly);
+                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+                    tenpaiPresenter.SetTenpaiInformation(mapping);
+                    tenpaiPresenter.UnsetRiichi();
+                }
+                
+            }
+            else
+            {
+                tehaiView.SetAllInteractableState(TileInteractable.InteractionState.Active);
+                if (playerState.shanten == 0 && playerState.nextShantenDiscards.Any())
+                {
+                    var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+                    tenpaiPresenter.SetTenpaiInformation(mapping);
+                    tenpaiPresenter.UnsetRiichi();
+                }
+
             }
         }
         else
         {
             tehaiView.SetAllInteractableState(TileInteractable.InteractionState.HoverOnly);
         }
-        if (!lastCans.CanShowButton)
-        {
-            return;
-        }
 
-        var options = new List<ButtonActionOption>();
+
         if (lastCans.CanChi)
         {
             var option = new ButtonActionOption
@@ -550,14 +601,111 @@ public sealed class MatchMjaiPresenter
             };
             options.Add(option);
         }
+        if (options.Count > 0)
+        {
+            var option = new ButtonActionOption
+            {
+                type = ButtonType.Skip,
+                candidateTiles = new List<List<Tile>>()
+            };
+            options.Add(option);
+        }
 
+        lastOptions = options;
         buttonPanelLayout.SetActions(options);
+        if (inRiichiState)
+        {
+            HandleOptionsAfterRiichi();
+        }
+    }
+
+    private void SimulateTsumogiri()
+    {
+        if (tableView == null)
+        {
+            if (!PerformTsumogiri())
+            {
+                Debug.LogWarning("[MatchMjaiPresenter] 模拟摸切失败：未能定位到可打出的牌。");
+            }
+            return;
+        }
+
+        if (simulateTsumogiriRoutine != null)
+        {
+            return;
+        }
+
+        simulateTsumogiriRoutine = tableView.StartCoroutine(CoSimulateTsumogiri());
+    }
+
+    private IEnumerator CoSimulateTsumogiri()
+    {
+        yield return new WaitForSeconds(0.5f);
+        simulateTsumogiriRoutine = null;
+        if (!PerformTsumogiri())
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 模拟摸切失败：协程结束时未能定位到可打出的牌。");
+        }
+    }
+
+    private bool PerformTsumogiri()
+    {
+        if (tehaiView == null)
+        {
+            return false;
+        }
+
+        int ind = tehaiView.ActiveTileCount - 1;
+        var images = tehaiView.GetTileImages();
+        if (images == null || ind < 0 || ind >= images.Count)
+        {
+            return false;
+        }
+
+        var tileImage = images[ind];
+        if (tileImage == null)
+        {
+            return false;
+        }
+
+        string code = tileImage.code;
+        if (string.IsNullOrEmpty(code) && tileImage.tile != null)
+        {
+            code = tileImage.tile.ToString();
+        }
+
+        if (string.IsNullOrEmpty(code))
+        {
+            return false;
+        }
+
+        ApplyHandTileClick(code, ind);
+        return true;
+    }
+
+    private void HandleOptionsAfterRiichi()
+    {
+        if (lastOptions.Count == 0)
+        {
+            SimulateTsumogiri();
+        }
+    }
+
+    public void HandleCancelAfterRiichi()
+    {
+        if (playerState.shanten == 0 && playerState.nextShantenDiscards.Any())
+        {
+            var mapping = handleMenzenTenpaiInfo(playerState.nextShantenDiscards);
+            tenpaiPresenter.SetTenpaiInformation(mapping);
+            tenpaiPresenter.UnsetRiichi();
+            buttonPanelLayout.SetActions(lastOptions);
+        }
     }
 
     public void HandleRiichiButtonClicked()
     {
-        Debug.Log("Not Entering");
-        return;
+        // Debug.Log("Not Entering");
+        // return;
         // TODO 根本没写完。
         var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
         var nextShantenDiscards = playerState.nextShantenDiscards;
@@ -609,6 +757,13 @@ public sealed class MatchMjaiPresenter
         // 但是Update需要时间，这个时间用来放动画。
         HandleMjaiEventUI(ev);
         playerState.Update(ev);
+        if (shouldDeliverDahaiInstantlyAfterRiichiReceived)
+        {
+            shouldDeliverDahaiInstantlyAfterRiichiReceived = false;
+            sendAction?.Invoke(lastDahai);
+            lastDahai = null;
+            return;
+        }
         var lastCans = playerState.lastCans;
         if (lastCans.CanAct)
         {
@@ -625,7 +780,6 @@ public sealed class MatchMjaiPresenter
         playerState.playerId = (byte)playerMap[status.SelfPlayerId];
 
         boardHudView.SetEastLoc(90.0f * ((4 - playerState.playerId) % 4));
-
     }
 
     public void ApplyHandTileClick(string tileCode, int orderIndex)
@@ -648,17 +802,45 @@ public sealed class MatchMjaiPresenter
         bool isLastTile = activeCount > 0 && orderIndex == activeCount - 1;
         bool isTsumogiri = tehaiView.CurrentState == TehaiUIViewState.HasTsumo && isLastTile;
 
-        tehaiView.DiscardAt(orderIndex);
-        tehaiView.ConformLast();
 
-        var dahaiEvent = new DahaiEvent
+        if (!UIClickedRiichiButton)
         {
-            actor = playerState.playerId,
-            pai = discardTile.ToString(),
-            tsumogiri = isTsumogiri
-        };
+            tenpaiPresenter.ClearTenpaiInformation();
+            tehaiView.DiscardAt(orderIndex);
+            tehaiView.ConformLast();
+            var dahaiEvent = new DahaiEvent
+            {
+                actor = playerState.playerId,
+                pai = discardTile.ToString(),
+                tsumogiri = isTsumogiri
+            };
 
-        sendAction?.Invoke(dahaiEvent);
+            sendAction?.Invoke(dahaiEvent);
+        }
+        else
+        {
+            tenpaiPresenter.ClearTenpaiInformation();
+            tehaiView.DiscardAt(orderIndex);
+            tehaiView.ConformLast();
+            var riichiEvent = new ReachEvent
+            {
+                actor = playerState.playerId,
+            };
+
+            var dahaiEvent = new DahaiEvent
+            {
+                actor = playerState.playerId,
+                pai = discardTile.ToString(),
+                tsumogiri = isTsumogiri
+            };
+
+            // ??如何同时发送两个事件？
+            lastDahai = dahaiEvent;
+            shouldDeliverDahaiInstantlyAfterRiichiReceived = true;
+            sendAction?.Invoke(riichiEvent);
+            UIClickedRiichiButton = false;
+        }
+
     }
 
     public PlayerState Model => playerState;
