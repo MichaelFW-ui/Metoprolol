@@ -210,7 +210,10 @@ public sealed class PlayerTehaiTenpaiPresenter : MonoBehaviour
     public void SetRiichi()
     {
         if (riichiLocked)
-            UnsetRiichi();
+        {
+            Debug.LogWarning("错误的请求。已经打开立直界面。");
+            // UnsetRiichi();
+        }
 
         if (!hasData || tehaiView == null)
             return;
