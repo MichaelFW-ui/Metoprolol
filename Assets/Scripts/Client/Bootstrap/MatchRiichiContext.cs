@@ -82,12 +82,12 @@ public sealed class MatchRiichiContext
         }
     }
 
-    public void ProcessUiEvent(MjaiEvent ev)
+    public void ProcessUiEvent(MjaiEvent evui)
     {
-        if (ev == null)
+        if (evui == null)
             return;
 
-        switch (ev)
+        switch (evui)
         {
             case ReachEvent reach when reach.Actor().HasValue:
                 SetShouldDiscardRiichiTile(reach.Actor().Value, true);

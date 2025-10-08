@@ -30,6 +30,7 @@ public class TableView : MonoBehaviour, ITableView
     [SerializeField] private UnityEvent<int> onPlayerRonAgariCompleted = new UnityEvent<int>();
 
     private readonly Coroutine[] agariCoroutines = new Coroutine[4];
+    private readonly Dictionary<Tile, int>[] ponFrom = new Dictionary<Tile, int>[4];
     private const float TsumoLayDownDelay = 0.5f;
 
     public UnityEvent<int> PlayerTsumoAgariCompleted => onPlayerTsumoAgariCompleted;
@@ -42,6 +43,10 @@ public class TableView : MonoBehaviour, ITableView
 
     void Awake()
     {
+        for (int i = 0; i < ponFrom.Length; i++)
+        {
+            ponFrom[i] = new Dictionary<Tile, int>();
+        }
         // 验证所有组件都已设置
         if (yamaView == null)
             Debug.LogError("TableView: YamaView 未设置！");
@@ -167,7 +172,86 @@ public class TableView : MonoBehaviour, ITableView
 
     private void KakanTehai(int playerIdUIDomain, Tile tile)
     {
-        // 需要注意红宝牌问题。
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] KakanTehai 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        if (tile == null)
+        {
+            Debug.LogWarning("[TableView] KakanTehai 收到空牌面");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        var ponView = FindPonContains(playerIdUIDomain, tile);
+        if (ponView == null)
+        {
+            Debug.LogWarning($"[TableView] KakanTehai 未找到对应的碰面子 player={playerIdUIDomain}, tile={tile}");
+            return;
+        }
+
+        var targetTileView = (ponView.MeldTiles.Count > 3) ? ponView.MeldTiles[3] : null;
+        if (targetTileView == null)
+        {
+            Debug.LogWarning("[TableView] KakanTehai 未找到用于加杠的目标 TileView");
+            return;
+        }
+
+        var handTileViews = tehaiView.GetTileViews();
+        if (handTileViews == null || handTileViews.Count == 0)
+        {
+            Debug.LogWarning("[TableView] KakanTehai 当前手牌为空");
+            return;
+        }
+
+        TileView consumed = null;
+        string consumedCode = null;
+        var targetKey = tile.Deaka();
+        foreach (var tv in handTileViews)
+        {
+            if (tv == null)
+                continue;
+
+            var code = tv.GetCode();
+            if (string.IsNullOrEmpty(code))
+                continue;
+
+            if (!TryParseTile(code, out var viewTile))
+                continue;
+
+            if (viewTile.Deaka().Equals(targetKey))
+            {
+                consumed = tv;
+                consumedCode = code;
+                break;
+            }
+        }
+
+        if (consumed == null)
+        {
+            Debug.LogWarning($"[TableView] KakanTehai 未能在手牌中找到牌 {tile}");
+            return;
+        }
+
+        var kanCode = consumedCode ?? tile.ToString();
+        ponView.AddKan(kanCode);
+
+        targetTileView.gameObject.SetActive(false);
+        PlayTileAnimation(consumed, targetTileView.transform, () =>
+        {
+            targetTileView.gameObject.SetActive(true);
+        });
+
+        tehaiView.RemoveTileForFuuro(consumed);
+        tehaiView.ConformLast();
     }
 
 /// <summary>
@@ -177,7 +261,95 @@ public class TableView : MonoBehaviour, ITableView
     /// <param name="tile"></param>
     private void AnkanTehai(int playerIdUIDomain, Tile tile)
     {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] AnkanTehai 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
 
+        if (tile == null)
+        {
+            Debug.LogWarning("[TableView] AnkanTehai 收到空牌面");
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            return;
+        }
+
+        var meldStrip = GetMeldStrip(playerIdUIDomain);
+        if (meldStrip == null)
+        {
+            return;
+        }
+
+        var handTileViews = tehaiView.GetTileViews();
+        if (handTileViews == null || handTileViews.Count == 0)
+        {
+            Debug.LogWarning("[TableView] AnkanTehai 当前手牌为空");
+            return;
+        }
+
+        var targetKey = tile.Deaka();
+        var consumedTiles = new List<TileView>(4);
+        var consumedCodes = new List<string>(4);
+
+        foreach (var tv in handTileViews)
+        {
+            if (tv == null)
+                continue;
+
+            var code = tv.GetCode();
+            if (string.IsNullOrEmpty(code))
+                continue;
+
+            if (!TryParseTile(code, out var viewTile))
+                continue;
+
+            if (viewTile.Deaka().Equals(targetKey))
+            {
+                consumedTiles.Add(tv);
+                consumedCodes.Add(code);
+                if (consumedTiles.Count == 4)
+                    break;
+            }
+        }
+
+        if (consumedTiles.Count < 4)
+        {
+            Debug.LogWarning($"[TableView] AnkanTehai 未能在手牌中找到四张 {tile}");
+            return;
+        }
+
+        string fuuroString = string.Concat(consumedCodes);
+        var meldView = meldStrip.AddFuuro(FuuroType.Ankan, fuuroString);
+        if (meldView == null)
+        {
+            Debug.LogWarning("[TableView] AnkanTehai 无法创建暗杠面子");
+            return;
+        }
+
+        for (int i = 0; i < consumedTiles.Count && i < meldView.MeldTiles.Count; i++)
+        {
+            var from = consumedTiles[i];
+            var to = meldView.MeldTiles[i];
+            if (from == null || to == null)
+                continue;
+
+            to.SetCode(consumedCodes[i]);
+            to.gameObject.SetActive(false);
+            PlayTileAnimation(from, to.transform, () =>
+            {
+                to.gameObject.SetActive(true);
+            });
+
+            tehaiView.RemoveTileForFuuro(from);
+        }
+
+        tehaiView.ConformLast();
     }
 
     /// <summary>
@@ -313,6 +485,7 @@ public class TableView : MonoBehaviour, ITableView
                 FuuroTehai(playerIdUIDomain, FuuroType.PonLeft, new List<Tile> { chi[1], chi[2] }, (playerIdUIDomain + 3) % 4);
                 break;
             case FuuroPon pon:
+                RecordPonSource(playerIdUIDomain, pon.CalledTile, pon.FromPlayerId);
                 FuuroTehai(playerIdUIDomain, FuuroType.PonLeft, new List<Tile> { pon[1], pon[2] }, pon.FromPlayerId);
                 break;
             case FuuroKan kan:
@@ -362,7 +535,29 @@ public class TableView : MonoBehaviour, ITableView
             // 添加到副露区域
             layout.AddFuuro(fuuroType, fuuroString);
 
+            if (fuuroTranslated is FuuroPon pon)
+            {
+                RecordPonSource(playerIdUIDomain, pon.CalledTile, pon.FromPlayerId);
+            }
         }
+    }
+
+    private void RecordPonSource(int playerIdUIDomain, Tile calledTile, int fromPlayerId)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= ponFrom.Length)
+        {
+            Debug.LogWarning($"[TableView] RecordPonSource 收到非法玩家索引 {playerIdUIDomain}");
+            return;
+        }
+
+        if (calledTile == null)
+        {
+            Debug.LogWarning("[TableView] RecordPonSource 收到空牌面");
+            return;
+        }
+
+        var key = calledTile.Deaka();
+        ponFrom[playerIdUIDomain][key] = fromPlayerId;
     }
 
     private FuuroType NormalizeFuuroType(FuuroType type, int selfSeat, int consumedFrom)
@@ -542,6 +737,11 @@ public class TableView : MonoBehaviour, ITableView
             if (meldStrip != null)
                 meldStrip.ClearAll();
         }
+
+        foreach (var mapping in ponFrom)
+        {
+            mapping?.Clear();
+        }
     }
 
     // 便捷方法：获取当前庄家位置
@@ -589,6 +789,10 @@ public class TableView : MonoBehaviour, ITableView
         var strip = GetMeldStrip(playerIdUIDomain);
         if (strip == null) return;
         strip.ClearAll();
+        if (playerIdUIDomain >= 0 && playerIdUIDomain < ponFrom.Length)
+        {
+            ponFrom[playerIdUIDomain].Clear();
+        }
     }
 
     public MeldStripLayout3D GetMeldStrip(int playerIdUIDomain)
@@ -603,6 +807,121 @@ public class TableView : MonoBehaviour, ITableView
         if (strip == null)
             Debug.LogWarning($"[TableView] MeldStripLayouts[{playerIdUIDomain}] 未配置");
         return strip;
+    }
+
+    public PonView FindPonContains(int playerIdUIDomain, Tile tile)
+    {
+        if (tile == null)
+        {
+            Debug.LogWarning("[TableView] FindPonContains 收到空 Tile");
+            return null;
+        }
+
+        var strip = GetMeldStrip(playerIdUIDomain);
+        if (strip == null)
+        {
+            return null;
+        }
+
+        var target = tile.Deaka();
+        foreach (Transform child in strip.transform)
+        {
+            if (child == null || !child.gameObject.activeSelf)
+            {
+                continue;
+            }
+
+            var ponView = child.GetComponent<PonView>();
+            if (ponView == null)
+            {
+                continue;
+            }
+
+            if (IsPonMatchingTile(ponView, target))
+            {
+                return ponView;
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsPonMatchingTile(PonView ponView, Tile target)
+    {
+        if (ponView == null || target == null)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(ponView.TileType) && TryParseTile(ponView.TileType, out var ponTile))
+        {
+            if (ponTile.Deaka().Equals(target))
+            {
+                return true;
+            }
+        }
+
+        foreach (var tileView in ponView.MeldTiles)
+        {
+            if (tileView == null)
+            {
+                continue;
+            }
+
+            var code = tileView.GetCode();
+            if (string.IsNullOrEmpty(code))
+            {
+                continue;
+            }
+
+            if (!TryParseTile(code, out var viewTile))
+            {
+                continue;
+            }
+
+            if (viewTile.Deaka().Equals(target))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public int GetPonFrom(int playerIdUIDomain, Tile tile)
+    {
+        if (tile == null)
+        {
+            throw new ArgumentNullException(nameof(tile));
+        }
+
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= ponFrom.Length)
+        {
+            throw new ArgumentOutOfRangeException(nameof(playerIdUIDomain));
+        }
+
+        var key = tile.Deaka();
+        if (ponFrom[playerIdUIDomain].TryGetValue(key, out var fromPlayerId))
+        {
+            return fromPlayerId;
+        }
+
+        throw new KeyNotFoundException($"[TableView] 未找到玩家 {playerIdUIDomain} 对 {key} 的碰来源");
+    }
+
+    private bool TryParseTile(string code, out Tile tile)
+    {
+        tile = null;
+        try
+        {
+            tile = new Tile(code);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning($"[TableView] FindPonContains 无法解析牌面 {code}: {ex.Message}");
+            return false;
+        }
     }
 
     private static void ResetRotatorPivot(TehaiRotator rotator)
