@@ -101,7 +101,7 @@ public sealed class RyukyokuTenpaiContext
         if (shanten != 0)
             return result;
 
-        foreach (var tile in AgariCalculator.CalculateWaits(tehai))
+        foreach (var tile in AgariCalculator.CalculateWaitsYakuNashiOK(tehai))
         {
             result[tile.To34Index()] = true;
         }

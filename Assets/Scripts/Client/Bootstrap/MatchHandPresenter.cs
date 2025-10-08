@@ -180,7 +180,8 @@ public sealed class MatchHandPresenter
         }
 
         var newTehai = playerState.tehai - discardTile;
-        var tenpais = shanten.CalculateNextShantenNeeds(newTehai);
+        // var tenpais = shanten.CalculateNextShantenNeeds(newTehai);
+        var tenpais = AgariCalculator.CalculateWaitsYakuNashiOK(newTehai).Select(t => t.To34Index());
         if (tenpais == null)
         {
             return false;

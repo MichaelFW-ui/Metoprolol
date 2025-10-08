@@ -99,6 +99,12 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
 
+/// <summary>
+/// 要求是3N+1的tehai长度。
+/// </summary>
+/// <param name="playerIdUIDomain"></param>
+/// <param name="tehai"></param>
+/// <param name="tile"></param>
     public void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
