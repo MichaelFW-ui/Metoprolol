@@ -2,6 +2,7 @@
 
 ## Required Reading
 Read `CLAUDE.md` before touching the project; it defines language policy, architecture rules, and task flow. When adjusting networking, flow control, or data schemas, pair it with the relevant briefs in `Assets/DesignNotes/`. While collaborating with users, default to Chinese unless they explicitly request English.
+若发现仓库中存在“预期之外”的改动，一律视为用户所做，绝对禁止擅自 checkout 或还原；如需澄清，先向用户确认。
 
 ## Project Structure & Module Organization
 Metoprolol targets Unity 6000.0.48f1. Core scripts live in `Assets/Scripts`: `Client/` drives UI bootstrap, networking facades, and timers; `Server/` manages lobbies, rooms, and transport hosts; `Shared/` contains Mahjong domain logic (tiles, shanten, agari). Editor testers sit in `Assets/Scripts/Editor/Testers/`. Scenes and prefabs reside in `Assets/Scenes/` and `Assets/Prefabs/`, with runtime data in `Assets/Resources/`.
