@@ -35,7 +35,7 @@ public sealed class ServerRoomCore : IServerRoomCore
             var playerId = room.GetPlayerId(i);
             ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq+1); 
         }
-        room.UpdateCurSeq(filtered.Count);
+        room.UpdateCurSeq(reactions.Count);
     }
 
     public void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId)
