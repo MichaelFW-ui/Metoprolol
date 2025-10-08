@@ -101,6 +101,7 @@ public sealed class MatchRiichiContext
             case StartKyokuEvent:
             case RyukyokuEvent:
             case EndKyokuEvent:
+            case RevealAllPlayerTehaiEvent:
                 ResetShouldDiscardRiichiTile();
                 break;
         }

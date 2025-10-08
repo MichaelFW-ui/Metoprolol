@@ -22,6 +22,7 @@ class YamaView : MonoBehaviour, IYamaView
 
     private bool initialized = false;
     private int diceX = 0;
+    private readonly HashSet<int> flippedIndices = new HashSet<int>();
 
     // yama 的线性顺序：“从自己侧右端开始，沿桌顺时针”；因此：
     // 0=自己侧右端，17=上家侧右端，34=对家侧右端，51=下家侧右端
@@ -91,7 +92,6 @@ class YamaView : MonoBehaviour, IYamaView
 
     /// <summary>
     /// 设置第 idx 张宝牌指示（Editor 调试入口用）。idx 取 0..4（初始+最多4次杠）。
-    /// 这里采用“从断口往右数第5、4、3、2、1墩的上张”为指示位的传统布局。
     /// </summary>
     public void SetDoraIndicator(int idx, Tile tile)
     {
@@ -106,6 +106,7 @@ class YamaView : MonoBehaviour, IYamaView
 
         yamaTiles[yidx].SetCode(tile.ToString());
         yamaTiles[yidx].SetFlip();
+        flippedIndices.Add(yidx);
 #if UNITY_EDITOR
         UnityEngine.Debug.Log($"[Yama] Set Dora idx={idx} at stack={stack} (yidx={yidx}).");
 #endif
@@ -213,6 +214,36 @@ class YamaView : MonoBehaviour, IYamaView
     {
         // 你的实现：直接隐藏 GameObject 代表已取走
         yamaTiles[yidx].SetActive(false);
+    }
+
+    public void ResetAll()
+    {
+        if (yamaTiles != null)
+        {
+            foreach (var tileView in yamaTiles)
+            {
+                tileView?.SetActive(true);
+            }
+        }
+
+        if (flippedIndices.Count > 0)
+        {
+            foreach (var idx in new List<int>(flippedIndices))
+            {
+                if (idx >= 0 && idx < yamaTiles.Count && yamaTiles[idx] != null)
+                {
+                    yamaTiles[idx].SetFlip();
+                }
+            }
+            flippedIndices.Clear();
+        }
+
+        initialized = false;
+        gameStart = false;
+        diceX = 0;
+        liveStartStack = liveStackPtr = liveIntraPtr = 0;
+        deadStartStack = deadEndStack = deadStackPtr = deadIntraPtr = 0;
+        liveDrawCount = 0;
     }
 
     // —— 以下是 Editor-only 的快速测试入口（非运行时逻辑）——

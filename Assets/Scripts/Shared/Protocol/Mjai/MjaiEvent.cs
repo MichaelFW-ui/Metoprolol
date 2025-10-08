@@ -24,6 +24,7 @@ public abstract class MjaiEvent
         public const string Ryukyoku = "ryukyoku";
         public const string EndKyoku = "end_kyoku";
         public const string EndGame = "end_game";
+        public const string RevealAllPlayerTehai = "reveal_all_player_tehai";
     }
 
     [JsonProperty("type")]
@@ -52,6 +53,7 @@ public abstract class MjaiEvent
             EventTypes.ReachAccepted => JsonConvert.DeserializeObject<ReachAcceptedEvent>(json),
             EventTypes.Hora => JsonConvert.DeserializeObject<HoraEvent>(json),
             EventTypes.Ryukyoku => JsonConvert.DeserializeObject<RyukyokuEvent>(json),
+            EventTypes.RevealAllPlayerTehai => JsonConvert.DeserializeObject<RevealAllPlayerTehaiEvent>(json),
             EventTypes.EndKyoku => JsonConvert.DeserializeObject<EndKyokuEvent>(json),
             EventTypes.EndGame => JsonConvert.DeserializeObject<EndGameEvent>(json),
             _ => throw new Exception($"Unknown mjai event type: {type}")

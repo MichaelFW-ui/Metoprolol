@@ -28,6 +28,7 @@ public class TableView : MonoBehaviour, ITableView
     [Header("事件")]
     [SerializeField] private UnityEvent<int> onPlayerTsumoAgariCompleted = new UnityEvent<int>();
     [SerializeField] private UnityEvent<int> onPlayerRonAgariCompleted = new UnityEvent<int>();
+    [SerializeField] private UnityEvent<int> onPlayerRyukyokuCompleted = new UnityEvent<int>();
 
     private readonly Coroutine[] agariCoroutines = new Coroutine[4];
     private readonly Dictionary<Tile, int>[] ponFrom = new Dictionary<Tile, int>[4];
@@ -35,11 +36,9 @@ public class TableView : MonoBehaviour, ITableView
 
     public UnityEvent<int> PlayerTsumoAgariCompleted => onPlayerTsumoAgariCompleted;
     public UnityEvent<int> PlayerRonAgariCompleted => onPlayerRonAgariCompleted;
+    public UnityEvent<int> PlayerRyukyokuCompleted => onPlayerRyukyokuCompleted;
 
     public BoardHudRenderer BoardHud => boardHud;
-
-    private int currentOya = 0;  // 庄家位置
-    private int currentDice = 0; // 骰子点数
 
     void Awake()
     {
@@ -68,35 +67,9 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
 
-    public void SetOya(int oya)
+    public void YamaDrawInitialTiles(int dice)
     {
-        if (oya < 0 || oya > 3)
-        {
-            Debug.LogError($"SetOya: oya必须在0-3之间，当前值: {oya}");
-            return;
-        }
-
-        currentOya = oya;
-        yamaView.oyaFrom = oya;
-        // 可以在这里添加UI更新逻辑，比如标记庄家位置
-    }
-
-    public void SetDice(int dice)
-    {
-        if (dice < 2 || dice > 12)
-        {
-            Debug.LogError($"SetDice: dice必须在2-12之间，当前值: {dice}");
-            return;
-        }
-
-        currentDice = dice;
-
-
-    }
-
-    public void YamaDrawInitialTiles()
-    {
-        yamaView.SimulateDiceAt(currentDice);
+        yamaView.SimulateDiceAt(dice);
     }
 
     public void YamaDrawOneTile()
@@ -254,7 +227,7 @@ public class TableView : MonoBehaviour, ITableView
         tehaiView.ConformLast();
     }
 
-/// <summary>
+    /// <summary>
     /// 这里只接受暗杠
     /// </summary>
     /// <param name="playerIdUIDomain"></param>
@@ -738,23 +711,14 @@ public class TableView : MonoBehaviour, ITableView
                 meldStrip.ClearAll();
         }
 
+        yamaView?.ResetAll();
+
         foreach (var mapping in ponFrom)
         {
             mapping?.Clear();
         }
     }
 
-    // 便捷方法：获取当前庄家位置
-    public int GetOyaPosition()
-    {
-        return currentOya;
-    }
-
-    // 便捷方法：获取当前骰子点数
-    public int GetDiceValue()
-    {
-        return currentDice;
-    }
 
     public PlayerTehaiView GetPlayerTehaiView(int playerIdUIDomain)
     {
@@ -986,6 +950,44 @@ public class TableView : MonoBehaviour, ITableView
         agariCoroutines[playerIdUIDomain] = null;
     }
 
+    private IEnumerator CoPlayerRyukyoku(int playerIdUIDomain, TehaiRotator rotator, int tileCount, bool layForward)
+    {
+        if (rotator == null)
+        {
+            onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+            agariCoroutines[playerIdUIDomain] = null;
+            yield break;
+        }
+
+        int endIndex = Mathf.Max(0, tileCount - 1);
+        if (endIndex < 0)
+        {
+            onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+            agariCoroutines[playerIdUIDomain] = null;
+            yield break;
+        }
+
+        ResetRotatorPivot(rotator);
+
+        var direction = LayDownDirection.Forward;
+        bool hasTsumo = tileCount % 3 == 2;
+        if (!hasTsumo && !layForward)
+        {
+            direction = LayDownDirection.Backward;
+        }
+
+        rotator.RotateRange(0, endIndex, direction);
+
+        float rotateDuration = Mathf.Max(0f, rotator.rotateDuration);
+        if (rotateDuration > 0f)
+            yield return new WaitForSeconds(rotateDuration);
+        else
+            yield return null;
+
+        onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+        agariCoroutines[playerIdUIDomain] = null;
+    }
+
 
     public void SetTehai(int playerIdUIDomain, Tehai tehai)
     {
@@ -1209,5 +1211,47 @@ public class TableView : MonoBehaviour, ITableView
         }
 
         agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRonAgari(playerIdUIDomain, rotator, 0, endIndex));
+    }
+
+    void ITableView.PlayerRyukyoku(int playerIdUIDomain, Tehai tehai, bool layForward)
+    {
+        if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
+        {
+            Debug.LogWarning($"[TableView] PlayerRyukyoku 收到非法玩家索引 {playerIdUIDomain}");
+            onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        var tehaiView = playerTehaiViews[playerIdUIDomain];
+        if (tehaiView == null)
+        {
+            Debug.LogWarning($"[TableView] PlayerTehaiView[{playerIdUIDomain}] 未配置");
+            onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        Tehai finalTehai = tehai ?? new Tehai();
+        bool hasTsumo = finalTehai.GetTiles().Count % 3 == 2;
+        var targetState = hasTsumo ? TehaiUIViewState.HasTsumo : TehaiUIViewState.Normal;
+
+        tehaiView.SetTehai(targetState, finalTehai, hasTsumo);
+        tehaiView.ConformLast();
+
+        var rotator = tehaiView.GetRotator();
+        if (rotator == null)
+        {
+            Debug.LogWarning($"[TableView] Player {playerIdUIDomain} 缺少 TehaiRotator，无法播放流局动画");
+            onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
+            return;
+        }
+
+        if (agariCoroutines[playerIdUIDomain] != null)
+        {
+            StopCoroutine(agariCoroutines[playerIdUIDomain]);
+            agariCoroutines[playerIdUIDomain] = null;
+        }
+
+        int tileCount = tehaiView.actualTileCount;
+        agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRyukyoku(playerIdUIDomain, rotator, tileCount, layForward));
     }
 }

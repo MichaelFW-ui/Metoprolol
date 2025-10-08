@@ -133,7 +133,10 @@ public class BoardState
 
     public bool AbortiveRyukyoku(RyukyokuEvent.RyukyokuType reason)
     {
-        Broadcast(new RyukyokuEvent(reason, new int[4]));
+        BroadcastRevealAllPlayerTehai();
+        var ryukyoku = new RyukyokuEvent(reason, new int[4]);
+        Broadcast(ryukyoku);
+        AddLog(ryukyoku);
         hasAbortiveRyukyoku = true;
         return true;
     }
@@ -756,6 +759,21 @@ public class BoardState
         log.Add(ev);
     }
 
+    private void BroadcastRevealAllPlayerTehai()
+    {
+        var reveal = new RevealAllPlayerTehaiEvent();
+
+        for (int i = 0; i < playerStates.Length; i++)
+        {
+            var state = playerStates[i];
+            var tiles = state.tehai.GetTiles().Select(t => t.ToString()).ToList();
+            reveal.tehais.Add(tiles);
+            reveal.tsumoHais.Add(state.lastSelfTsumo?.ToString());
+        }
+
+        Broadcast(reveal);
+    }
+
     public bool ExhaustiveRyukyoku()
     {
         try
@@ -825,10 +843,12 @@ public class BoardState
                 }
             }
 
-            for (int i = 0; i < 4; i++)
-                this.kyokuDeltas[i] += deltas[i];
+        for (int i = 0; i < 4; i++)
+            this.kyokuDeltas[i] += deltas[i];
 
-            var ryukyoku = new RyukyokuEvent(RyukyokuEvent.RyukyokuType.ExhaustiveDraw, deltas);
+        BroadcastRevealAllPlayerTehai();
+
+        var ryukyoku = new RyukyokuEvent(RyukyokuEvent.RyukyokuType.ExhaustiveDraw, deltas);
             this.Broadcast(ryukyoku);
             this.AddLog(ryukyoku);
             return true;

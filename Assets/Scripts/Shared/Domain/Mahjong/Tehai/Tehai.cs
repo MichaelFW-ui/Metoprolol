@@ -122,6 +122,11 @@ public class Tehai : IEnumerable<Tile>
         var intCounts = counts.Select(b => (int)b).ToArray();
         return From34Index(intCounts, ManAkaCount, SouAkaCount, PinAkaCount);
     }
+
+    public static Tehai ConstructDumpTehai(int len)
+    {
+        return new Tehai(string.Concat(Enumerable.Repeat("5z", len)));
+    }
     public IEnumerator<Tile> GetEnumerator() => tiles.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
