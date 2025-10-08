@@ -46,7 +46,7 @@ public class TestTehaiAnim : MonoBehaviour
                     var tsumoTile = _current[_current.Count - 1];
                     var tehaiWithTsumo = baseTehai + tsumoTile;
 
-                    tehaiView.SetTehai(TehaiUIViewState.HasTsumo, tehaiWithTsumo, true);
+                    tehaiView.SetTehai(TehaiUIViewState.HasTsumo, tehaiWithTsumo.GetTiles(), true);
                     Debug.Log("[Step0] SetTehai → 3N+2 状态下发");
                     step = 1;
                     break;

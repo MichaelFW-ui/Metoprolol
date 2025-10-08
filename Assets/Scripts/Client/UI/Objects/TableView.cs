@@ -105,19 +105,21 @@ public class TableView : MonoBehaviour, ITableView
 /// <param name="playerIdUIDomain"></param>
 /// <param name="tehai"></param>
 /// <param name="tile"></param>
-    public void TsumoTile(int playerIdUIDomain, Tehai tehai, Tile tile)
+    public void TsumoTile(int playerIdUIDomain, List<Tile> tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
         {
             Debug.LogError($"TsumoTile: playerId必须在0-3之间，当前值: {playerIdUIDomain}");
             return;
         }
-
         // 为指定玩家添加摸牌
         if (playerTehaiViews[playerIdUIDomain] != null)
         {
-            playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, tehai + tile, true);
+            var th2 = tehai.ToList();
+        th2.Add(tile);
+            playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, th2, true);
             playerTehaiViews[playerIdUIDomain].ConformLast();
+
         }
     }
 
@@ -374,6 +376,7 @@ public class TableView : MonoBehaviour, ITableView
         {
             consumedKawa = kawaViews[consumedFrom];
             consumedSourceTile = consumedKawa?.PeekLastTile();
+            consumedKawa?.TakeLastTile();
             if (consumedSourceTile != null)
                 consumedCode = consumedSourceTile.GetCode();
         }
@@ -418,13 +421,32 @@ public class TableView : MonoBehaviour, ITableView
             }
             else
             {
-                foreach (var beginTile in handTileViews)
+                if (playerIdUIDomain == 0)
                 {
-                    if (beginTile.GetCode() == code && !beginByInd.Contains(beginTile))
+                    foreach (var beginTile in handTileViews)
                     {
-                        beginByInd.Add(beginTile);
-                        break;
+                        if (beginTile.GetCode() == code && !beginByInd.Contains(beginTile))
+                        {
+                            beginByInd.Add(beginTile);
+                            break;
+                        }
                     }
+                }
+                else
+                {
+                    var len = handTileViews.Count;
+                    int needed = tiles.Count;
+
+                    var randomIndices = Enumerable.Range(0, len + 1)
+                                .OrderBy(_ => Guid.NewGuid())   // 打乱顺序
+                                .Take(needed)
+                                .ToList();
+                    for (int a = 0; a < randomIndices.Count; ++a)
+                    {
+                        beginByInd.Add(handTileViews[a]);
+                        handTileViews[a].SetCode(tiles[a].ToString());
+                    }
+
                 }
             }
         }
@@ -995,7 +1017,7 @@ public class TableView : MonoBehaviour, ITableView
     }
 
 
-    public void SetTehai(int playerIdUIDomain, Tehai tehai)
+    public void SetTehaiOnTable(int playerIdUIDomain, List<Tile> tehai)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {
@@ -1010,12 +1032,11 @@ public class TableView : MonoBehaviour, ITableView
             return;
         }
 
-        Tehai finalTehai = tehai ?? new Tehai();
-        tehaiView.SetTehai(TehaiUIViewState.Normal, finalTehai, false);
+        tehaiView.SetTehai(TehaiUIViewState.Normal, tehai, false);
         tehaiView.ConformLast();
     }
 
-    public void DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi)
+    public void DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi, Tile actualTile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {
@@ -1066,6 +1087,14 @@ public class TableView : MonoBehaviour, ITableView
             Debug.LogWarning($"[TableView] 起始 TileView 缺少牌面编码，跳过牌河展示");
         }
 
+        if (actualTile != null && tileCode != actualTile.ToString())
+        {
+            tileCode = actualTile.ToString();
+            Debug.Log("THIS");
+        }
+        startTile.SetCode(tileCode);
+
+
         KawaView kawaView = (playerIdUIDomain >= 0 && playerIdUIDomain < kawaViews.Length) ? kawaViews[playerIdUIDomain] : null;
         TileView kawaTile = null;
         if (kawaView == null)
@@ -1084,6 +1113,7 @@ public class TableView : MonoBehaviour, ITableView
                 Debug.LogWarning($"[TableView] 牌河已满或返回空 TileView，无法播放动画");
             }
         }
+        kawaTile.SetCode(tileCode);
 
         void CompleteAnimation()
         {
@@ -1133,8 +1163,10 @@ public class TableView : MonoBehaviour, ITableView
         }
 
         Tehai tehaiWithTsumo = baseTehai + tile;
+        var l2 = baseTehai.GetTiles().ToList();
+        l2.Add(tile);
 
-        tehaiView.SetTehai(TehaiUIViewState.HasTsumo, tehaiWithTsumo, true);
+        tehaiView.SetTehai(TehaiUIViewState.HasTsumo, l2, true);
         tehaiView.ConformLast();
 
         var tileViews = tehaiView.GetTileViews();
@@ -1181,7 +1213,7 @@ public class TableView : MonoBehaviour, ITableView
         }
 
         Tehai finalTehai = tehai ?? new Tehai();
-        tehaiView.SetTehai(TehaiUIViewState.Normal, finalTehai, false);
+        tehaiView.SetTehai(TehaiUIViewState.Normal, finalTehai.GetTiles(), false);
         tehaiView.ConformLast();
 
         var tileViews = tehaiView.GetTileViews();
@@ -1240,7 +1272,7 @@ public class TableView : MonoBehaviour, ITableView
         bool hasTsumo = finalTehai.GetTiles().Count % 3 == 2;
         var targetState = hasTsumo ? TehaiUIViewState.HasTsumo : TehaiUIViewState.Normal;
 
-        tehaiView.SetTehai(targetState, finalTehai, hasTsumo);
+        tehaiView.SetTehai(targetState, finalTehai.GetTiles(), hasTsumo);
         tehaiView.ConformLast();
 
         var rotator = tehaiView.GetRotator();

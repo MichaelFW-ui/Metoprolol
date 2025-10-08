@@ -52,7 +52,7 @@ public class TestTableFuuroAnim : MonoBehaviour
         tableView.ClearMelds(selfSeat);
 
         var baseTehai = new Tehai(new TileStringEnumerator(baseTehaiString));
-        ((ITableView)tableView).SetTehai(selfSeat, baseTehai);
+        tableView.SetTehaiOnTable(selfSeat, baseTehai.GetTiles());
 
         selfTehaiView?.ConformLast();
 

@@ -45,7 +45,7 @@ public class TestTehaiLayDownAnim : MonoBehaviour
                     var tsumoTile = _current[_current.Count - 1];   // 简单用最后一张当摸牌
                     var withTsumo = baseTehai + tsumoTile;          // 3N+2
 
-                    tehaiView.SetTehai(TehaiUIViewState.HasTsumo, withTsumo, true);
+                    tehaiView.SetTehai(TehaiUIViewState.HasTsumo, withTsumo.GetTiles(), true);
                     tehaiView.ConformLast();
                     Debug.Log("[Step0] 摸牌 → SetTehai 3N+2");
                     step = 1;

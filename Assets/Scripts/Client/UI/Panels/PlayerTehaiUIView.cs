@@ -192,6 +192,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         }
 
         codes.Add(tsumoCode);
+        Debug.Log($"{string.Concat(codes)}");
         SetHand(codes, true);
     }
 

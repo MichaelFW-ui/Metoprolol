@@ -420,15 +420,26 @@ public class PlayerState
 
     public int GetRank(int[] scoresRel)
     {
-        int[] scoresAbs = new int[4];
-        Array.Copy(scoresRel, scoresAbs, 4);
-        Array.Copy(scoresAbs, playerId, scoresRel, 0, 4);
-        Rankings r = new Rankings(scoresAbs);
-        return r.rankByPlayer[playerId];
+        if (scoresRel == null || scoresRel.Length < 4)
+        {
+            throw new ArgumentException("scoresRel must contain at least four elements", nameof(scoresRel));
+        }
+
+        var scoresAbs = new int[4];
+        int len = Math.Min(4, scoresRel.Length);
+        for (int offset = 0; offset < len; offset++)
+        {
+            int absoluteIndex = (playerId + offset) % 4;
+            scoresAbs[absoluteIndex] = scoresRel[offset];
+        }
+
+        var rankings = new Rankings(scoresAbs);
+        return rankings.rankByPlayer[playerId];
     }
 
     public void StartKyoku(MjaiEvent e)
     {
+        Debug.Log("Enter StartKyoku");
         var ev = (StartKyokuEvent)e;
         var bakaze = ev.bakaze;
         var doraMarker = ev.dora_marker;
@@ -450,7 +461,9 @@ public class PlayerState
         Array.Fill(forbiddenTiles, false);
         Array.Fill(discardedTiles, false);
 
-        tehai = new Tehai(string.Join("", tehais[playerId]));
+        Debug.Log("StartKyoku 2");
+        // tehai = new Tehai(string.Join("", tehais[playerId]));
+        Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
         this.bakaze = new Tile(bakaze);
         this.honba = honba;
         this.kyotaku = kyotaku;
@@ -459,6 +472,7 @@ public class PlayerState
         this.kyoku = (byte)(kyoku - 1);
         this.yaku = new();
 
+        Debug.Log("StartKyoku 2");
         this.isAllLast = bakaze switch
         {
             "1z" => false,
@@ -474,6 +488,7 @@ public class PlayerState
         dorasSeen = 0;
         Array.Fill(akasInHand, false);
 
+        Debug.Log("StartKyoku 2");
         ankanCandidates.Clear();
         kakanCandidates.Clear();
         chankanChance = false;
@@ -491,6 +506,7 @@ public class PlayerState
         minkans.Clear();
         ankans.Clear();
 
+        Debug.Log("StartKyoku 2");
         kansOnBoard = 0;
         tehaiLenDiv3 = 4;
         hasNextShantenDiscard = false;
@@ -504,6 +520,7 @@ public class PlayerState
         foreach (var k in ankanOverview) k.Clear();
         intermediateKan.Clear();
         intermediateChiPon = null;
+        Debug.Log("StartKyoku 2");
 
         Array.Fill(riichiDeclared, false);
         Array.Fill(riichiAccepted, false);
@@ -512,17 +529,25 @@ public class PlayerState
         lastSelfTsumo = null;
         lastKawaTile = null;
 
+        Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
+        Debug.Log("StartKyoku 2");
         UpdateRank();
+        Debug.Log("StartKyoku 2");
         AddDoraIndicator(new Tile(doraMarker));
+        Debug.Log("StartKyoku 2");
 
         foreach (var t in tehais[playerId])
         {
             WitnessTile(t);
             MoveTile(t, TehaiChangeType.Tsumo);
         }
+        Debug.Log("StartKyoku 2");
 
+        Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
         UpdateShanten();
+        Debug.Log("StartKyoku 2");
         UpdateWaitsAndFuriten();
+        Debug.Log("StartKyoku 2");
         // PadKawaAtStart();
     }
 
@@ -531,18 +556,18 @@ public class PlayerState
         var ev = (TsumoEvent)e;
 
         byte actor = (byte)ev.Actor()!;
+        tilesLeft--;
+        if (actor != playerId)
+        {
+            return;
+        }
         Tile pai = ev.pai;
 
         if (tilesLeft <= 0)
         {
             throw new Exception("rule violation: attempt to tsumo from exhausted yama");
         }
-        tilesLeft--;
 
-        if (actor != playerId)
-        {
-            return;
-        }
 
         atTurn++;
         lastCans.canDiscard = true;
@@ -1177,7 +1202,7 @@ public class PlayerState
     public void UpdateShanten()
     {
         var shantenCalculator = new Shanten();
-        shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
+        shanten = shantenCalculator.CalculateShanten(tehai);
     } // end of UpdateShanten
 
     public void UpdateWaitsAndFuriten()
@@ -1299,7 +1324,7 @@ public class PlayerState
         var counts = tehai.To34Counts();
         for (int i = 0; i < counts.Length; i++)
         {
-            if (counts[i] > 0) kindCount++;
+            if (counts[i] > 0 && Tile.From34Index(i).IsYaokyuu()) kindCount++;
         }
         return kindCount;
     }

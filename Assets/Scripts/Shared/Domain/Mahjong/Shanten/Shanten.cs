@@ -25,6 +25,7 @@ public class Shanten
     public int CalculateShanten(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
     {
         var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
+        UnityEngine.Debug.Log($"total size {tiles34.Sum()}, {tehai.GetTiles().Count}");
         return CalculateShanten(tiles34, useChiitoitsu, useKokushi);
     }
 
@@ -127,7 +128,7 @@ public class Shanten
     public int CalculateShantenRegular(int[] tiles34)
     {
         int count = tiles34.Sum();
-        if (count > 14) throw new ArgumentException("Too many tiles");
+        if (count > 14) throw new ArgumentException($"Too many tiles {count}");
 
         Init(tiles34);
         RemoveCharacterTiles(count);

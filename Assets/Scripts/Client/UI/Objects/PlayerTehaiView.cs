@@ -39,7 +39,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         AnimationCurve.EaseInOut(0, 0, 1, 1);
 
     // 实际手牌长度（可能小于14张）
-    public int actualTileCount { get; private set; } = 14;
+    public int actualTileCount { get; private set; } = 13;
     private bool snapshotCaptured = false;
     private Vector3 initialFirstTileLocalPos;
     private Quaternion[] initialLocalRotations;
@@ -304,14 +304,13 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         state = TehaiUIViewState.AfterDahai;
     }
 
-    public void SetTehai(TehaiUIViewState curState, Tehai tehai, bool lastTsumo)
+    public void SetTehai(TehaiUIViewState curState, List<Tile> tehai, bool lastTsumo)
     {
         state = curState;
         if (lastTsumo)
         {
-            var tsumoHai = tehai.GetTiles()[tehai.GetTiles().Count - 1];
-            var restTehai = tehai - tsumoHai;
-            var lis = restTehai.GetTiles();
+            var tsumoHai = tehai[tehai.Count - 1];
+            var lis = tehai.GetRange(0, tehai.Count - 1);
             if (lis.Count % 3 != 1)
                 throw new Exception($"手牌长度必须为模3余1，当前长度：{lis.Count}");
 
@@ -323,10 +322,9 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         }
         else
         {
-            var lis = tehai.GetTiles();
-            for (int i = 0; i < lis.Count; ++i)
-                handTiles[i].SetCode(lis[i].ToString());
-            UpdateTileCount(lis.Count);
+            for (int i = 0; i < tehai.Count; ++i)
+                handTiles[i].SetCode(tehai[i].ToString());
+            UpdateTileCount(tehai.Count);
         }
     }
     /// <summary>

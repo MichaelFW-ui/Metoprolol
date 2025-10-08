@@ -19,7 +19,7 @@ public class Tile : IComparable<Tile>
     public Tile(string code)
     {
         if (code.Length != 2)
-            throw new ArgumentException("Invalid tile code");
+                throw new ArgumentException("Invalid tile code");
 
         var number = code[0] - '0';
         var type = code[1];
