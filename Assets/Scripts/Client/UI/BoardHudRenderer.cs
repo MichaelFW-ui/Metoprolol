@@ -104,6 +104,12 @@ public class BoardHudRenderer : MonoBehaviour
         ForceRender();
     }
 
+    public void DecreaseRemain()
+    {
+        if (txtRemain == null) return;
+        SetRemain(int.Parse(txtRemain.text) - 1);
+    }
+
     public void SetHonba(int honba)
     {
         if (txtHonba == null) return;
@@ -116,6 +122,11 @@ public class BoardHudRenderer : MonoBehaviour
         if (txtKyotaku == null) return;
         txtKyotaku.text = kyotaku.ToString();
         ForceRender();
+    }
+
+    public void IncreaseKyotaku()
+    {
+        SetKyotaku(int.Parse(txtKyotaku.text) + 1);
     }
 
     public void SetScores(int[] scores)
