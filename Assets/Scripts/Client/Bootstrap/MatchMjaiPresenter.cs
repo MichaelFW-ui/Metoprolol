@@ -293,8 +293,12 @@ public sealed class MatchMjaiPresenter
                 break;
             case ReachAcceptedEvent reachAccepted:
                 // 应该放一根立直棒。还没做
+
+                //总之先加上场供
+                boardHudView.IncreaseKyotaku();
                 break;
             case TsumoEvent tsumo:
+                boardHudView.DecreaseRemain();
                 if (playerState.atRinshan)
                 {
                     Table.YamaDrawOneTileFromRinnshan();
@@ -421,6 +425,7 @@ public sealed class MatchMjaiPresenter
                 Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
                 Table.BoardHud.SetScores(startKyoku.scores);
                 Table.BoardHud.SetEastAt(startKyoku.oya);
+                Table.BoardHud.SetRemain(70);
                 riichiContext.InRiichiState = false;
                 break;
             case EndKyokuEvent endKyoku:
