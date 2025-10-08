@@ -6,11 +6,11 @@ using UnityEngine;
 /// </summary>
 public interface ITableView
 {
-    void SetOya(int oyaUIDomain);
+    // void SetOya(int oyaUIDomain);
 
-    void SetDice(int dice);
+    // void SetDice(int dice);
 
-    void YamaDrawInitialTiles();
+    void YamaDrawInitialTiles(int dice);
 
     void YamaDrawOneTile();
 
@@ -42,4 +42,5 @@ public interface ITableView
 
     void PlayerTsumoAgari(int playerIdUIDomain, Tehai tehai, Tile tile);
     void PlayerRonAgari(int playerIdUIDomain, Tehai tehai);
+    void PlayerRyukyoku(int playerIdUIDomain, Tehai tehai, bool layForward);
 }
