@@ -22,18 +22,31 @@ public class Shanten
     private int number_isolated_tiles;
     private int min_shanten;
 
+/// <summary>
+/// 
+/// </summary>
+/// <param name="tehai">长度应该是3N+1</param>
+/// <param name="useChiitoitsu"></param>
+/// <param name="useKokushi"></param>
+/// <returns></returns>
     public int CalculateShanten(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
     {
         var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
-        UnityEngine.Debug.Log($"total size {tiles34.Sum()}, {tehai.GetTiles().Count}");
         return CalculateShanten(tiles34, useChiitoitsu, useKokushi);
     }
 
 
+/// <summary>
+/// 
+/// </summary>
+/// <param name="tehai">长度应该是3N+2</param>
+/// <param name="useChiitoitsu"></param>
+/// <param name="useKokushi"></param>
+/// <returns></returns>
     public List<int> CalculateShantenAll(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true) {
         var len = tehai.Count();
         if (len % 3 != 2) {
-            UnityEngine.Debug.Log("Fallback to 这里！看这里!");
+            UnityEngine.Debug.LogWarning("Fallback to 3N+1");
             return new List<int>() { CalculateShanten(tehai, useChiitoitsu, useKokushi) };
         }
         List<int> ret = new();

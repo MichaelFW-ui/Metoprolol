@@ -18,7 +18,9 @@ public sealed class ServerRoomCore : IServerRoomCore
     private readonly Dictionary<string, string> _playerToRoom = new();
     private int _nextRoomId = 1;
 
-    public void OnCollectionCompleted(CollectionsCompletedArgs args)
+    #region Room Call
+
+    public void OnPlayerActionCollectionCompleted(CollectionsCompletedArgs args)
     {
         var roomid = args.RoomId;
         var room = _roomsById[roomid];
@@ -37,6 +39,9 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
         room.UpdateCurSeq(reactions.Count);
     }
+    #endregion
+
+    #region Facade Call
 
     public void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId)
     {
@@ -103,7 +108,7 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
     }
 
-    public void HandlePlayerDisconnect(string playerId)
+    public void PlayerDisconnect(string playerId)
     {
         lock (_roomLock)
         {
@@ -135,7 +140,7 @@ public sealed class ServerRoomCore : IServerRoomCore
             var rid = idInt.ToString();
             var room = new GameRoom(idInt.ToString());
             room.SetState(GameRoomState.WaitingForPlayers);
-            room.Completed += OnCollectionCompleted;
+            room.Completed += OnPlayerActionCollectionCompleted;
             _roomsById[rid] = room;
 
             if (room.AddPlayer(ownerPlayerId))
@@ -257,10 +262,5 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
         return null;
     }
-
-    public bool ValidateAndApplyAction(string playerId, string actionJson, out List<string> generatedEvents)
-    {
-        generatedEvents = new List<string> { actionJson };
-        return true; // TODO: 替换为真实规则校验
-    }
+    #endregion
 }

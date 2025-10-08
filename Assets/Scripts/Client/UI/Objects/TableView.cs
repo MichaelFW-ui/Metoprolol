@@ -99,12 +99,12 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
 
-/// <summary>
-/// 要求是3N+1的tehai长度。
-/// </summary>
-/// <param name="playerIdUIDomain"></param>
-/// <param name="tehai"></param>
-/// <param name="tile"></param>
+    /// <summary>
+    /// 要求是3N+1的tehai长度。
+    /// </summary>
+    /// <param name="playerIdUIDomain"></param>
+    /// <param name="tehai"></param>
+    /// <param name="tile"></param>
     public void TsumoTile(int playerIdUIDomain, List<Tile> tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain > 3)
@@ -116,7 +116,7 @@ public class TableView : MonoBehaviour, ITableView
         if (playerTehaiViews[playerIdUIDomain] != null)
         {
             var th2 = tehai.ToList();
-        th2.Add(tile);
+            th2.Add(tile);
             playerTehaiViews[playerIdUIDomain].SetTehai(TehaiUIViewState.HasTsumo, th2, true);
             playerTehaiViews[playerIdUIDomain].ConformLast();
 
@@ -339,7 +339,7 @@ public class TableView : MonoBehaviour, ITableView
     /// </summary>
     /// <param name="playerIdUIDomain"></param>
     /// <param name="fuuroType"></param>
-    /// <param name="tiles"></param>
+    /// <param name="tiles">应当是不包含consumedFrom的手牌内容</param>
     /// <param name="consumedFrom"></param>
     private void FuuroTehai(int playerIdUIDomain, FuuroType fuuroType, List<Tile> tiles, int consumedFrom)
     {
@@ -415,13 +415,18 @@ public class TableView : MonoBehaviour, ITableView
                     break;
                 }
             }
-            if (i == tiles.Count)
+        }
+        if (playerIdUIDomain == 0)
+        {
+            for (int i = 0; i < tiles.Count + 1; ++i)
             {
-                beginByInd.Add(kawaViews[consumedFrom].PeekLastTile());
-            }
-            else
-            {
-                if (playerIdUIDomain == 0)
+                var code = strsToSearch[i];
+                if (i == tiles.Count)
+                {
+
+                    beginByInd.Add(consumedSourceTile);
+                }
+                else
                 {
                     foreach (var beginTile in handTileViews)
                     {
@@ -432,23 +437,23 @@ public class TableView : MonoBehaviour, ITableView
                         }
                     }
                 }
-                else
-                {
-                    var len = handTileViews.Count;
-                    int needed = tiles.Count;
-
-                    var randomIndices = Enumerable.Range(0, len + 1)
-                                .OrderBy(_ => Guid.NewGuid())   // 打乱顺序
-                                .Take(needed)
-                                .ToList();
-                    for (int a = 0; a < randomIndices.Count; ++a)
-                    {
-                        beginByInd.Add(handTileViews[a]);
-                        handTileViews[a].SetCode(tiles[a].ToString());
-                    }
-
-                }
             }
+        }
+        else
+        {
+            var len = handTileViews.Count;
+            int needed = tiles.Count;
+
+            var randomIndices = Enumerable.Range(0, len + 1)
+                        .OrderBy(_ => Guid.NewGuid())   // 打乱顺序
+                        .Take(needed)
+                        .ToList();
+            for (int a = 0; a < randomIndices.Count; ++a)
+            {
+                beginByInd.Add(handTileViews[a]);
+                handTileViews[a].SetCode(tiles[a].ToString());
+            }
+            beginByInd.Add(consumedSourceTile);
         }
 
         for (int i = 0; i < tiles.Count + 1; ++i)
