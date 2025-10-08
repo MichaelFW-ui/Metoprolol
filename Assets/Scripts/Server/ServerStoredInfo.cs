@@ -5,47 +5,15 @@ using System.IO.Compression;
 using Newtonsoft.Json;
 using System.Linq;
 using Networking.Protocol;
+using System.Text;
 
 public class ServerStoredInfo
 {
-    private const string GameRecordsPath = "game_records.json.gz"; // 游戏记录存储路径（压缩后的文件）
-
     private Dictionary<string, PlayerRecord> records = new(); // 玩家记录
-    private List<GameRecord> gameRecords = new(); // 牌谱记录
     public Dictionary<string, Dictionary<ToggleType, bool>> Toggles { get; } = new();
 
     public ServerStoredInfo()
     {
-        LoadData(); // 加载数据
-    }
-
-    // 加载玩家和游戏数据（从压缩文件中读取）
-    private void LoadData()
-    {
-        if (File.Exists(GameRecordsPath))
-        {
-            using (var fileStream = new FileStream(GameRecordsPath, FileMode.Open))
-            using (var gzipStream = new GZipStream(fileStream, CompressionMode.Decompress))
-            using (var reader = new StreamReader(gzipStream))
-            {
-                string jsonData = reader.ReadToEnd();
-                gameRecords = JsonConvert.DeserializeObject<List<GameRecord>>(jsonData);
-            }
-        }
-    }
-
-    // 保存游戏记录（压缩存储）
-    private void SaveGameData()
-    {
-        string jsonData = JsonConvert.SerializeObject(gameRecords, Formatting.Indented);
-
-        // 压缩保存到文件
-        using (var fileStream = new FileStream(GameRecordsPath, FileMode.Create))
-        using (var gzipStream = new GZipStream(fileStream, CompressionLevel.Optimal))
-        using (var writer = new StreamWriter(gzipStream))
-        {
-            writer.Write(jsonData);
-        }
     }
 
     // 注册玩家（保存到内存中的玩家记录）
@@ -97,10 +65,25 @@ public class ServerStoredInfo
     //     return true;
     // }
 
-    public void SaveGameRecord(GameRecord record)
+    public void SaveGameResult(StoredGameResult snapshot)
     {
-        gameRecords.Add(record);
-        SaveGameData();
+        if (snapshot == null) return;
+
+        var directory = Path.Combine("Logs", "GameResults");
+        Directory.CreateDirectory(directory);
+
+        var safeGameId = string.IsNullOrWhiteSpace(snapshot.GameId)
+            ? Guid.NewGuid().ToString("N")
+            : snapshot.GameId;
+
+        var fileName = $"{safeGameId}_{snapshot.FinishedAtUtc:yyyyMMddHHmmssfff}.json.gz";
+        var path = Path.Combine(directory, fileName);
+
+        var json = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
+        using var fileStream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        using var gzipStream = new GZipStream(fileStream, CompressionLevel.Optimal);
+        using var writer = new StreamWriter(gzipStream, Encoding.UTF8);
+        writer.Write(json);
     }
 
 }
@@ -115,5 +98,15 @@ public class PlayerRecord
     public string PasswordHash { get; set; }
 
     public List<string> playedGames { get; set; }
+}
+
+public sealed class StoredGameResult
+{
+    public string RoomId { get; set; }
+    public string GameId { get; set; }
+    public DateTime FinishedAtUtc { get; set; }
+    public Dictionary<string, int> PlayerIdToInGameId { get; set; }
+    public Dictionary<int, string> InGameIdToPlayerId { get; set; }
+    public GameResult Result { get; set; }
 }
 

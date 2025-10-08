@@ -316,32 +316,40 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
   - 实现IAuthService接口，包含网络调用方法和UI交互方法
   - 管理View绑定（BindView）、用户输入处理（OnInputChanged）、登录注册流程
   - 通过ClientNetworkFacade统一处理网络调用，避免直接API调用
-- `MatchMjaiPresenter.cs` - Mjai事件处理的核心Presenter，负责游戏事件与UI的同步
+- `MatchMjaiPresenter.cs` - Mjai事件处理的核心Presenter，负责游戏事件与UI的同步（1320行）
   - 接收MjaiBatchDto事件批次，解析并更新游戏状态和UI
   - 实现UI坐标转换，将服务器事件转换为当前玩家视角
   - 管理手牌视图、听牌提示、按钮面板等UI组件
   - 实现复杂的听牌分析和动作候选生成逻辑（Chi/Pon/Kan/Riichi/Tsumo/Ron）
-  - 当前状态：基础架构完成，具体事件处理待实现（HandleMjaiBatch为空）
+  - 完整实现所有Mjai事件处理，包括Tsumo、Dahai、Chi、Pon、Kan、Reach、Hora等
+  - 包含立直上下文管理、流局听牌上下文、手牌展示等复杂逻辑
 - `PlayerTehaiTenpaiPresenter.cs` - 听牌显示专用Presenter
   - 根据手牌Hover状态展示听牌列表和振听状态
   - 管理听牌信息的映射和显示逻辑
   - 支持立直模式下的手牌交互状态管理
+- `MatchHandPresenter.cs` - 手牌展示专用Presenter
+  - 负责手牌的显示、排序、动画等展示逻辑
+  - 与PlayerTehaiView协作管理手牌UI状态
 - `MatchCore.cs` / `LobbyCore.cs` - 客户端游戏状态管理核心
   - 统一管理对应模块的Presenter和View绑定
   - 提供服务接口实现，协调多个Presenter的工作
+  - MatchCore管理Mjai事件序号、玩家ID映射、动作分发等核心逻辑
 - View通过接口与Presenter交互，符合MVP模式设计原则
 
 **Model Components:**
-- `PlayerState.cs` - Core game state management with complex business logic (1346 lines)
+- `PlayerState.cs` - Core game state management with complex business logic (1539 lines)
   - Manages player hands, game state, action validation
   - Handles all mahjong rules and calculations
   - Event-driven state updates via `Update()` method
   - Action candidate computation and agari (winning) calculation
+  - 包含完整的麻将游戏逻辑：摸牌、打牌、吃碰杠、立直、和牌等
+  - 支持听牌分析、役种判定、点数计算等高级功能
 - `ActionCandidate.cs` - Available actions for players
 - `AgentContext.cs` - AI/Agent context data
-- Domain objects like `Tehai`, `Tile` - Data structures (part of Model)
-- Service interfaces like `IAuthService` and their implementations
+- Domain objects like `Tehai`, `Tile`, `Board` - Data structures (part of Model)
+- Service interfaces like `IAuthService`, `ILobbyService`, `IMatchService` and their implementations
 - Business logic, data management, and game rule enforcement
+- 服务器端：`ServerGameCore`, `ServerAuthCore`, `ServerRoomCore`提供对应的服务实现
 
 **Assembly Pattern:**
 - Presenters are independent classes (not MonoBehaviour)，除了`PlayerTehaiTenpaiPresenter`
@@ -349,6 +357,8 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
 - `ClientGameCore.cs` acts as entry point for MVP setup
 - 服务层架构：ClientGameCore创建并管理各个Core（AuthCore/LobbyCore/MatchCore）
 - 各Core负责管理对应的Presenter和View绑定，实现模块化设计
+- 接口驱动设计：通过IAuthService、ILobbyService、IMatchService接口实现解耦
+- 自动绑定机制：ClientGameCore在Awake中自动查找并绑定对应的UI视图组件
 
 ### Current Development Focus
 Based on git history and recent commits:
@@ -381,7 +391,16 @@ Based on git history and recent commits:
 
 ## Testing Strategy
 - Editor test tools available via `Tools/Mahjong/` menu
+  - 传输层联通测试：直接测试WebSocketTransport连接和消息收发
+  - 网络层联通测试：使用MockNetworkTransport验证Facade/Host/Router
+  - 网络层真实传输测试：创建真实客户端/服务器进行端到端测试
 - Test files in `Editor/Testers/` provide quick validation of core game logic
+  - `TileTestEditor.cs` - 牌系统测试
+  - `TehaiEditorTester.cs` - 手牌系统测试
+  - `ShantenEditorTest.cs` - 向听计算测试
+  - `AgariCalculatorTester.cs` - 和牌计算测试
+  - `AgariTableLoaderTester.cs` - 和牌表数据测试
+  - `PointsTransferRuleTester.cs` - 点数转移规则测试
 - No external test runner configuration - use Unity Test Framework
 
 ## Development Standards and Patterns
@@ -413,14 +432,18 @@ Based on git history and recent commits:
 - **MjaiSyncHandler**: 已实现，处理Mjai同步请求 (`RoutesDefs.InGame.MjaiSync`)
 - **ServerNetworkFacade.SendMjaiBatch**: 已实现，向指定玩家发送Mjai事件批次
 - **序列支持**: 支持事件序号机制，保证事件顺序性
+- **MatchMjaiPresenter**: 完整实现所有Mjai事件处理逻辑（1320行），包括Tsumo、Dahai、Chi、Pon、Kan、Reach、Hora、Ryukyoku等
+- **MatchCore**: 管理Mjai事件序号、玩家ID映射、动作分发等核心逻辑
 - **ServerGameCore**: 预留了Mjai相关接口，核心游戏逻辑待完善
 
 #### 已实现的Handler类型
-- **认证相关**: `LoginHandler`, `RegisterHandler` 
+- **认证相关**: `LoginHandler`, `RegisterHandler`
 - **房间管理**: `CreateRoomHandler`, `RoomJoinHandler`, `RoomLeaveHandler`
 - **游戏事件**: `MjaiActionHandler`, `MjaiSyncHandler`, `HeartbeatHandler`
-- **Toggle状态管理**: `ToggleHandlers.cs` 包含Li/Hu/Ming/Qie状态处理器
+- **Toggle状态管理**: `ToggleHandlers.cs` 包含Li/Hu/Ming/Qie状态处理器（Set/Get各8个处理器）
 - **事件处理**: `EventHandlers.cs` 包含Mjai和心跳事件处理器
+- **转发处理**: `ForwardHandlers.cs` 包含消息转发和同步处理器
+- 总计超过20个Handler完整实现网络消息处理
 
 #### Usage Patterns
 ```csharp
