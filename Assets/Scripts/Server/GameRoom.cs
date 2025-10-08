@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Networking.Protocol;
+using System.Security.Cryptography;
 
 public enum GameRoomState
 {
@@ -33,7 +34,9 @@ public class GameRoom
     private readonly bool[] seatOccupied = new bool[MaxSeats];
     private readonly Dictionary<string, int> playerSeats = new();
 
-    public bool[] canActs;
+    private bool[] canActs;
+
+    private bool kickoffPending;
 
 
 // CurSeq表示收到的上一个事件。该发送CurSeq+1的事件了
@@ -51,6 +54,7 @@ public class GameRoom
         ReadyPlayers = new HashSet<string>();
         State = GameRoomState.WaitingForPlayers;
         CurSeq = -1;
+        kickoffPending = false;
     }
 
     public void SetState(GameRoomState state)
@@ -144,6 +148,44 @@ public class GameRoom
         }
     }
 
+    private static readonly int[] DefaultInitialScores = { 25000, 25000, 25000, 25000 };
+    private const int DefaultGameLength = 8;
+
+    private static (ulong nonce, ulong key) GenerateSeed()
+    {
+        var buffer = new byte[16];
+        RandomNumberGenerator.Fill(buffer);
+        var nonce = BitConverter.ToUInt64(buffer, 0);
+        var key = BitConverter.ToUInt64(buffer, 8);
+        return (nonce, key);
+    }
+
+    /// <summary>
+    /// 当所有玩家准备就绪时调用，要求四名玩家先发送 NoneEvent(Seq=0) 以完成资源加载，再进入正式对局循环。
+    /// </summary>
+    public void KickOff()
+    {
+        var seed = GenerateSeed();
+        game = new Game
+        {
+            Length = DefaultGameLength,
+            Seed = seed,
+            Kyoku = 0,
+            Honba = 0,
+            Kyotaku = 0,
+            Scores = (int[])DefaultInitialScores.Clone(),
+            KyokuStarted = false,
+            Ended = false,
+            InRenchan = false
+        };
+
+        canActs = new bool[4] { true, true, true, true };
+        currentReactions.Clear();
+        CurSeq = -1;
+        kickoffPending = true;
+        SetState(GameRoomState.ReadyToStart);
+    }
+
     // ID转换方法
     public int GetInGameId(string playerId) => playerIdToInGameId.TryGetValue(playerId, out var gid) ? gid : -1;
     public string GetPlayerId(int inGameId) => inGameIdToPlayerId.TryGetValue(inGameId, out var pid) ? pid : null;
@@ -157,6 +199,11 @@ public class GameRoom
     public void UpdatePlayerAction(string playerId, MjaiEvent ev, long expectedSeq)
     {
         if (expectedSeq != CurSeq + 1)
+        {
+            return;
+        }
+
+        if (canActs == null || canActs.Length < 4)
         {
             return;
         }
@@ -195,10 +242,13 @@ public class GameRoom
         var actingReactions = new List<MjaiEvent>();
         for (int i = 0; i < 4; i++)
         {
-            if (canActs[i])
+            if (canActs == null || i >= canActs.Length || canActs[i])
             {
                 string pid = GetPlayerId(i);
-                actingReactions.Add(currentReactions[pid]);
+                if (!string.IsNullOrEmpty(pid) && currentReactions.TryGetValue(pid, out var reaction))
+                {
+                    actingReactions.Add(reaction);
+                }
             }
         }
 
@@ -206,6 +256,11 @@ public class GameRoom
         game.Commit(actingReactions.ToArray());
 
         currentReactions.Clear();
+        if (kickoffPending)
+        {
+            kickoffPending = false;
+            SetState(GameRoomState.InProgress);
+        }
         if (game.Ended)
         {
             FinishGame();
@@ -252,6 +307,16 @@ public class GameRoom
     public bool ValidateInputAction(string playerId, MjaiEvent ev, long expectedSeq) {
         if (expectedSeq != CurSeq + 1)
             return false;
+
+        if (kickoffPending)
+        {
+            return ev != null && ev.Type == MjaiEvent.EventTypes.None;
+        }
+
+        if (game?._boardState == null)
+        {
+            return false;
+        }
 
         return game._boardState.playerStates[GetInGameId(playerId)].ValidateReaction(ev);
 

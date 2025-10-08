@@ -151,23 +151,27 @@ public sealed class MockServerRoomCore : IServerRoomCore
         return new List<string>();
     }
 
-    public RoomStartInfo SetPlayerReady(string playerId, bool isReady)
+    public bool SetPlayerReady(string playerId, bool isReady)
     {
-        if (!playerToRoom.TryGetValue(playerId, out var roomId)) return null;
-        if (!rooms.TryGetValue(roomId, out var room)) return null;
+        if (!playerToRoom.TryGetValue(playerId, out var roomId)) return false;
+        if (!rooms.TryGetValue(roomId, out var room)) return false;
 
         if (isReady) room.Ready.Add(playerId); else room.Ready.Remove(playerId);
 
+        var facade = ServerNetworkFacade.Instance;
+        facade?.BroadcastRoomReady(roomId, playerId, isReady);
+
         if (room.Ready.Count == room.Seats.Count && room.Seats.Count > 0)
         {
-            return new RoomStartInfo
+            var startInfo = new RoomStartInfo
             {
                 RoomId = roomId,
                 GameId = $"game-{roomId}",
                 PlayerInGameIds = room.Seats.ToDictionary(kv => kv.Key, kv => kv.Value)
             };
+            facade?.BroadcastGameStarted(startInfo);
         }
 
-        return null;
+        return true;
     }
 }

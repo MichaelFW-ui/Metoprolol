@@ -353,21 +353,29 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
 ### Current Development Focus
 Based on git history and recent commits:
 - UI/UX improvements and refactoring
-  - Fuuro (meld) view components completion
-  - TableView main table view implementation
+  - Fuuro (meld) view components completion (AnKanView, MinKanView, PonView)
+  - TableView main table view implementation with 4-player management
   - TileFace orientation issue resolution
   - 听牌系统和立直按钮UI逻辑完成
+  - 动画系统完善：DahaiAnimController打牌动画、TehaiRotator手牌旋转
 - Multiplayer networking implementation (基础架构已完成)
-  - 网络层核心组件已实现：Transport、Router、Facade、Handlers
-  - Mjai事件处理框架已就绪，支持事件批次和同步机制
-  - 认证和房间管理系统已实现
+  - 网络层核心组件已实现：WebSocketTransport、MessageRouter、NetworkFacade、TransportHost
+  - Mjai事件处理框架已就绪，支持事件批次和同步机制，包含序号保证
+  - 认证和房间管理系统已实现，支持玩家加入/离开、准备状态管理
+  - Toggle状态管理系统已实现（Li/Hu/Ming/Qie四种状态）
+  - 心跳机制和断线处理框架完成
 - Game logic implementation (tiles, hands, scoring)
-  - PlayerState核心游戏逻辑已完整实现（1346行复杂业务逻辑）
-  - 听牌分析和动作候选生成算法完成
+  - PlayerState核心游戏逻辑已完整实现（1539行复杂业务逻辑）
+  - 听牌分析和动作候选生成算法完成，支持Chi/Pon/Kan/Riichi/Tsumo/Ron
+  - Agari和牌系统完成，包含点数计算和役种判定
+  - 点数转移系统完成，支持普通点数转移和债务点数转移
 - MVP架构系统完善
-  - MatchMjaiPresenter基础架构完成，事件处理逻辑待实现
+  - MatchMjaiPresenter已完整实现（1320行），负责Mjai事件处理和UI同步
   - PlayerTehaiTenpaiPresenter听牌显示系统完成
-  - 服务层Core架构（AuthCore/LobbyCore/MatchCore）已建立
+  - MatchHandPresenter手牌展示Presenter完成
+  - 服务层Core架构（AuthCore/LobbyCore/MatchCore）已建立并完整实现
+  - ClientGameCore统一管理客户端状态和Presenter绑定
+  - ServerGameCore统一管理服务端认证、房间和对局逻辑
 - Scene setup and prefabs
 - Table UI component architecture design (MVP pattern)
 

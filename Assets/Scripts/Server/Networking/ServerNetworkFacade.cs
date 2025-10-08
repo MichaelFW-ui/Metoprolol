@@ -36,6 +36,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
     public void BindServerCore(IServerGameCore core) => serverCore = core;
 
+    void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
     public void BindPlayer(ulong clientId, string playerId)
     {
         clientIdToPlayerId[clientId] = playerId;
@@ -177,21 +185,22 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
         bool requestedReady = req?.Ready ?? true;
 
-        var startInfo = serverCore.Room.SetPlayerReady(playerId, requestedReady);
-
-        BroadcastRoomReady(rid, playerId, requestedReady);
-
-        if (startInfo != null)
+        var readyApplied = serverCore.Room.SetPlayerReady(playerId, requestedReady);
+        if (!readyApplied)
         {
-            BroadcastGameStarted(startInfo);
+            return new RoomReadyResp
+            {
+                Ok = false,
+                Msg = "Set ready failed",
+                Ready = requestedReady
+            };
         }
 
         return new RoomReadyResp
         {
             Ok = true,
             Msg = "OK",
-            Ready = requestedReady,
-            Started = startInfo != null
+            Ready = requestedReady
         };
     }
     public RegisterResp Register(RegisterReq req)
@@ -253,8 +262,10 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     // ------------------------------------------------------------------
     // 内部辅助方法
     // ------------------------------------------------------------------
-    private void BroadcastRoomReady(string roomId, string playerId, bool ready)
+    public void BroadcastRoomReady(string roomId, string playerId, bool ready)
     {
+        if (serverCore?.Room == null) return;
+
         var members = serverCore.Room.GetRoomMembers(roomId);
         var clients = ResolveClientIds(members);
         if (clients.Count == 0) return;
@@ -269,9 +280,11 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomReady, JToken.FromObject(evt));
     }
 
-    private void BroadcastGameStarted(RoomStartInfo info)
+    public void BroadcastGameStarted(RoomStartInfo info)
     {
         if (info == null) return;
+
+        if (serverCore?.Room == null) return;
 
         var members = serverCore.Room.GetRoomMembers(info.RoomId);
         var clients = ResolveClientIds(members);
