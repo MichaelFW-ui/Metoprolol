@@ -228,6 +228,57 @@ public class AgariCalculator
         return waits;
     }
 
+    public static List<Tile> CalculateWaitsYakuNashiOK(Tehai tehai)
+    {
+        var waits = new List<Tile>();
+        var counts = tehai.To34Index();
+
+        for (int t = 0; t < 34; t++)
+        {
+            if (counts[t] == 4)
+            {
+                continue;
+            }
+
+            counts[t]++;
+            if (IsAgariShapeWithoutYaku(counts.Counts))
+            {
+                waits.Add(Tile.From34Index(t));
+            }
+            counts[t]--;
+        }
+
+        return waits;
+    }
+
+    private static bool IsAgariShapeWithoutYaku(int[] counts)
+    {
+        if (counts == null)
+        {
+            return false;
+        }
+
+        int total = 0;
+        for (int i = 0; i < counts.Length; i++)
+        {
+            total += counts[i];
+        }
+
+        if (total != 14)
+        {
+            return false;
+        }
+
+        if (Shanten.CalcKokushi(counts) == Shanten.AGARI_STATE)
+        {
+            return true;
+        }
+
+        var tehai = Tehai.From34Index(counts);
+        var (_, key) = GetTile14AndKey(tehai);
+        return AgariTableLoader.AgariTable.ContainsKey(key);
+    }
+
 
     public Agari SearchYakus()
     {
