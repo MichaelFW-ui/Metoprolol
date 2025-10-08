@@ -32,6 +32,8 @@ public sealed class MatchMjaiPresenter
 
     int lastClick = -1;
 
+    int lastTsumoPlayerUIDomain = 1;
+
     List<ButtonActionOption> lastOptions;
 
     private readonly MatchRiichiContext riichiContext;
@@ -219,7 +221,7 @@ public sealed class MatchMjaiPresenter
         var evui = TranslateToUISpace(ev);
         if (evui is RevealAllPlayerTehaiEvent revealAllUi)
         {
-            UpdateRyukyokuContext(revealAllUi);
+
         }
         riichiContext.ProcessUiEvent(evui);
         if (evui.Actor() == 0)
@@ -237,14 +239,14 @@ public sealed class MatchMjaiPresenter
                 var tsumogiri = dahai.tsumogiri;
                 var shouldriichi = riichiContext.GetShouldDiscardRiichiTile(dahai.actor);
                 if (dahai.actor == 0)
-                    ((ITableView)tableView).DahaiTehai(dahai.actor, lastClick, tsumogiri, shouldriichi);
+                    tableView.DahaiTehai(dahai.actor, lastClick, tsumogiri, shouldriichi);
                 else
                 {
                     var tileCount = tableView.GetPlayerTehaiView(dahai.actor).actualTileCount;
                     // 对手的手摸切是信息，但是手切哪一张不是信息。就随机化。
                     System.Random rng = new System.Random();
                     int unknownRandomized = rng.Next(0, tileCount);
-                    ((ITableView)tableView).DahaiTehai(dahai.actor, unknownRandomized, tsumogiri, shouldriichi);
+                    tableView.DahaiTehai(dahai.actor, unknownRandomized, tsumogiri, shouldriichi);
                 }
                 break;
             case ChiEvent chi:
@@ -279,17 +281,18 @@ public sealed class MatchMjaiPresenter
                     Tehai.ConstructDumpTehai(tableView.GetPlayerTehaiView(tsumo.actor).actualTileCount),
                     Tile.FromString("5z"));
                 }
+                lastTsumoPlayerUIDomain = tsumo.actor;
                 break;
             case HoraEvent hora:
-                    var tehai = new Tehai(hora.tehai);
-                    var target = new Tile(hora.winningTile);
+                var tehai = new Tehai(hora.tehai);
+                var target = new Tile(hora.winningTile);
                 if (hora.actor == hora.target)
                 {
-                    ((ITableView)tableView).PlayerTsumoAgari(hora.actor, tehai, target);
+                    tableView.PlayerTsumoAgari(hora.actor, tehai, target);
                 }
                 else
                 {
-                    ((ITableView)tableView).PlayerRonAgari(hora.actor, tehai);
+                    tableView.PlayerRonAgari(hora.actor, tehai);
                 }
                 break;
             case StartKyokuEvent startKyoku:
@@ -299,14 +302,15 @@ public sealed class MatchMjaiPresenter
                 tableView.SetTehai(0, new Tehai(startKyoku.tehais[0].Select(t => Tile.FromString(t))));
                 tableView.RevealDoraIndicator(0, startKyoku.dora_marker);
                 break;
-            case RevealAllPlayerTehaiEvent:
-                HandleRevealAllPlayerTehaiOnTable();
+            case RevealAllPlayerTehaiEvent reveal:
+                UpdateRyukyokuContext(reveal);
                 break;
             case EndKyokuEvent endKyoku:
                 tableView.ClearAllViews();
                 break;
             case RyukyokuEvent Ryukyoku:
-                HandleRyukyokuOnTable();
+                // HandleRevealAllPlayerTehaiOnTable();
+                HandleRyukyokuOnTable(Ryukyoku);
                 break;
         }
     }
@@ -330,12 +334,32 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case PonEvent pon:
+                if (pon.actor == 0)
+                {
+                    tehaiView.FuuroAt(new List<Tile>(pon.consumed.Select(t => Tile.FromString(t))));
+                    tehaiView.ConformLast();
+                }
                 break;
             case DaiminkanEvent daiminkan:
+                if (daiminkan.actor == 0)
+                {
+                    tehaiView.FuuroAt(new List<Tile>(daiminkan.consumed.Select(t => Tile.FromString(t))));
+                    tehaiView.ConformLast();
+                }
                 break;
             case KakanEvent kakan:
+                if (kakan.actor == 0)
+                {
+                    tehaiView.FuuroAt(new List<Tile> { Tile.FromString(kakan.pai) });
+                    tehaiView.ConformLast();
+                }
                 break;
             case AnkanEvent ankan:
+                if (ankan.actor == 0)
+                {
+                    tehaiView.FuuroAt(new List<Tile>(ankan.consumed.Select(t => Tile.FromString(t))));
+                    tehaiView.ConformLast();
+                }
                 break;
             case ReachEvent reach:
                 break;
@@ -347,8 +371,13 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case TsumoEvent tsumo:
+                if (tsumo.actor == 0)
+                {
+                    tehaiView.SetTsumoWithoutHand(tsumo.pai);
+                }
                 break;
             case HoraEvent hora:
+                Debug.LogWarning("暂时懒得实现·");
                 break;
             case StartKyokuEvent startKyoku:
                 ryukyokuContext.Reset();
@@ -367,6 +396,7 @@ public sealed class MatchMjaiPresenter
                 ryukyokuContext.Reset();
                 break;
             case RyukyokuEvent Ryukyoku:
+                Debug.LogWarning("流局界面还没做。忘了");
                 break;
         }
     }
@@ -665,57 +695,50 @@ public sealed class MatchMjaiPresenter
         }
     }
 
-    private void HandleRevealAllPlayerTehaiOnTable()
+    private void HandleRyukyokuOnTable(RyukyokuEvent Ryukyoku)
     {
         if (tableView == null)
         {
             return;
         }
-
-        for (int seat = 0; seat < 4; seat++)
+        switch (Ryukyoku.TypeReason)
         {
-            var baseTehai = ryukyokuContext.GetTehaiClone(seat);
-            if (baseTehai == null)
-            {
-                continue;
-            }
+            case RyukyokuEvent.RyukyokuType.ExhaustiveDraw:
+                for (int seat = 0; seat < 4; seat++)
+                {
+                    var baseTehai = ryukyokuContext.GetTehaiClone(seat);
+                    var tsumoTile = ryukyokuContext.GetTsumoTile(seat);
+                    var displayTehai = baseTehai;
+                    if (tsumoTile != null)
+                    {
+                        displayTehai = baseTehai + tsumoTile;
+                    }
+                    bool layForward = ryukyokuContext.ShouldLayForward(seat);
+                    tableView.PlayerRyukyoku(seat, displayTehai, layForward);
 
-            var tsumoTile = ryukyokuContext.GetTsumoTile(seat);
-            if (tsumoTile != null)
-            {
-                tableView.TsumoTile(seat, baseTehai, tsumoTile);
-            }
-            else
-            {
-                tableView.SetTehai(seat, baseTehai);
-            }
-        }
-    }
-
-    private void HandleRyukyokuOnTable()
-    {
-        if (tableView == null)
-        {
-            return;
-        }
-
-        for (int seat = 0; seat < 4; seat++)
-        {
-            var baseTehai = ryukyokuContext.GetTehaiClone(seat);
-            if (baseTehai == null)
-            {
-                continue;
-            }
-
-            var tsumoTile = ryukyokuContext.GetTsumoTile(seat);
-            var displayTehai = baseTehai;
-            if (tsumoTile != null)
-            {
-                displayTehai = baseTehai + tsumoTile;
-            }
-
-            bool layForward = ryukyokuContext.ShouldLayForward(seat);
-            ((ITableView)tableView).PlayerRyukyoku(seat, displayTehai, layForward);
+                }
+                break;
+            case RyukyokuEvent.RyukyokuType.NineTerminals:
+                {
+                    var baseTehai = ryukyokuContext.GetTehaiClone(lastTsumoPlayerUIDomain);
+                    var tsumoTile = ryukyokuContext.GetTsumoTile(lastTsumoPlayerUIDomain);
+                    var displayTehai = baseTehai + tsumoTile;
+                    tableView.PlayerRyukyoku(lastTsumoPlayerUIDomain, displayTehai, true);
+                    break;
+                }
+            default:
+                for (int seat = 0; seat < 4; seat++)
+                {
+                    var baseTehai = ryukyokuContext.GetTehaiClone(seat);
+                    var tsumoTile = ryukyokuContext.GetTsumoTile(seat);
+                    var displayTehai = baseTehai;
+                    if (tsumoTile != null)
+                    {
+                        displayTehai = baseTehai + tsumoTile;
+                    }
+                    tableView.PlayerRyukyoku(seat, displayTehai, false);
+                }
+                break;
         }
     }
 

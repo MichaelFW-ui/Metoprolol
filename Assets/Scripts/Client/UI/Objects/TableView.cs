@@ -1015,7 +1015,7 @@ public class TableView : MonoBehaviour, ITableView
         tehaiView.ConformLast();
     }
 
-    void ITableView.DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi)
+    public void DahaiTehai(int playerIdUIDomain, int idx, bool tsumoGiri, bool riichi)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {
@@ -1107,7 +1107,7 @@ public class TableView : MonoBehaviour, ITableView
         }
     }
 
-    void ITableView.PlayerTsumoAgari(int playerIdUIDomain, Tehai tehai, Tile tile)
+    public void PlayerTsumoAgari(int playerIdUIDomain, Tehai tehai, Tile tile)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {
@@ -1165,7 +1165,7 @@ public class TableView : MonoBehaviour, ITableView
         agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerTsumoAgari(playerIdUIDomain, rotator, tsumoIndex));
     }
 
-    void ITableView.PlayerRonAgari(int playerIdUIDomain, Tehai tehai)
+    public void PlayerRonAgari(int playerIdUIDomain, Tehai tehai)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {
@@ -1219,7 +1219,7 @@ public class TableView : MonoBehaviour, ITableView
         agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRonAgari(playerIdUIDomain, rotator, 0, endIndex));
     }
 
-    void ITableView.PlayerRyukyoku(int playerIdUIDomain, Tehai tehai, bool layForward)
+    public void PlayerRyukyoku(int playerIdUIDomain, Tehai tehai, bool layForward)
     {
         if (playerIdUIDomain < 0 || playerIdUIDomain >= playerTehaiViews.Length)
         {

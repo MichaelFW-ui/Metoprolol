@@ -16,7 +16,7 @@ public class RyukyokuEvent : MjaiEvent
     public int[] deltas { get; private set; }            // Score adjustments for each player
     public RyukyokuType TypeReason; // Type of draw (reason)
 
-    public RyukyokuEvent(RyukyokuType reason = RyukyokuType.None, int[]? deltas = null)
+    public RyukyokuEvent(RyukyokuType reason = RyukyokuType.None, int[] deltas = null)
     {
         Type = MjaiEvent.EventTypes.Ryukyoku;
         TypeReason = reason;
