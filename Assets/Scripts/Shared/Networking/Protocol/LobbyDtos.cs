@@ -114,7 +114,6 @@ namespace Networking.Protocol
         public bool Ok { get; set; }
         public string Msg { get; set; }
         public bool Ready { get; set; }
-        public bool Started { get; set; }
     }
 
     // ------------------------------------------------------------------

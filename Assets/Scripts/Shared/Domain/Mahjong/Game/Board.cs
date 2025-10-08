@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Security.Cryptography;
 
 /// <summary>
 /// 表示麻将对局的状态，包括分数、配牌、牌山等信息。
@@ -41,7 +42,7 @@ public class Board
         seedInput[16] = kyoku;
         seedInput[17] = honba;
 
-        byte[] hash = Sha3_256(seedInput); // 你需要自行实现或引入 SHA3 函数
+        byte[] hash = Sha256(seedInput); // TODO: 可替换为真正的 SHA3 实现
         System.Random rng = new System.Random(BitConverter.ToInt32(hash, 0));
 
         List<Tile> deck = TileUtils.CreateFullDeck(); // 包含136张牌的完整牌组
@@ -74,9 +75,9 @@ public class Board
         return state;
     }
 
-    private byte[] Sha3_256(byte[] input)
+    private byte[] Sha256(byte[] input)
     {
-        // 推荐使用 NuGet 包：SHA3.Net 或 BouncyCastle
-        throw new NotImplementedException("需要引入 SHA3 实现");
+        using var sha = SHA256.Create();
+        return sha.ComputeHash(input);
     }
 }

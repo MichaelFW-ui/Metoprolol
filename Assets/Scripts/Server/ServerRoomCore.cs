@@ -231,36 +231,61 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
     }
 
-    public RoomStartInfo SetPlayerReady(string playerId, bool isReady)
+    public bool SetPlayerReady(string playerId, bool isReady)
     {
+        RoomStartInfo startInfo = null;
+        string roomId = null;
+        bool readyApplied = false;
+
         lock (_roomLock)
         {
-            if (_playerToRoom.TryGetValue(playerId, out var rid) && _roomsById.TryGetValue(rid, out var room))
+            if (!_playerToRoom.TryGetValue(playerId, out var rid) || !_roomsById.TryGetValue(rid, out var room))
             {
-                if (!room.SetPlayerReady(playerId, isReady))
-                    return null;
+                return false;
+            }
 
-                if (room.IsFull() && room.GetReadyPlayers().Count == 4)
+            if (!room.SetPlayerReady(playerId, isReady))
+            {
+                return false;
+            }
+
+            readyApplied = true;
+            roomId = rid;
+
+            if (room.IsFull() && room.GetReadyPlayers().Count == 4)
+            {
+                room.AssignInGameIds();
+                room.KickOff();
+
+                var mapping = new Dictionary<string, int>();
+                foreach (var pid in room.Players)
                 {
-                    room.AssignInGameIds();
-                    room.SetState(GameRoomState.InProgress);
-
-                    var mapping = new Dictionary<string, int>();
-                    foreach (var pid in room.Players)
-                    {
-                        mapping[pid] = room.GetInGameId(pid);
-                    }
-
-                    return new RoomStartInfo
-                    {
-                        RoomId = rid,
-                        GameId = room.GameId,
-                        PlayerInGameIds = mapping
-                    };
+                    mapping[pid] = room.GetInGameId(pid);
                 }
+
+                startInfo = new RoomStartInfo
+                {
+                    RoomId = rid,
+                    GameId = room.GameId,
+                    PlayerInGameIds = mapping
+                };
             }
         }
-        return null;
+
+        if (!readyApplied || string.IsNullOrEmpty(roomId))
+        {
+            return false;
+        }
+
+        var facade = ServerNetworkFacade.Instance;
+        facade?.BroadcastRoomReady(roomId, playerId, isReady);
+
+        if (startInfo != null)
+        {
+            facade?.BroadcastGameStarted(startInfo);
+        }
+
+        return true;
     }
     #endregion
 }
