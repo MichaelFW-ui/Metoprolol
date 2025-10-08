@@ -115,7 +115,7 @@ public sealed class TestTableAnkanKakan : MonoBehaviour
         upperKawaView?.ClearAll();
 
         lastDrawCode = null;
-        table.SetTehai(selfSeat, BuildTehaiFromCodes(handCodes));
+        table.SetTehaiOnTable(selfSeat, BuildTehaiFromCodes(handCodes).GetTiles());
         selfTehaiView?.ConformLast();
     }
 
@@ -143,7 +143,7 @@ public sealed class TestTableAnkanKakan : MonoBehaviour
         if (handCodes.Count == 0)
             return;
 
-        ((ITableView)tableView).DahaiTehai(selfSeat, index, false, false);
+        ((ITableView)tableView).DahaiTehai(selfSeat, index, false, false, null);
         handCodes.RemoveAt(index);
     }
 
@@ -153,7 +153,7 @@ public sealed class TestTableAnkanKakan : MonoBehaviour
             return;
 
         var tehai = BuildTehaiFromCodes(handCodes);
-        tableView.TsumoTile(selfSeat, tehai, new Tile(code));
+        tableView.TsumoTile(selfSeat, tehai.GetTiles(), new Tile(code));
         handCodes.Add(code);
         lastDrawCode = code;
     }
@@ -201,7 +201,7 @@ public sealed class TestTableAnkanKakan : MonoBehaviour
         if (index < 0)
             index = 0;
 
-        ((ITableView)tableView).DahaiTehai(selfSeat, index, false, false);
+        ((ITableView)tableView).DahaiTehai(selfSeat, index, false, false, null);
         handCodes.RemoveAt(index);
         lastDrawCode = null;
     }

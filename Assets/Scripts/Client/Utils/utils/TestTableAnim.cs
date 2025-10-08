@@ -83,7 +83,7 @@ public class TestTableAnim : MonoBehaviour
             return;
         }
 
-        ((ITableView)tableView).DahaiTehai(playerId, idx, true, false);
+        ((ITableView)tableView).DahaiTehai(playerId, idx, true, false, Tile.FromString(targetCode));
     }
 
     private void TestDahaiRiichi()
@@ -99,7 +99,7 @@ public class TestTableAnim : MonoBehaviour
             return;
         }
 
-        ((ITableView)tableView).DahaiTehai(playerId, idx, true, true);
+        ((ITableView)tableView).DahaiTehai(playerId, idx, true, true, Tile.FromString(targetCode));
     }
 
     private void TestTsumoAgari()
@@ -128,7 +128,7 @@ public class TestTableAnim : MonoBehaviour
         ResetToInitialHand();
         var baseTehai = new Tehai(baseTehaiString);
         var tsumoTile = new Tile(tsumoTileCode);
-        tableView.TsumoTile(playerId, baseTehai, tsumoTile);
+        tableView.TsumoTile(playerId, baseTehai.GetTiles(), tsumoTile);
     }
 
     private int FindActiveTileIndex(string code)
@@ -169,7 +169,7 @@ public class TestTableAnim : MonoBehaviour
 
         var baseTehai = new Tehai(baseTehaiString);
         playerTehaiView.ResetAll();
-        tableView.SetTehai(playerId, baseTehai);
+        tableView.SetTehaiOnTable(playerId, baseTehai.GetTiles());
 
         playerTehaiView.ConformLast();
     }

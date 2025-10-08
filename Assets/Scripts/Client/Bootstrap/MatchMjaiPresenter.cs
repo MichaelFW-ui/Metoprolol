@@ -18,6 +18,8 @@ public sealed class MatchMjaiPresenter
     private readonly ClientGameStatus status;
     private readonly PlayerState playerState;
 
+    private static readonly System.Random RandomInstance = new System.Random();
+
     private PlayerTehaiUIView tehaiView;
     private PlayerTehaiTenpaiPresenter tenpaiPresenter;
     private TenpaiListView tenpaiListView;
@@ -31,6 +33,8 @@ public sealed class MatchMjaiPresenter
     private IReadOnlyDictionary<string, int> mapping;
 
     int lastClick = -1;
+
+    Tile lastTsumo;
 
     int lastTsumoPlayerUIDomain = 1;
 
@@ -88,7 +92,7 @@ public sealed class MatchMjaiPresenter
 
         if (events == null)
         {
-            return;
+            throw new InvalidOperationException("没有收到正确的events - 事件批次处理失败");
         }
 
         foreach (var mjaiEvent in events)
@@ -244,10 +248,6 @@ public sealed class MatchMjaiPresenter
     private void HandleMjaiEventUI(MjaiEvent ev)
     {
         var evui = TranslateToUISpace(ev);
-        if (evui is RevealAllPlayerTehaiEvent revealAllUi)
-        {
-
-        }
         riichiContext.ProcessUiEvent(evui);
         HandleMjaiUIOnUI(evui);
         HandleMjaiUIOnTable(evui);
@@ -261,14 +261,16 @@ public sealed class MatchMjaiPresenter
                 var tsumogiri = dahai.tsumogiri;
                 var shouldriichi = riichiContext.GetShouldDiscardRiichiTile(dahai.actor);
                 if (dahai.actor == 0)
-                    tableView.DahaiTehai(dahai.actor, lastClick, tsumogiri, shouldriichi);
+                {
+                    // tableView.SetTehai(dahai.actor, playerState.tehai - lastTsumo);
+                    tableView.DahaiTehai(dahai.actor, lastClick, tsumogiri, shouldriichi, Tile.FromString(dahai.pai));
+                }
                 else
                 {
                     var tileCount = tableView.GetPlayerTehaiView(dahai.actor).actualTileCount;
                     // 对手的手摸切是信息，但是手切哪一张不是信息。就随机化。
-                    System.Random rng = new System.Random();
-                    int unknownRandomized = rng.Next(0, tileCount);
-                    tableView.DahaiTehai(dahai.actor, unknownRandomized, tsumogiri, shouldriichi);
+                    int unknownRandomized = RandomInstance.Next(0, tileCount);
+                    tableView.DahaiTehai(dahai.actor, unknownRandomized, tsumogiri, shouldriichi, Tile.FromString(dahai.pai));
                 }
                 break;
             case ChiEvent chi:
@@ -293,14 +295,22 @@ public sealed class MatchMjaiPresenter
                 // 应该放一根立直棒。还没做
                 break;
             case TsumoEvent tsumo:
+                if (playerState.atRinshan)
+                {
+                    Table.YamaDrawOneTileFromRinnshan();
+                }
+                else
+                {
+                    Table.YamaDrawOneTile();
+                }
                 if (tsumo.actor == 0)
                 {
-                    tableView.TsumoTile(tsumo.actor, playerState.tehai - Tile.FromString(tsumo.pai), Tile.FromString(tsumo.pai));
+                    tableView.TsumoTile(tsumo.actor, (playerState.tehai - Tile.FromString(tsumo.pai)).GetTiles(), Tile.FromString(tsumo.pai));
                 }
                 else
                 {
                     tableView.TsumoTile(tsumo.actor,
-                    Tehai.ConstructDumpTehai(tableView.GetPlayerTehaiView(tsumo.actor).actualTileCount),
+                    Tehai.ConstructDumpTehai(tableView.GetPlayerTehaiView(tsumo.actor).actualTileCount).GetTiles(),
                     Tile.FromString("5z"));
                 }
                 lastTsumoPlayerUIDomain = tsumo.actor;
@@ -318,10 +328,9 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case StartKyokuEvent startKyoku:
-                System.Random rand = new System.Random();
-                int dice = rand.Next(2, 13);
+                int dice = RandomInstance.Next(2, 13);
                 tableView.YamaDrawInitialTiles(dice);
-                tableView.SetTehai(0, new Tehai(startKyoku.tehais[0].Select(t => Tile.FromString(t))));
+                tableView.SetTehaiOnTable(0, new Tehai(startKyoku.tehais[0].Select(t => Tile.FromString(t))).GetTiles());
                 tableView.RevealDoraIndicator(0, startKyoku.dora_marker);
                 break;
             case RevealAllPlayerTehaiEvent reveal:
@@ -395,6 +404,7 @@ public sealed class MatchMjaiPresenter
             case TsumoEvent tsumo:
                 if (tsumo.actor == 0)
                 {
+                    lastTsumo = Tile.FromString(tsumo.pai);
                     tehaiView.SetTsumoWithoutHand(tsumo.pai);
                 }
                 break;
@@ -405,7 +415,7 @@ public sealed class MatchMjaiPresenter
                 ryukyokuContext.Reset();
                 tehaiView.InitialHandWithDrawAnim(startKyoku.tehais[0]);
                 // TODO设置一大堆UI。
-                Table.RevealDoraIndicator(0, Tile.FromString(startKyoku.dora_marker));
+                // Table.RevealDoraIndicator(0, Tile.FromString(startKyoku.dora_marker));
                 Table.BoardHud.SetRound(startKyoku.kyoku);
                 Table.BoardHud.SetHonba(startKyoku.honba);
                 Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
@@ -435,6 +445,7 @@ public sealed class MatchMjaiPresenter
             return;
         }
 
+        Debug.Log($"{lastCans}");
         var options = new List<ButtonActionOption>();
         var handOptions = handPresenter.BuildHandOptions(lastCans);
         if (handOptions != null && handOptions.Count > 0)
@@ -1199,6 +1210,7 @@ public sealed class MatchMjaiPresenter
         HandleMjaiEventUI(ev);
         if (riichiContext.TryConsumePendingDahai(d => sendAction?.Invoke(d)))
         {
+            // 预期行为。不更新UI。
             return;
         }
         var lastCans = playerState.lastCans;
@@ -1210,6 +1222,10 @@ public sealed class MatchMjaiPresenter
                 // 这里决定是否自动打出手牌。
                 HandleOptionsAfterRiichi();
             }
+        }
+        else
+        {
+            buttonPanelLayout.SetActions(new List<ButtonActionOption>());
         }
     }
 
