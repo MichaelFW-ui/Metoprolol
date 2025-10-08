@@ -229,6 +229,10 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         });
     }
 
+    // ------------------------------------------------------------------
+    // 入站：来自客户端的请求
+    // ------------------------------------------------------------------
+
     public void SetToggle(ulong clientId, ToggleType type, bool on)
     {
         if (clientIdToPlayerId.TryGetValue(clientId, out var pid))
@@ -367,7 +371,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         if (clientIdToPlayerId.TryGetValue(clientId, out var playerId))
         {
             RemovePlayer(playerId);
-            serverCore.Room.HandlePlayerDisconnect(playerId);
+            serverCore.Room.PlayerDisconnect(playerId);
             BroadcastPlayerStatus(new PlayerStatusDto { PlayerId = playerId, Online = false });
         }
     }

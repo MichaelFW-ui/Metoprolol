@@ -10,13 +10,13 @@ public sealed class RoomStartInfo
 
 public interface IServerRoomCore
 {
-    void OnCollectionCompleted(CollectionsCompletedArgs args);
+    void OnPlayerActionCollectionCompleted(CollectionsCompletedArgs args);
     void DistributeGameReactions(string roomId, List<MjaiEvent> reactions);
     void OnMjaiAction(string playerId, MjaiEvent mjaiEvent, long expectedSeq, string roomId);
     MjaiBatchDto SyncMjai(string playerId, MjaiSyncReq req);
     void OnSyncTimerReceived(string playerId, float timerLeft);
     void OnHeartbeatReceived(string playerId, long timestamp);
-    void HandlePlayerDisconnect(string playerId);
+    void PlayerDisconnect(string playerId);
     string CreateRoom(string ownerPlayerId);
     bool JoinRoom(string playerId, string roomId);
     void LeaveRoom(string playerId);
@@ -26,5 +26,4 @@ public interface IServerRoomCore
     int GetSeatInRoom(string playerId, string roomId);
     List<string> GetReadyPlayers(string roomId);
     RoomStartInfo SetPlayerReady(string playerId, bool isReady);
-    bool ValidateAndApplyAction(string playerId, string actionJson, out List<string> generatedEvents);
 }

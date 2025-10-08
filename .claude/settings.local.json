@@ -3,7 +3,8 @@
     "allow": [
       "mcp__playwright__browser_click",
       "mcp__playwright__browser_close",
-      "Bash(git diff:*)"
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
     ],
     "deny": [],
     "ask": []

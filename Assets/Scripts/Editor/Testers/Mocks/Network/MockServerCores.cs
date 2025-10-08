@@ -54,7 +54,7 @@ public sealed class MockServerRoomCore : IServerRoomCore
     private readonly Dictionary<string, string> playerToRoom = new();
     private int nextRoomId = 1;
 
-    public void OnCollectionCompleted(CollectionsCompletedArgs args) { }
+    public void OnPlayerActionCollectionCompleted(CollectionsCompletedArgs args) { }
 
     public void DistributeGameReactions(string roomId, List<MjaiEvent> reactions) { }
 
@@ -75,7 +75,7 @@ public sealed class MockServerRoomCore : IServerRoomCore
 
     public void OnHeartbeatReceived(string playerId, long timestamp) { }
 
-    public void HandlePlayerDisconnect(string playerId)
+    public void PlayerDisconnect(string playerId)
     {
         LeaveRoom(playerId);
     }
@@ -169,11 +169,5 @@ public sealed class MockServerRoomCore : IServerRoomCore
         }
 
         return null;
-    }
-
-    public bool ValidateAndApplyAction(string playerId, string actionJson, out List<string> generatedEvents)
-    {
-        generatedEvents = new List<string>();
-        return true;
     }
 }
