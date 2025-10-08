@@ -35,6 +35,7 @@ public sealed class MatchMjaiPresenter
     int lastTsumoPlayerUIDomain = 1;
 
     List<ButtonActionOption> lastOptions;
+    private MjaiEvent pendingActionEvent;
 
     private readonly MatchRiichiContext riichiContext;
     private readonly MatchHandPresenter handPresenter;
@@ -115,14 +116,28 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case ButtonType.Skip:
-                if (riichiContext.InRiichiState)
-                {
-                    SimulateTsumogiri();
-                }
+                HandleSkipAction();
                 break;
-
+            case ButtonType.Chi:
+                HandleChiAction(payload);
+                break;
+            case ButtonType.Pon:
+                HandlePonAction(payload);
+                break;
+            case ButtonType.Kan:
+                HandleKanAction(payload);
+                break;
+            case ButtonType.Ron:
+                HandleRonAction();
+                break;
+            case ButtonType.Tsumo:
+                HandleTsumoAction();
+                break;
+            case ButtonType.Ryukyoku:
+                HandleRyukyokuAction();
+                break;
             default:
-                Debug.Log($"[MatchMjaiPresenter] 按钮 {type} 尚未实现具体逻辑。");
+                Debug.LogWarning($"[MatchMjaiPresenter] 按钮 {type} 尚未实现具体逻辑。");
                 break;
         }
     }
@@ -211,6 +226,16 @@ public sealed class MatchMjaiPresenter
                     }
                     startKyoku.scores = rotatedScores;
                 }
+                if (startKyoku.tehais != null && startKyoku.tehais.Count > 0)
+                {
+                    var rotatedTehais = Enumerable.Repeat<List<string>>(null, 4).ToArray();
+                    for (int seat = 0; seat < startKyoku.tehais.Count && seat < 4; seat++)
+                    {
+                        var uiSeat = Rotate((byte)seat);
+                        rotatedTehais[uiSeat] = startKyoku.tehais[seat]?.ToList() ?? new List<string>();
+                    }
+                    startKyoku.tehais = rotatedTehais.Select(list => list ?? new List<string>()).ToList();
+                }
                 break;
         }
 
@@ -224,10 +249,7 @@ public sealed class MatchMjaiPresenter
 
         }
         riichiContext.ProcessUiEvent(evui);
-        if (evui.Actor() == 0)
-        {
-            HandleMjaiUIOnUI(evui);
-        }
+        HandleMjaiUIOnUI(evui);
         HandleMjaiUIOnTable(evui);
     }
 
@@ -491,7 +513,7 @@ public sealed class MatchMjaiPresenter
 
         if (lastCans.CanKan)
         {
-            if (ev is DahaiEvent dev)
+            if (ev is DahaiEvent dev && lastCans.canDaiminkan)
             {
                 // Daiminkan Only
                 var tile = new Tile((dev).pai);
@@ -531,42 +553,49 @@ public sealed class MatchMjaiPresenter
                 // 注意手牌数量，TsumoEvent结算之后，手牌中含有这张牌的。
                 // 我刚发现playerstate里面有ankan/kakan candidates。写都写了就这样吧。而且我这个兼容多种宝牌配置。
 
-                // Kakan
-                var tile = new Tile(tev.pai);
-                foreach (var pon in playerState.pons)
+                if (lastCans.canKakan)
                 {
-                    if (pon.CalledTile.Deaka() == tile.Deaka())
+                    // Kakan
+                    var tile = new Tile(tev.pai);
+                    foreach (var pon in playerState.pons)
                     {
-                        // DeepCopy not needed since Tile is readonly.
-                        List<Tile> tiles = new List<Tile> { tile };
-                        foreach (var t in pon.Tiles)
+                        if (pon.CalledTile.Deaka() == tile.Deaka())
                         {
-                            tiles.Add(t);
+                            // DeepCopy not needed since Tile is readonly.
+                            List<Tile> tiles = new List<Tile> { tile };
+                            foreach (var t in pon.Tiles)
+                            {
+                                tiles.Add(t);
+                            }
+                            var option = new ButtonActionOption
+                            {
+                                type = ButtonType.Kan,
+                                candidateTiles = new List<List<Tile>> { tiles }
+                            };
+                            options.Add(option);
                         }
+                    }
+                }
+
+                if (lastCans.canAnkan)
+                {
+                    // Ankan
+                    var counts = playerState.tehai.To34Counts();
+                    var indices = counts.Select((value, index) => new { value, index })
+                                .Where(x => x.value >= 4).Select(x => x.index).ToArray();
+                    foreach (var ind in indices)
+                    {
+                        var code = Tile.From34Index(ind).ToString();
                         var option = new ButtonActionOption
                         {
                             type = ButtonType.Kan,
-                            candidateTiles = new List<List<Tile>> { tiles }
+                            candidateTiles = new List<List<Tile>> { playerState.tehai.GetCertainTileListIncludingAka(code) }
                         };
                         options.Add(option);
                     }
                 }
-
-                // Ankan
-                var counts = playerState.tehai.To34Counts();
-                var indices = counts.Select((value, index) => new { value, index })
-                            .Where(x => x.value >= 4).Select(x => x.index).ToArray();
-                foreach (var ind in indices)
-                {
-                    var code = Tile.From34Index(ind).ToString();
-                    var option = new ButtonActionOption
-                    {
-                        type = ButtonType.Kan,
-                        candidateTiles = new List<List<Tile>> { playerState.tehai.GetCertainTileListIncludingAka(code) }
-                    };
-                    options.Add(option);
-                }
             }
+
         }
         if (lastCans.canRiichi)
         {
@@ -618,6 +647,7 @@ public sealed class MatchMjaiPresenter
         }
 
         lastOptions = options;
+        pendingActionEvent = options.Count > 0 ? ev : null;
         buttonPanelLayout.SetActions(options);
     }
 
@@ -673,6 +703,410 @@ public sealed class MatchMjaiPresenter
         {
             SimulateTsumogiri();
         }
+    }
+
+    private void HandleSkipAction()
+    {
+        if (riichiContext.InRiichiState)
+        {
+            SimulateTsumogiri();
+            return;
+        }
+
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 当前没有待处理的响应，忽略 Skip。");
+            return;
+        }
+
+        DispatchAction(new NoneEvent());
+    }
+
+    private void HandleChiAction(Tile[] tiles)
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 吃牌操作缺少上下文事件。");
+            return;
+        }
+
+        var (consumed, _) = ExtractHandTiles(tiles, 2);
+        if (consumed.Count != 2)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 吃牌缺少可用手牌。");
+            return;
+        }
+
+        var paiTile = playerState.lastKawaTile;
+        if (paiTile == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 吃牌缺少牌河信息。");
+            return;
+        }
+
+        var chiEvent = new ChiEvent
+        {
+            actor = playerState.playerId,
+            target = playerState.lastCans.targetActor,
+            pai = paiTile.ToString(),
+            consumed = consumed
+        };
+        DispatchAction(chiEvent);
+    }
+
+    private void HandlePonAction(Tile[] tiles)
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 碰牌操作缺少上下文事件。");
+            return;
+        }
+
+        var (consumed, _) = ExtractHandTiles(tiles, 2);
+        if (consumed.Count != 2)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 碰牌缺少可用手牌。");
+            return;
+        }
+
+        var paiTile = playerState.lastKawaTile;
+        if (paiTile == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 碰牌缺少牌河信息。");
+            return;
+        }
+
+        var ponEvent = new PonEvent
+        {
+            actor = playerState.playerId,
+            target = playerState.lastCans.targetActor,
+            pai = paiTile.ToString(),
+            consumed = consumed
+        };
+        DispatchAction(ponEvent);
+    }
+
+    private void HandleKanAction(Tile[] tiles)
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 杠操作缺少上下文事件。");
+            return;
+        }
+
+        if (tiles == null || tiles.Length == 0)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 杠操作缺少候选牌。");
+            return;
+        }
+
+        var candidateCodes = tiles.Where(t => t != null).Select(t => t.ToString()).ToList();
+
+        if (pendingActionEvent is DahaiEvent && playerState.lastCans.canDaiminkan)
+        {
+            if (TryBuildDaiminkanEvent(tiles, out var daiminkan))
+            {
+                DispatchAction(daiminkan);
+                return;
+            }
+        }
+        else if (pendingActionEvent is TsumoEvent)
+        {
+            if (playerState.lastCans.canKakan && TryBuildKakanEvent(candidateCodes, out var kakan))
+            {
+                DispatchAction(kakan);
+                return;
+            }
+
+            if (playerState.lastCans.canAnkan && TryBuildAnkanEvent(candidateCodes, out var ankan))
+            {
+                DispatchAction(ankan);
+                return;
+            }
+        }
+
+        Debug.LogWarning("[MatchMjaiPresenter] 未识别的杠操作。");
+    }
+
+    private bool TryBuildDaiminkanEvent(Tile[] candidateTiles, out DaiminkanEvent ev)
+    {
+        ev = null;
+        var (consumed, _) = ExtractHandTiles(candidateTiles, 3);
+        if (consumed.Count != 3)
+        {
+            return false;
+        }
+
+        var paiTile = playerState.lastKawaTile;
+        if (paiTile == null)
+        {
+            return false;
+        }
+
+        ev = new DaiminkanEvent
+        {
+            actor = playerState.playerId,
+            target = playerState.lastCans.targetActor,
+            pai = paiTile.ToString(),
+            consumed = consumed
+        };
+        return true;
+    }
+
+    private bool TryBuildKakanEvent(List<string> candidateCodes, out KakanEvent ev)
+    {
+        ev = null;
+        if (!TryFindPonMatch(candidateCodes, out var ponCodes))
+        {
+            return false;
+        }
+
+        string paiCode = DetermineKakanPai(candidateCodes, ponCodes);
+        if (string.IsNullOrEmpty(paiCode))
+        {
+            return false;
+        }
+
+        ev = new KakanEvent
+        {
+            actor = playerState.playerId,
+            pai = paiCode,
+            consumed = ponCodes
+        };
+        return true;
+    }
+
+    private bool TryBuildAnkanEvent(List<string> candidateCodes, out AnkanEvent ev)
+    {
+        ev = null;
+        if (candidateCodes == null || candidateCodes.Count != 4)
+        {
+            return false;
+        }
+
+        var handCounts = BuildHandCounts();
+        var consumed = new List<string>();
+        foreach (var code in candidateCodes)
+        {
+            if (!handCounts.TryGetValue(code, out var remain) || remain <= 0)
+            {
+                return false;
+            }
+            handCounts[code] = remain - 1;
+            consumed.Add(code);
+        }
+
+        ev = new AnkanEvent
+        {
+            actor = playerState.playerId,
+            consumed = consumed
+        };
+        return true;
+    }
+
+    private void HandleRonAction()
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 荣和操作缺少上下文事件。");
+            return;
+        }
+
+        var hora = new HoraEvent
+        {
+            actor = playerState.playerId,
+            target = playerState.lastCans.targetActor,
+            winningTile = playerState.lastKawaTile?.ToString()
+        };
+        DispatchAction(hora);
+    }
+
+    private void HandleTsumoAction()
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 自摸操作缺少上下文事件。");
+            return;
+        }
+
+        var hora = new HoraEvent
+        {
+            actor = playerState.playerId,
+            target = playerState.playerId,
+            winningTile = playerState.lastSelfTsumo?.ToString()
+        };
+        DispatchAction(hora);
+    }
+
+    private void HandleRyukyokuAction()
+    {
+        if (pendingActionEvent == null)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 流局宣告缺少上下文事件。");
+            return;
+        }
+
+        if (!playerState.lastCans.canRyukyoku)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 当前无法宣告流局九种九牌。");
+            return;
+        }
+
+        DispatchAction(new RyukyokuEvent(RyukyokuEvent.RyukyokuType.NineTerminals));
+    }
+
+    private (List<string> consumed, int inHandCount) ExtractHandTiles(Tile[] tiles, int required)
+    {
+        var consumed = new List<string>();
+        if (tiles == null || tiles.Length == 0 || required <= 0)
+        {
+            return (consumed, 0);
+        }
+
+        var counts = BuildHandCounts();
+        int inHand = 0;
+
+        foreach (var tile in tiles)
+        {
+            if (tile == null)
+            {
+                continue;
+            }
+
+            var code = tile.ToString();
+            if (counts.TryGetValue(code, out var remain) && remain > 0)
+            {
+                inHand++;
+                if (consumed.Count < required)
+                {
+                    consumed.Add(code);
+                }
+                counts[code] = remain - 1;
+            }
+        }
+
+        return (consumed, inHand);
+    }
+
+    private Dictionary<string, int> BuildHandCounts()
+    {
+        var counts = new Dictionary<string, int>();
+        if (playerState?.tehai == null)
+        {
+            return counts;
+        }
+
+        foreach (var tile in playerState.tehai.GetTiles())
+        {
+            var code = tile.ToString();
+            if (counts.TryGetValue(code, out var value))
+            {
+                counts[code] = value + 1;
+            }
+            else
+            {
+                counts[code] = 1;
+            }
+        }
+
+        return counts;
+    }
+
+    private void DispatchAction(MjaiEvent action)
+    {
+        if (action == null)
+        {
+            return;
+        }
+
+        sendAction?.Invoke(action);
+        pendingActionEvent = null;
+    }
+
+    private bool TryFindPonMatch(List<string> candidateCodes, out List<string> ponCodes)
+    {
+        ponCodes = null;
+        if (candidateCodes == null || candidateCodes.Count == 0 || playerState?.pons == null)
+        {
+            return false;
+        }
+
+        foreach (var pon in playerState.pons)
+        {
+            var codes = pon.Tiles.Select(t => t.ToString()).ToList();
+            if (IsMultisetSubset(candidateCodes, codes))
+            {
+                ponCodes = codes;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string DetermineKakanPai(List<string> candidateCodes, List<string> ponCodes)
+    {
+        var remaining = BuildCountMap(candidateCodes);
+        foreach (var code in ponCodes)
+        {
+            if (!remaining.TryGetValue(code, out var count) || count <= 0)
+            {
+                return playerState.lastSelfTsumo?.ToString();
+            }
+            remaining[code] = count - 1;
+        }
+
+        foreach (var kv in remaining)
+        {
+            if (kv.Value > 0)
+            {
+                return kv.Key;
+            }
+        }
+
+        return playerState.lastSelfTsumo?.ToString();
+    }
+
+    private bool IsMultisetSubset(IReadOnlyList<string> source, IReadOnlyList<string> subset)
+    {
+        var counts = BuildCountMap(source);
+        foreach (var code in subset)
+        {
+            if (!counts.TryGetValue(code, out var value) || value <= 0)
+            {
+                return false;
+            }
+            counts[code] = value - 1;
+        }
+        return true;
+    }
+
+    private Dictionary<string, int> BuildCountMap(IEnumerable<string> codes)
+    {
+        var map = new Dictionary<string, int>();
+        if (codes == null)
+        {
+            return map;
+        }
+
+        foreach (var code in codes)
+        {
+            if (string.IsNullOrEmpty(code))
+            {
+                continue;
+            }
+
+            if (map.TryGetValue(code, out var value))
+            {
+                map[code] = value + 1;
+            }
+            else
+            {
+                map[code] = 1;
+            }
+        }
+
+        return map;
     }
 
     private void UpdateRyukyokuContext(RevealAllPlayerTehaiEvent reveal)

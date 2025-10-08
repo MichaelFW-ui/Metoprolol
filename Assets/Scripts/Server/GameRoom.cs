@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Networking.Protocol;
 
 public enum GameRoomState
 {
@@ -212,17 +215,25 @@ public class GameRoom
 
     public List<List<MjaiEvent>> EventsFilter(List<MjaiEvent> mjais)
     {
-        // TODO
-        // 应当保证不会有别人的配牌和摸牌被所有人广播
         var result = new List<List<MjaiEvent>> { new(), new(), new(), new() };
+        if (mjais == null || mjais.Count == 0)
+        {
+            return result;
+        }
+
         foreach (var mjai in mjais)
         {
-            for (int i = 0; i < 4; ++i)
+            var json = JsonConvert.SerializeObject(mjai);
+            for (int seat = 0; seat < 4; seat++)
             {
-                // TODO在这里Filter
-                result[i].Add(mjai);
+                var filtered = FilterEventForSeat(json, seat);
+                if (filtered != null)
+                {
+                    result[seat].Add(filtered);
+                }
             }
         }
+
         return result;
     }
 
@@ -244,5 +255,67 @@ public class GameRoom
 
         return game._boardState.playerStates[GetInGameId(playerId)].ValidateReaction(ev);
 
+    }
+
+    private MjaiEvent FilterEventForSeat(string json, int seat)
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            return null;
+        }
+
+        var obj = JObject.Parse(json);
+        var type = obj["type"]?.ToString();
+
+        switch (type)
+        {
+            case MjaiEvent.EventTypes.StartKyoku:
+                FilterStartKyokuForSeat(obj, seat);
+                break;
+            case MjaiEvent.EventTypes.Tsumo:
+                FilterTsumoForSeat(obj, seat);
+                break;
+        }
+
+        return MjaiEvent.Parse(obj.ToString(Formatting.None));
+    }
+
+    private void FilterStartKyokuForSeat(JObject obj, int seat)
+    {
+        if (obj["tehais"] is not JArray tehais)
+        {
+            return;
+        }
+
+        for (int index = 0; index < tehais.Count; index++)
+        {
+            if (index == seat)
+            {
+                continue;
+            }
+
+            tehais[index] = new JArray();
+        }
+    }
+
+    private void FilterTsumoForSeat(JObject obj, int seat)
+    {
+        var actorToken = obj["actor"];
+        if (actorToken == null)
+        {
+            return;
+        }
+
+        int actor = actorToken.Type switch
+        {
+            JTokenType.Integer => actorToken.Value<int>(),
+            JTokenType.String when int.TryParse(actorToken.Value<string>(), out var parsed) => parsed,
+            _ => -1
+        };
+
+        if (actor != seat)
+        {
+            obj["pai"] = JValue.CreateNull();
+        }
     }
 }
