@@ -24,6 +24,8 @@ public struct CollectionsCompletedArgs
 public class GameRoom
 {
     private Game game;
+    private readonly ServerStoredInfo storedInfo;
+    public Game CurrentGame => game;
     public string RoomId { get; private set; }  // 房间唯一标识符
     public string GameId { get; set; }       // 游戏实例ID (预留UUID支持)
     public HashSet<string> Players { get; private set; }
@@ -46,9 +48,10 @@ public class GameRoom
 
 
 
-    public GameRoom(string roomId)
+    public GameRoom(string roomId, ServerStoredInfo storedInfo)
     {
         RoomId = roomId;
+        this.storedInfo = storedInfo;
         GameId = string.Empty; // 初始为空，游戏开始时分配
         Players = new HashSet<string>();
         ReadyPlayers = new HashSet<string>();
@@ -224,10 +227,15 @@ public class GameRoom
         bool allActed = true;
         for (int i = 0; i < 4; i++)
         {
-            if (canActs[i] && !currentReactions.ContainsKey(GetPlayerId(i)))
+            bool shouldAwait = canActs != null && i < canActs.Length && canActs[i];
+            if (shouldAwait)
             {
-                allActed = false;
-                break;
+                var pid = GetPlayerId(i);
+                if (string.IsNullOrEmpty(pid) || !currentReactions.ContainsKey(pid))
+                {
+                    allActed = false;
+                    break;
+                }
             }
         }
 
@@ -300,8 +308,30 @@ public class GameRoom
 
     private void FinishGame()
     {
-        // TODO
         State = GameRoomState.Finished;
+        if (game == null) return;
+
+        var result = game.EndGame();
+        if (result == null) return;
+
+        var playerIds = new string[4];
+        for (int i = 0; i < playerIds.Length; i++)
+        {
+            playerIds[i] = inGameIdToPlayerId.TryGetValue(i, out var pid) ? pid : string.Empty;
+        }
+        result.PlayerIds = playerIds;
+
+        var snapshot = new StoredGameResult
+        {
+            RoomId = RoomId,
+            GameId = GameId,
+            FinishedAtUtc = DateTime.UtcNow,
+            PlayerIdToInGameId = new Dictionary<string, int>(playerIdToInGameId),
+            InGameIdToPlayerId = new Dictionary<int, string>(inGameIdToPlayerId),
+            Result = result
+        };
+
+        storedInfo?.SaveGameResult(snapshot);
     }
 
     public bool ValidateInputAction(string playerId, MjaiEvent ev, long expectedSeq) {

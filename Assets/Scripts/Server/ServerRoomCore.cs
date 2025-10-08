@@ -138,7 +138,7 @@ public sealed class ServerRoomCore : IServerRoomCore
         {
             var idInt = _nextRoomId++;
             var rid = idInt.ToString();
-            var room = new GameRoom(idInt.ToString());
+            var room = new GameRoom(idInt.ToString(), storedInfo);
             room.SetState(GameRoomState.WaitingForPlayers);
             room.Completed += OnPlayerActionCollectionCompleted;
             _roomsById[rid] = room;
@@ -252,7 +252,8 @@ public sealed class ServerRoomCore : IServerRoomCore
             readyApplied = true;
             roomId = rid;
 
-            if (room.IsFull() && room.GetReadyPlayers().Count == 4)
+            if (room.IsFull() && room.GetReadyPlayers().Count == 4 &&
+                (room.State == GameRoomState.WaitingForPlayers || room.State == GameRoomState.Finished))
             {
                 room.AssignInGameIds();
                 room.KickOff();

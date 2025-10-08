@@ -3,12 +3,27 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine.Animations;
 
+public readonly struct KyokuFairnessProof
+{
+    public KyokuFairnessProof(string deckSaltMd5, string saltMd5)
+    {
+        DeckSaltMd5 = deckSaltMd5;
+        SaltMd5 = saltMd5;
+    }
+
+    public string DeckSaltMd5 { get; }
+    public string SaltMd5 { get; }
+}
+
 public class GameResult
 {
-    public string[] Names;
+    public string[] PlayerIds;
     public int[] Scores;
     public (ulong, ulong) Seed;
     public List<List<MjaiEvent>> GameLog;
+    public ulong SeedNonce;
+    public ulong SeedKey;
+    public List<KyokuFairnessProof> FairnessProofs;
 }
 
 public class Game
@@ -20,6 +35,7 @@ public class Game
     public int Kyotaku;
     public int[] Scores;
     public List<List<MjaiEvent>> GameLog = new List<List<MjaiEvent>>();
+    public List<KyokuFairnessProof> FairnessProofLog = new List<KyokuFairnessProof>();
     public bool KyokuStarted;
     public bool Ended;
     public bool InRenchan;
@@ -47,7 +63,8 @@ public class Game
             }
 
             var nextBoard = new Board((byte)Kyoku, (byte)Honba, (byte)Kyotaku, Scores);
-            nextBoard.InitFromSeed(Seed.Item1, Seed.Item2);
+            var proof = nextBoard.InitFromSeed(Seed.Item1, Seed.Item2);
+            FairnessProofLog.Add(new KyokuFairnessProof(proof.DeckSaltMd5, proof.SaltMd5));
             _boardState = nextBoard.IntoState();
             KyokuStarted = true;
         }
@@ -131,13 +148,16 @@ public class Game
                 Scores[minScoreIndex] += Kyotaku * 1000;
             }
 
-            return new GameResult
-            {
-                Names = new string[4],
-                Scores = Scores,
-                Seed = Seed,
-                GameLog = GameLog
-            };
+        return new GameResult
+        {
+            PlayerIds = new string[4],
+            Scores = Scores,
+            Seed = Seed,
+            GameLog = GameLog,
+            SeedNonce = Seed.Item1,
+            SeedKey = Seed.Item2,
+            FairnessProofs = new List<KyokuFairnessProof>(FairnessProofLog)
+        };
     }
     public void Commit(MjaiEvent[] reactions)
     {
