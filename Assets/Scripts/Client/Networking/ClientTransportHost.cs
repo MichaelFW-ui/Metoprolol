@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -113,3 +114,4 @@ public class ClientTransportHost : MonoBehaviour
         catch { }
     }
 }
+#endif

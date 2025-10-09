@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -391,3 +392,4 @@ public class ButtonPanelLayout : MonoBehaviour
         Debug.Log($"[ButtonPanelLayout] 对齐 {go.name} → {anchor.name} (父级：{rt.parent?.name ?? "null"})");
     }
 }
+#endif

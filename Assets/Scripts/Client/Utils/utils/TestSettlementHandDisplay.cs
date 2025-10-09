@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
@@ -124,3 +125,4 @@ public class TestSettlementResultsUI : MonoBehaviour
             sequential);
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -131,3 +132,4 @@ public class SettlementHandDisplay : MonoBehaviour
             LayoutRebuilder.ForceRebuildLayoutImmediate(layout.GetComponent<RectTransform>());
     }
 }
+#endif

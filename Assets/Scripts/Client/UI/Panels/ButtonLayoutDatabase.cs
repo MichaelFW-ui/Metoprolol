@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,3 +21,4 @@ public class ButtonLayoutDatabase : ScriptableObject
 {
     public List<ButtonLayoutPreset> presets = new();
 }
+#endif

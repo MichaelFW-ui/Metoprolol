@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,3 +23,4 @@ public interface IMatchService
     /// <summary>掷骰请求。</summary>
     Task<(bool ok, string err)> DiceRequest(CancellationToken ct = default);
 }
+#endif

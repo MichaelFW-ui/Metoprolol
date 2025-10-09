@@ -354,6 +354,7 @@ public class BoardState
                 return false;
             }
 
+            // 这个时候Tsumoactor已经指向了下一个玩家。如果canWRiichi，就还没走完第一巡
             if (this.playerStates[this.tsumoActor].canWRiichi)
             {
                 if (this.fourWindTile != null)
@@ -367,6 +368,7 @@ public class BoardState
                     return false;
                 }
             }
+            // 反之，走完了。检查是否四风连大。
             else if (this.fourWindTile != null)
             {
                 if (this.fourWindTile.Equals(pai))
