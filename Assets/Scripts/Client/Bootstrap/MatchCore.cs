@@ -128,7 +128,7 @@ public sealed class MatchCore : IMatchService
         };
 
         facade.SendMjaiAction(req);
-        seqExpecting++;
+        // 应该在接收的时候更新seqExpecting。服务器发送的才是真正的Mjai。客户端发送的勉强算是Action，不算数。
     }
 
 
