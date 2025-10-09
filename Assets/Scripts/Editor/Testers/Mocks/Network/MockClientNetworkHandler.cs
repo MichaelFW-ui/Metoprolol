@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -133,3 +134,4 @@ public sealed class MockMatchService : IMatchService
     public (string roomId, string gameId, Dictionary<string, int> mapping)? LastGameStarted { get; private set; }
     public (ButtonType type, Tile[] tiles)? LastButtonAction { get; private set; }
 }
+#endif

@@ -142,10 +142,10 @@ public class Game
     {
         if (Kyotaku > 0)
             {
-                int minScoreIndex = Scores.Select((s, i) => (s, i))
+                int topPlayerIndex = Scores.Select((s, i) => (s, i))
                     .OrderByDescending(x => x.s)
                     .First().i;
-                Scores[minScoreIndex] += Kyotaku * 1000;
+                Scores[topPlayerIndex] += Kyotaku * 1000;
             }
 
         return new GameResult

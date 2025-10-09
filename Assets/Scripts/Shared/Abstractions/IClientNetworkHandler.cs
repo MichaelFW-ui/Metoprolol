@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using Networking.Protocol;
 
@@ -14,3 +15,5 @@ public interface IClientNetworkHandler
     void OnGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerInGameIds);
     void OnTransportDisconnected();
 }
+
+#endif

@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -128,3 +129,4 @@ public sealed class ClientGameStartedHandler : IMessageHandler
     }
 }
 
+#endif

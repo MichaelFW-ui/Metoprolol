@@ -32,35 +32,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Language Preference
 
-**When communicating with users, prefer using Chinese (中文)** for all conversations, explanations, and documentation unless specifically requested otherwise in English.
+**与用户交流时，除非特别要求使用英语，否则优先使用中文（中文）**进行所有对话、解释和文档编写。
 
-- Use Chinese when communicating with users
-- Code comments and documentation should also be in Chinese
-- Technical terms can remain in English with explanations in Chinese
-- If users explicitly request English, follow their requirements
+- 与用户交流时使用中文
+- 代码注释和文档也应使用中文
+- 技术术语可以保留英文，但需提供中文解释
+- 如果用户明确要求英语，则遵循其要求
 
 ## Project Overview
 
-This is a Unity 6000.0.48f1 project implementing a Japanese Mahjong (Riichi Mahjong) game. The project follows a client-server architecture with MVP pattern implementation and uses a custom WebSocket-based networking layer.
+这是一个Unity 6000.0.48f1项目，实现了日本麻将（Riichi Mahjong）游戏。项目采用客户端-服务器架构，MVP模式实现，使用自定义的基于WebSocket的网络层。
 
 ## Development Environment
 
-- **Unity Version**: 6000.0.48f1
-- **Language**: C#
-- **Build Target**: Windows (currently)
-- **Networking**: Custom WebSocket-based networking layer with Request/Event message patterns
-- **UI Framework**: Unity UGUI
-- **Pipeline**: Universal Render Pipeline (URP)
+- **Unity版本**: 6000.0.48f1
+- **开发语言**: C#
+- **构建目标**: Windows (当前)
+- **网络架构**: 自定义WebSocket网络层，支持Request/Event消息模式
+- **UI框架**: Unity UGUI
+- **渲染管线**: Universal Render Pipeline (URP)
 
 ## Key Packages and Dependencies
 
-From `Packages/manifest.json`:
-- `com.unity.netcode.gameobjects`: 2.4.3 (Available but not used - custom WebSocket implementation used instead)
-- `com.unity.inputsystem`: 1.14.0 (Modern input handling)
+根据 `Packages/manifest.json`:
+- `com.unity.netcode.gameobjects`: 2.4.3 (可用但未使用 - 使用自定义WebSocket实现)
+- `com.unity.inputsystem`: 1.14.0 (现代输入处理)
 - `com.unity.render-pipelines.universal`: 17.0.4 (URP)
-- `com.unity.test-framework`: 1.5.1 (Unit testing)
-- `com.unity.ai.navigation`: 2.0.7 (NavMesh for pathfinding)
-- `com.unity.cinemachine`: 3.1.4 (Camera system)
+- `com.unity.test-framework`: 1.5.1 (单元测试)
+- `com.unity.ai.navigation`: 2.0.7 (导航网格寻路)
+- `com.unity.cinemachine`: 3.1.4 (相机系统)
 
 ## Architecture Overview
 
@@ -68,198 +68,262 @@ From `Packages/manifest.json`:
 
 ```
 Assets/Scripts/
-├── Client/                 # Client-side code
-│   ├── Bootstrap/         # Client initialization and game state
-│   │   ├── AuthCore.cs           # Authentication service and presenter (merged)
-│   │   ├── ClientGameStatus.cs  # Game state management
-│   │   └── DontDestroy.cs       # Persistent object management
-│   ├── UI/               # User interface components
-│   │   ├── Objects/      # UI objects (PlayerTehaiView, TileView, TableView, etc.)
-│   │   │   ├── Interfaces/ # UI interface definitions
-│   │   │   │   ├── IPlayerTehaiView.cs  # Player hand view interface
-│   │   │   │   ├── ITableView.cs         # Table view interface
-│   │   │   │   ├── IKawaView.cs          # Discard area view interface
-│   │   │   │   ├── IYamaView.cs          # Wall view interface
-│   │   │   │   └── IMeldStripLayout3D.cs # Meld layout interface
-│   │   │   ├── FuuroView/ # Meld view components
-│   │   │   │   ├── AnKanView.cs     # Concealed kan view
-│   │   │   │   ├── MinKanView.cs    # Melded kan view
-│   │   │   │   └── PonView.cs       # Pon meld view
-│   │   │   ├── PlayerTehaiView.cs   # Main player hand display (MVP View)
-│   │   │   ├── TileView.cs          # Individual tile component
-│   │   │   ├── TableView.cs          # Main table view managing all UI
-│   │   │   ├── KawaView.cs          # Discard tile area
-│   │   │   ├── YamaView.cs          # Wall (draw pile) view
-│   │   │   ├── TileFace.cs          # Tile face orientation management
-│   │   │   ├── TileAtlasDB.cs       # Tile sprite database
-│   │   │   ├── WorldMeasureUtil.cs  # World space measurement utilities
-│   │   │   ├── MeldView3D.cs        # 3D meld view base
-│   │   │   └── MeldStripLayout3D.cs # Meld strip layout manager
-│   │   └── Timers/       # Timer management
-│   │       ├── ClientTimerManager.cs  # Client-side timer coordination
-│   │       ├── PlayerTimer.cs         # Individual player timer
-│   │       └── TimerUIManager.cs      # Timer UI management
-│   ├── Networking/       # Client networking layer
-│   │   ├── ClientNetworkFacade.cs    # Network abstraction layer
-│   │   ├── ClientForwardHandlers.cs  # Message forwarding handlers
-│   │   └── ClientTransportHost.cs    # Transport layer host
-│   ├── Data/            # Client data structures
-│   │   └── PlayerProfile.cs          # Player profile data
-│   ├── Rendering/       # Client rendering utilities
-│   │   └── CameraFit.cs             # Camera fitting utilities
-│   └── Utils/           # Client utilities
-│       ├── LocalStorage.cs          # Local storage management
-│       └── NetworkUtil.cs           # Network utilities
-├── Server/               # Server-side code
-│   ├── GameRoom.cs      # Game room management
-│   ├── ServerLobby.cs   # Lobby management
-│   ├── Handlers/        # Message handlers
-│   │   ├── CreateRoomHandler.cs     # Room creation requests
-│   │   ├── ForwardHandlers.cs        # Message forwarding
-│   │   ├── LoginHandler.cs           # Login authentication
-│   │   ├── MjaiReliableHandlers.cs   # Mjai protocol handlers
-│   │   ├── RoomHandlers.cs           # Room management
-│   │   ├── RegisterHandler.cs        # Player registration
-│   │   └── ToggleHandlers.cs         # Toggle state management (Li/Hu/Ming/Qie)
-│   ├── Networking/      # Server networking layer
-│   │   ├── ServerNetworkFacade.cs    # Server network abstraction
-│   │   └── ServerTransportHost.cs    # Server transport host
-│   ├── OnlinePlayer.cs  # Online player representation
-│   ├── ServerGameCore.cs # Server game core logic
-│   ├── ServerStoredInfo.cs # Server persistent data
-│   ├── GameRecord.cs    # Game record management
-│   └── Timers/          # Server timers
-│       └── ServerTimerManager.cs    # Server timer coordination
-├── Shared/              # Shared domain logic
-│   ├── Domain/Mahjong/  # Mahjong game logic
-│   │   ├── Tiles/       # Tile representation
-│   │   │   ├── Tile.cs              # Core tile representation
-│   │   │   ├── TileDefs.cs         # Static tile definitions
-│   │   │   ├── TileConverter.cs     # Tile conversion utilities
-│   │   │   ├── TileUtils.cs         # Tile utility functions
-│   │   │   ├── KawaItem.cs          # Discard tile item
-│   │   │   └── Sutehai.cs           # Discarded tile representation
-│   │   ├── Tehai/       # Hand management
-│   │   │   ├── Tehai.cs             # Main hand class (IEnumerable<Tile>)
-│   │   │   ├── Fuuro.cs             # Base meld class
-│   │   │   ├── FuuroChi.cs          # Chi meld implementation
-│   │   │   ├── FuuroPon.cs          # Pon meld implementation
-│   │   │   ├── FuuroKan.cs          # Kan meld base
-│   │   │   ├── FuuroAnkan.cs        # Concealed kan implementation
-│   │   │   ├── Mentsu.cs            # Mentsu (completed set) logic
-│   │   │   └── Menzen.cs            # Menzen (concealed) hand logic
-│   │   ├── Agari/       # Winning logic
-│   │   │   ├── Agari.cs             # Winning hand determination
-│   │   │   ├── AgariCalculator.cs   # Point calculation
-│   │   │   ├── AgariPoint.cs        # Point representation
-│   │   │   └── AgariTableLoader.cs  # Agari table data loading
-│   │   ├── Shanten/     # Hand efficiency calculation
-│   │   │   └── Shanten.cs           # Shanten (efficiency) calculation
-│   │   ├── Game/        # Game state management
-│   │   │   ├── Game.cs              # Main game logic
-│   │   │   ├── Board.cs             # Game board state
-│   │   │   └── BoardState.cs        # Board state representation
-│   │   ├── Player/       # Player-related logic
-│   │   │   ├── PlayerState.cs       # Player state management
-│   │   │   ├── ActionCandidate.cs   # Available actions for player
-│   │   │   └── AgentContext.cs      # AI/Agent context
-│   │   ├── Rules/       # Game rules and scoring
-│   │   │   ├── MahjongSettings.cs   # Game settings
-│   │   │   ├── YakuResult.cs        # Yaku (pattern) results
-│   │   │   └── YakuResultCompressed.cs # Compressed yaku results
-│   │   ├── ChiPon.cs     # Chi/Pon logic utilities
-│   │   ├── KyokuResult.cs # Round result handling
-│   │   └── Rankings.cs   # Player rankings and scoring
-│   ├── Points/          # Points and scoring system
-│   │   ├── PlayerPoints.cs          # Individual player points
-│   │   ├── PointStick.cs           # Point stick representation
-│   │   ├── PointsTransferContext.cs # Points transfer context
-│   │   ├── TablePointsTransfer.cs   # Table-level points transfer
-│   │   ├── TablePointsTransferWithDebt.cs # Points transfer with debt
-│   │   ├── NormalPointsTransferRule.cs    # Standard points transfer
-│   │   ├── DebtPointsTransferRule.cs      # Debt-based points transfer
-│   │   ├── KyoutakuManager.cs      # Kyoutaku (riichi stick) management
-│   │   └── SimplePriorityQueue.cs   # Priority queue for ordering
-│   ├── Abstractions/    # Interface definitions
-│   │   ├── IAuthService.cs          # Authentication service & presenter interface
-│   │   ├── INetworkTransport.cs      # Network transport interface
-│   │   ├── IClientNetworkHandler.cs # Client network handler interface
-│   │   ├── IServerNetworkHandler.cs # Server network handler interface
-│   │   └── IPointsTransferRule.cs   # Points transfer rule interface
-│   ├── Networking/      # Shared networking utilities
-│   │   ├── Protocol/             # Protocol definitions
-│   │   │   ├── Envelope.cs        # Message envelope
-│   │   │   ├── LobbyDtos.cs       # Lobby data transfer objects
-│   │   │   ├── MjaiDtos.cs        # Mjai protocol DTOs
-│   │   │   ├── ToggleDtos.cs      # Toggle state management DTOs
-│   │   │   ├── MessageRouter.cs   # Message routing
-│   │   │   ├── RouterClient.cs    # Client-side routing
-│   │   │   └── Routes.cs           # Route definitions
-│   │   └── WebSocketTransport.cs   # WebSocket transport implementation
-│   ├── Protocol/Mjai/  # Mjai protocol event definitions
-│   │   ├── MjaiEvent.cs           # Base Mjai event
-│   │   ├── StartGameEvent.cs      # Game start event
-│   │   ├── StartKyokuEvent.cs     # Round start event
-│   │   ├── EndKyokuEvent.cs       # Round end event
-│   │   ├── EndGameEvent.cs        # Game end event
-│   │   ├── TsumoEvent.cs          # Tile draw event
-│   │   ├── DahaiEvent.cs          # Tile discard event
-│   │   ├── ChiEvent.cs            # Chi meld event
-│   │   ├── PonEvent.cs            # Pon meld event
-│   │   ├── KanEvent.cs            # Kan meld events
-│   │   │   ├── KakanEvent.cs      # Melded kan
-│   │   │   ├── DaiminkanEvent.cs  # Great concealed kan
-│   │   │   └── AnkanEvent.cs      # Concealed kan
-│   │   ├── ReachEvent.cs          # Riichi declaration event
-│   │   ├── ReachAcceptedEvent.cs  # Riichi acceptance event
-│   │   ├── HoraEvent.cs           # Winning hand event
-│   │   ├── RyukyokuEvent.cs       # Exhaustive draw event
-│   │   ├── DoraEvent.cs           # Dora indicator event
-│   │   └── NoneEvent.cs           # No action event
-│   ├── GameCoreHost.cs # Shared game core host
-│   └── Utils/           # Shared utilities
-│       └── ArrayUtils.cs          # Array manipulation utilities
-└── Editor/              # Editor tools and test utilities
-    ├── Testers/         # Test tools for game logic
-    │   ├── TileTestEditor.cs           # Tile system testing
-    │   ├── TehaiEditorTester.cs        # Hand system testing
-    │   ├── ShantenEditorTest.cs        # Shanten calculation testing
-    │   ├── AgariCalculatorTester.cs    # Winning calculation testing
-    │   ├── AgariTableLoaderTester.cs   # Agari table testing
-    │   └── PointsTransferRuleTester.cs  # Points transfer testing
-    └── Helpers/         # Editor utilities
-        └── PivotTools.cs              # Pivot manipulation tools
+├── Client/                 # 客户端代码
+│   ├── Bootstrap/         # 客户端初始化和游戏状态
+│   │   ├── AuthCore.cs           # 认证服务与Presenter (IAuthService实现)
+│   │   ├── ClientGameCore.cs     # 客户端游戏核心，管理所有Presenter
+│   │   ├── ClientGameStatus.cs   # 游戏状态管理
+│   │   ├── LobbyCore.cs          # 大厅核心，实现ILobbyService
+│   │   ├── MatchCore.cs          # 对局核心，实现IMatchService
+│   │   ├── MatchHandPresenter.cs # 手牌展示专用Presenter
+│   │   ├── MatchMjaiPresenter.cs # Mjai事件处理核心Presenter (1320行)
+│   │   ├── MatchRiichiContext.cs # 立直上下文管理
+│   │   ├── PlayerTehaiTenpaiPresenter.cs # 听牌显示专用Presenter
+│   │   ├── RyukyokuTenpaiContext.cs # 流局听牌上下文
+│   │   └── DontDestroy.cs        # 持久化对象管理
+│   ├── UI/               # 用户界面组件
+│   │   ├── Objects/      # UI对象 (PlayerTehaiView, TileView, TableView等)
+│   │   │   ├── Interfaces/ # UI接口定义
+│   │   │   │   ├── IPlayerTehaiView.cs  # 玩家手牌视图接口
+│   │   │   │   ├── ITableView.cs         # 桌面视图接口
+│   │   │   │   ├── IKawaView.cs          # 河区域视图接口
+│   │   │   │   └── IYamaView.cs          # 牌山视图接口
+│   │   │   ├── FuuroView/ # 副露视图组件
+│   │   │   │   ├── AnKanView.cs     # 暗杠视图
+│   │   │   │   ├── MinKanView.cs    # 明杠视图
+│   │   │   │   └── PonView.cs       # 碰牌视图
+│   │   │   ├── DahaiAnimController.cs # 打牌动画控制器
+│   │   │   ├── KawaLineView.cs      # 河线条视图
+│   │   │   ├── KawaView.cs          # 河视图
+│   │   │   ├── MeldStripLayout3D.cs # 副露条布局管理器
+│   │   │   ├── MeldView3D.cs        # 3D副露视图基类
+│   │   │   ├── PlayerTehaiView.cs   # 主玩家手牌显示 (MVP View, 430行)
+│   │   │   ├── TableView.cs         # 主桌面视图，管理所有UI (1300行)
+│   │   │   ├── TehaiRotator.cs      # 手牌旋转器
+│   │   │   ├── TileAtlasDB.cs       # 牌图集数据库
+│   │   │   ├── TileFace.cs          # 牌面朝向管理
+│   │   │   ├── TileView.cs          # 单个牌组件
+│   │   │   ├── WorldMeasureUtil.cs  # 世界空间测量工具
+│   │   │   └── YamaView.cs          # 牌山(摸牌堆)视图
+│   │   └── Panels/       # UI面板组件
+│   │       ├── AlphaHitForButton.cs
+│   │       ├── ButtonLayoutDatabase.cs
+│   │       ├── ButtonPanelLayout.cs # 按钮面板布局 (393行)
+│   │       ├── DoraIndicatorUI.cs   # 宝牌指示器UI
+│   │       ├── InfoButtonListView.cs
+│   │       ├── InfoTileListView.cs
+│   │       ├── PlayerTehaiUIView.cs # 玩家手牌UI视图 (1107行)
+│   │       ├── SettlementHandDisplay.cs # 结算手牌显示
+│   │       ├── SettlementPointsView.cs  # 结算点数视图
+│   │       ├── TenpaiListView.cs    # 听牌列表视图
+│   │       ├── TenpaiUnitView.cs    # 听牌单元视图
+│   │       ├── TileColorTint.cs     # 牌颜色着色
+│   │       ├── TileImage.cs         # 牌图像
+│   │       └── TileInteractable.cs  # 牌交互性 (448行)
+│   ├── Networking/       # 客户端网络层
+│   │   ├── ClientForwardHandlers.cs # 消息转发处理器
+│   │   ├── ClientNetworkFacade.cs   # 网络抽象层
+│   │   └── ClientTransportHost.cs   # 传输层主机
+│   ├── Data/            # 客户端数据结构
+│   │   └── PlayerProfile.cs          # 玩家档案数据
+│   ├── Rendering/       # 客户端渲染工具
+│   │   ├── CameraFit.cs             # 相机适配工具
+│   │   ├── TilePlayground.cs        # 牌游乐场
+│   │   └── BoardHudRenderer.cs      # 桌面HUD渲染器
+│   ├── Utils/           # 客户端工具
+│   │   ├── FrameLimiter.cs          # 帧率限制器
+│   │   ├── LocalStorage.cs          # 本地存储管理
+│   │   ├── NetworkUtil.cs           # 网络工具
+│   │   └── utils/           # 测试工具
+│   │       ├── TestAllUI.cs         # 全UI测试 (795行)
+│   │       ├── TestDahaiAnim.cs     # 打牌动画测试
+│   │       ├── TestInfoButtonListView.cs
+│   │       ├── TestRiichiButtonAndTenpai.cs
+│   │       ├── TestSettlementHandDisplay.cs
+│   │       ├── TestTableAnim.cs     # 桌面动画测试
+│   │       ├── TestTableAnkanKakan.cs
+│   │       ├── TestTableFuuro.cs    # 桌面副露测试
+│   │       ├── TestTableFuuroAnim.cs
+│   │       ├── TestTehaiAnim.cs     # 手牌动画测试
+│   │       ├── TestTehaiLayDownAnim.cs
+│   │       ├── TestTehaiUIAnim.cs
+│   │       └── TransportSmokeTest.cs
+│   └── PlayerLobbyState.cs # 玩家大厅状态
+├── Server/               # 服务端代码
+│   ├── GameRoom.cs      # 游戏房间管理 (416行)
+│   ├── ServerLobby.cs   # 大厅管理
+│   ├── Handlers/        # 消息处理器
+│   │   ├── CreateRoomHandler.cs     # 房间创建请求处理器
+│   │   ├── EventHandlers.cs         # Mjai和心跳事件处理器
+│   │   ├── ForwardHandlers.cs       # 消息转发和同步处理器
+│   │   ├── LoginHandler.cs          # 登录认证处理器
+│   │   ├── RegisterHandler.cs       # 玩家注册处理器
+│   │   ├── RoomHandlers.cs          # 房间管理处理器
+│   │   └── ToggleHandlers.cs        # Toggle状态管理处理器 (Li/Hu/Ming/Qie)
+│   ├── Networking/      # 服务端网络层
+│   │   ├── ServerNetworkFacade.cs   # 服务端网络抽象 (407行)
+│   │   └── ServerTransportHost.cs   # 服务端传输主机
+│   ├── OnlinePlayer.cs  # 在线玩家表示
+│   ├── ServerAuthCore.cs # 服务端认证核心
+│   ├── ServerGameCore.cs # 服务端游戏核心逻辑
+│   ├── ServerRoomCore.cs # 服务端房间核心
+│   ├── ServerStoredInfo.cs # 服务端持久化数据
+│   ├── IServerAuthCore.cs # 服务端认证核心接口
+│   ├── IServerGameCore.cs # 服务端游戏核心接口
+│   ├── IServerRoomCore.cs # 服务端房间核心接口
+│   └── Timers/          # 服务端计时器
+│       └── ServerTimerManager.cs    # 服务端计时器管理
+├── Shared/              # 共享领域逻辑
+│   ├── Domain/Mahjong/  # 麻将游戏逻辑
+│   │   ├── Tiles/       # 牌表示
+│   │   │   ├── Tile.cs              # 核心牌表示 (支持136和34索引)
+│   │   │   ├── TileDefs.cs         # 静态牌定义
+│   │   │   ├── TileConverter.cs     # 牌转换工具
+│   │   │   ├── TileUtils.cs         # 牌工具函数
+│   │   │   ├── KawaItem.cs          # 河牌项
+│   │   │   └── Sutehai.cs           # 打出的牌表示
+│   │   ├── Tehai/       # 手牌管理
+│   │   │   ├── Tehai.cs             # 主手牌类 (316行)
+│   │   │   ├── Fuuro.cs             # 副露基类
+│   │   │   ├── FuuroChi.cs          # 吃牌副露实现
+│   │   │   ├── FuuroPon.cs          # 碰牌副露实现
+│   │   │   ├── FuuroKan.cs          # 杠牌副露基类
+│   │   │   ├── FuuroAnkan.cs        # 暗杠副露实现
+│   │   │   ├── Mentsu.cs            # 面子(完成集合)逻辑
+│   │   │   └── Menzen.cs            # 门清(暗牌)手牌逻辑
+│   │   ├── Agari/       # 和牌逻辑
+│   │   │   ├── Agari.cs             # 和牌判定
+│   │   │   ├── AgariCalculator.cs   # 点数计算 (967行)
+│   │   │   ├── AgariPoint.cs        # 点数表示
+│   │   │   └── AgariTableLoader.cs  # 和牌表数据加载
+│   │   ├── Game/        # 游戏状态管理
+│   │   │   ├── Board.cs             # 游戏板状态
+│   │   │   └── BoardState.cs        # 板状态表示 (912行)
+│   │   ├── Player/       # 玩家相关逻辑
+│   │   │   ├── PlayerState.cs       # 玩家状态管理 (1539行复杂业务逻辑)
+│   │   │   └── AgentContext.cs      # AI/代理上下文
+│   │   ├── Rules/       # 游戏规则和计分
+│   │   │   ├── MahjongSettings.cs   # 游戏设置
+│   │   │   ├── YakuResult.cs        # 役种结果
+│   │   │   └── YakuResultCompressed.cs # 压缩役种结果
+│   │   ├── ChiPon.cs     # 吃碰逻辑工具
+│   │   ├── KyokuResult.cs # 局结果处理
+│   │   └── Rankings.cs   # 玩家排名和计分
+│   ├── Domain/Points/   # 点数和计分系统
+│   │   ├── PlayerPoints.cs          # 个人玩家点数
+│   │   ├── PointStick.cs           # 点棒表示
+│   │   ├── PointsTransferContext.cs # 点数转移上下文
+│   │   ├── TablePointsTransfer.cs   # 桌面级点数转移
+│   │   ├── TablePointsTransferWithDebt.cs # 带债务的点数转移
+│   │   ├── NormalPointsTransferRule.cs    # 标准点数转移规则
+│   │   ├── DebtPointsTransferRule.cs      # 债务点数转移规则
+│   │   ├── KyoutakuManager.cs      # 供托(立直棒)管理
+│   │   ├── SimplePriorityQueue.cs   # 排序优先队列
+│   │   └── IPointsTransferRule.cs   # 点数转移规则接口
+│   ├── Abstractions/    # 接口定义
+│   │   ├── IAuthService.cs          # 认证服务接口
+│   │   ├── IClientNetworkHandler.cs # 客户端网络处理接口
+│   │   ├── IInGameView.cs           # 游戏内视图接口
+│   │   ├── ILobbyView.cs            # 大厅视图接口
+│   │   ├── INetworkTransport.cs     # 网络传输接口
+│   │   ├── IServerNetworkHandler.cs # 服务端网络处理接口
+│   │   └── IPointsTransferRule.cs   # 点数转移规则接口
+│   ├── Networking/      # 共享网络工具
+│   │   ├── Protocol/             # 协议定义
+│   │   │   ├── Envelope.cs        # 消息信封
+│   │   │   ├── LobbyDtos.cs       # 大厅数据传输对象
+│   │   │   ├── MjaiDtos.cs        # Mjai协议数据传输对象
+│   │   │   ├── ToggleDtos.cs      # Toggle状态管理数据传输对象
+│   │   │   ├── MessageRouter.cs   # 消息路由
+│   │   │   ├── RouterClient.cs    # 客户端路由
+│   │   │   └── Routes.cs           # 路由定义
+│   │   └── WebSocketTransport.cs   # WebSocket传输实现 (328行)
+│   ├── Protocol/Mjai/  # Mjai协议事件定义
+│   │   ├── MjaiEvent.cs           # 基础Mjai事件
+│   │   ├── AnkanEvent.cs          # 暗杠事件
+│   │   ├── DaiminkanEvent.cs      # 大明杠事件
+│   │   ├── DahaiEvent.cs          # 打牌事件
+│   │   ├── DoraEvent.cs           # 宝牌指示器事件
+│   │   ├── EndGameEvent.cs        # 游戏结束事件
+│   │   ├── EndKyokuEvent.cs       # 局结束事件
+│   │   ├── HoraEvent.cs           # 和牌事件
+│   │   ├── KakanEvent.cs          # 加杠事件
+│   │   ├── NoneEvent.cs           # 无动作事件
+│   │   ├── PonEvent.cs            # 碰牌事件
+│   │   ├── ReachAcceptedEvent.cs  # 立直接受事件
+│   │   ├── ReachEvent.cs          # 立直宣言事件
+│   │   ├── RevealAllPlayerTehaiEvent.cs # 揭示所有玩家手牌事件
+│   │   ├── StartGameEvent.cs      # 游戏开始事件
+│   │   ├── StartKyokuEvent.cs     # 局开始事件
+│   │   ├── TsumoEvent.cs          # 摸牌事件
+│   │   └── RyukyokuEvent.cs       # 流局事件
+│   ├── GameCoreHost.cs # 共享游戏核心主机
+│   └── Utils2/          # 共享工具
+│       ├── ArrayUtils.cs          # 数组操作工具
+│       ├── HashUtil.cs            # 哈希工具
+│       └── MainThreadDispatcher.cs # 主线程调度器
+└── Editor/              # 编辑器工具和测试工具
+    ├── Testers/         # 游戏逻辑测试工具
+    │   ├── AgariCalculatorTester.cs    # 和牌计算测试
+    │   ├── AgariTableLoaderTester.cs   # 和牌表数据测试
+    │   ├── NetworkLayerRealTransportTester.cs # 网络层真实传输测试 (316行)
+    │   ├── PointsTransferRuleTester.cs  # 点数转移规则测试
+    │   ├── ShantenEditorTest.cs        # 向听计算测试
+    │   ├── TileTestEditor.cs           # 牌系统测试
+    │   └── TransportLayerTester.cs     # 传输层测试 (310行)
+    └── Helpers/         # 编辑器工具
+        ├── PrefabReplacerWindow.cs # 预制体替换窗口
+        ├── PivotTools.cs          # 轴心工具
+        └── UVBaker.cs             # UV烘焙器
+└── UI/                   # UI相关脚本
+    ├── Login/             # 登录相关
+    │   ├── ILoginView.cs          # 登录视图接口
+    │   └── LoginUIScreen.cs       # 登录UI屏幕
+    ├── Lobby/             # 大厅相关
+    │   └── ILobbyView.cs          # 大厅视图接口
+    └── PressContinueController.cs # 按继续控制器
 ```
 
 ### Key Components
 
-#### Tile System (`Shared/Domain/Mahjong/Tiles/`)
-- `Tile.cs`: Core tile representation with 136-index and 34-index support
-- `TileDefs.cs`: Static tile definitions (e.g., `_1m`, `_5p`, `0p` for red dora)
-- Supports both string notation (`"1m"`, `"0p"`) and object construction
+#### 牌系统 (`Shared/Domain/Mahjong/Tiles/`)
+- `Tile.cs`: 核心牌表示，支持136和34索引系统
+- `TileDefs.cs`: 静态牌定义 (例如 `_1m`, `_5p`, `0p` 红宝牌)
+- 支持字符串表示法 (`"1m"`, `"0p"`) 和对象构造
 
-#### Hand Management (`Shared/Domain/Mahjong/Tehai/`)
-- `Tehai.cs`: Main hand class with support for different index systems
-- `Tehai_34`: 34-index representation (34 tile types, counts per type)
-- `Tehai_136`: 136-index representation (individual tile instances)
-- `Fuuro.cs`: Meld (Chi, Pon, Kan) management
+#### 手牌管理 (`Shared/Domain/Mahjong/Tehai/`)
+- `Tehai.cs`: 主手牌类 (316行)，支持不同索引系统
+- `Fuuro.cs`: 副露(吃碰杠)管理基类
+- `FuuroChi.cs`, `FuuroPon.cs`, `FuuroKan.cs`, `FuuroAnkan.cs`: 各种副露实现
+- `Mentsu.cs`: 面子(完成集合)逻辑
 
-#### UI System (`Client/UI/Objects/`)
-- `PlayerTehaiView.cs`: MVP view for displaying player hands
-- `TileView.cs`: Individual tile display component
-- `TableView.cs`: Main table view managing all UI components
-- `IPlayerTehaiView.cs`, `ITableView.cs`: Interface definitions
-- `FuuroView/`: Subdirectory for meld (Chi, Pon, Kan) views
-- `KawaView.cs`: Discard tile area view
-- `YamaView.cs`: Wall (draw pile) view
+#### 游戏状态管理 (`Shared/Domain/Mahjong/Player/`)
+- `PlayerState.cs`: 玩家状态管理 (1539行复杂业务逻辑)
+  - 完整的麻将游戏逻辑：摸牌、打牌、吃碰杠、立直、和牌等
+  - 听牌分析和动作候选生成算法，支持Chi/Pon/Kan/Riichi/Tsumo/Ron
+  - Agari和牌系统，包含点数计算和役种判定
+  - 事件驱动状态更新，通过`Update()`方法处理Mjai事件
 
-#### Networking Architecture
-- Uses custom WebSocket-based networking layer (not Netcode for GameObjects)
-- `ClientNetworkFacade.cs` and `ServerNetworkFacade.cs` provide abstraction
-- WebSocket transport implementation with Request/Event message patterns
-- Mjai protocol support for compatibility with existing mahjong servers
-- Message routing system with envelope-based protocol
-- Request/Response and Event (fire-and-forget) message types
+#### UI系统 (`Client/UI/`)
+- `PlayerTehaiView.cs`: 主玩家手牌显示 (MVP View, 430行)
+  - 14张手牌显示和管理
+  - 自动牌排列方向检测
+  - 本地和世界坐标系支持
+  - 最后一张牌特殊处理机制
+- `TableView.cs`: 主桌面视图，管理所有UI (1300行)
+  - 管理4个玩家的手牌、河、副露区域
+  - 庄家位置和骰子管理
+- `PlayerTehaiUIView.cs`: 玩家手牌UI视图 (1107行)
+- `TileFace.cs`: 牌面朝向管理，支持不同玩家视角的牌翻转
+- `FuuroView/`: 副露视图子目录 (AnKanView, MinKanView, PonView)
+
+#### 网络架构
+- 使用自定义基于WebSocket的网络层 (不是Netcode for GameObjects)
+- `ClientNetworkFacade.cs` 和 `ServerNetworkFacade.cs` 提供抽象层
+- WebSocket传输实现，支持Request/Event消息模式
+- Mjai协议支持，与现有麻将服务器兼容
+- 基于信封协议的消息路由系统
+- Request/Response 和 Event (即发即弃) 消息类型
 
 ## Development Commands
 
@@ -303,25 +367,25 @@ Standard Unity build process through Unity Editor:
   - Management of 4 players' hands, rivers, and meld areas
   - Dealer position and dice roll management
 
-### MVP Pattern
-The UI follows MVP (Model-View-Presenter) pattern with clear separation of concerns:
+### MVP模式
+UI遵循MVP (Model-View-Presenter) 模式，具有清晰的关注点分离：
 
-**View Components:**
-- `PlayerTehaiView.cs`, `LoginUIScreen.cs` - Unity UI components implementing view interfaces
-- `IPlayerTehaiView.cs`, `ILoginView.cs` - View interface definitions
-- Responsible for UI display and user input handling
+**View组件:**
+- `PlayerTehaiView.cs`, `LoginUIScreen.cs` - 实现视图接口的Unity UI组件
+- `IPlayerTehaiView.cs`, `ILoginView.cs`, `ILobbyView.cs` - 视图接口定义
+- 负责UI显示和用户输入处理
 
-**Presenter Components:**
+**Presenter组件:**
 - `AuthCore.cs` - 统一的认证服务与Presenter，合并了Service和Presenter职责
   - 实现IAuthService接口，包含网络调用方法和UI交互方法
   - 管理View绑定（BindView）、用户输入处理（OnInputChanged）、登录注册流程
   - 通过ClientNetworkFacade统一处理网络调用，避免直接API调用
-- `MatchMjaiPresenter.cs` - Mjai事件处理的核心Presenter，负责游戏事件与UI的同步（1320行）
+- `MatchMjaiPresenter.cs` - Mjai事件处理的核心Presenter (1320行)
   - 接收MjaiBatchDto事件批次，解析并更新游戏状态和UI
   - 实现UI坐标转换，将服务器事件转换为当前玩家视角
   - 管理手牌视图、听牌提示、按钮面板等UI组件
   - 实现复杂的听牌分析和动作候选生成逻辑（Chi/Pon/Kan/Riichi/Tsumo/Ron）
-  - 完整实现所有Mjai事件处理，包括Tsumo、Dahai、Chi、Pon、Kan、Reach、Hora等
+  - 完整实现所有Mjai事件处理，包括Tsumo、Dahai、Chi、Pon、Kan、Reach、Hora、Ryukyoku等
   - 包含立直上下文管理、流局听牌上下文、手牌展示等复杂逻辑
 - `PlayerTehaiTenpaiPresenter.cs` - 听牌显示专用Presenter
   - 根据手牌Hover状态展示听牌列表和振听状态
@@ -330,64 +394,63 @@ The UI follows MVP (Model-View-Presenter) pattern with clear separation of conce
 - `MatchHandPresenter.cs` - 手牌展示专用Presenter
   - 负责手牌的显示、排序、动画等展示逻辑
   - 与PlayerTehaiView协作管理手牌UI状态
-- `MatchCore.cs` / `LobbyCore.cs` - 客户端游戏状态管理核心
-  - 统一管理对应模块的Presenter和View绑定
-  - 提供服务接口实现，协调多个Presenter的工作
-  - MatchCore管理Mjai事件序号、玩家ID映射、动作分发等核心逻辑
-- View通过接口与Presenter交互，符合MVP模式设计原则
 
-**Model Components:**
-- `PlayerState.cs` - Core game state management with complex business logic (1539 lines)
-  - Manages player hands, game state, action validation
-  - Handles all mahjong rules and calculations
-  - Event-driven state updates via `Update()` method
-  - Action candidate computation and agari (winning) calculation
+**Model组件:**
+- `PlayerState.cs` - 核心游戏状态管理 (1539行复杂业务逻辑)
+  - 管理玩家手牌、游戏状态、动作验证
+  - 处理所有麻将规则和计算
+  - 通过`Update()`方法进行事件驱动的状态更新
+  - 动作候选计算和和牌计算
   - 包含完整的麻将游戏逻辑：摸牌、打牌、吃碰杠、立直、和牌等
   - 支持听牌分析、役种判定、点数计算等高级功能
-- `ActionCandidate.cs` - Available actions for players
-- `AgentContext.cs` - AI/Agent context data
-- Domain objects like `Tehai`, `Tile`, `Board` - Data structures (part of Model)
-- Service interfaces like `IAuthService`, `ILobbyService`, `IMatchService` and their implementations
-- Business logic, data management, and game rule enforcement
-- 服务器端：`ServerGameCore`, `ServerAuthCore`, `ServerRoomCore`提供对应的服务实现
+- `ActionCandidate.cs` - 玩家可用动作
+- `AgentContext.cs` - AI/代理上下文数据
+- 领域对象如`Tehai`、`Tile`、`Board` - 数据结构 (Model的一部分)
+- 服务接口如`IAuthService`、`ILobbyService`、`IMatchService`及其实现
+- 业务逻辑、数据管理和游戏规则强制执行
+- 服务端：`ServerGameCore`、`ServerAuthCore`、`ServerRoomCore`提供对应的服务实现
 
 **Assembly Pattern:**
-- Presenters are independent classes (not MonoBehaviour)，除了`PlayerTehaiTenpaiPresenter`
-- Dependency injection used for component assembly
-- `ClientGameCore.cs` acts as entry point for MVP setup
+- Presenters是独立类 (不是MonoBehaviour)，除了`PlayerTehaiTenpaiPresenter`
+- 使用依赖注入进行组件组装
+- `ClientGameCore.cs` 作为MVP设置的入口点
 - 服务层架构：ClientGameCore创建并管理各个Core（AuthCore/LobbyCore/MatchCore）
 - 各Core负责管理对应的Presenter和View绑定，实现模块化设计
 - 接口驱动设计：通过IAuthService、ILobbyService、IMatchService接口实现解耦
 - 自动绑定机制：ClientGameCore在Awake中自动查找并绑定对应的UI视图组件
 
 ### Current Development Focus
-Based on git history and recent commits:
-- UI/UX improvements and refactoring
-  - Fuuro (meld) view components completion (AnKanView, MinKanView, PonView)
-  - TableView main table view implementation with 4-player management
-  - TileFace orientation issue resolution
+基于git历史和最近提交：
+- **UI/UX改进和重构**
+  - 副露视图组件完成 (AnKanView, MinKanView, PonView)
+  - TableView主桌面视图实现，支持4玩家管理
+  - TileFace朝向问题解决
   - 听牌系统和立直按钮UI逻辑完成
   - 动画系统完善：DahaiAnimController打牌动画、TehaiRotator手牌旋转
-- Multiplayer networking implementation (基础架构已完成)
+
+- **多人网络游戏实现 (基础架构已完成)**
   - 网络层核心组件已实现：WebSocketTransport、MessageRouter、NetworkFacade、TransportHost
   - Mjai事件处理框架已就绪，支持事件批次和同步机制，包含序号保证
   - 认证和房间管理系统已实现，支持玩家加入/离开、准备状态管理
   - Toggle状态管理系统已实现（Li/Hu/Ming/Qie四种状态）
   - 心跳机制和断线处理框架完成
-- Game logic implementation (tiles, hands, scoring)
+
+- **游戏逻辑实现 (牌、手牌、计分)**
   - PlayerState核心游戏逻辑已完整实现（1539行复杂业务逻辑）
   - 听牌分析和动作候选生成算法完成，支持Chi/Pon/Kan/Riichi/Tsumo/Ron
   - Agari和牌系统完成，包含点数计算和役种判定
   - 点数转移系统完成，支持普通点数转移和债务点数转移
-- MVP架构系统完善
+
+- **MVP架构系统完善**
   - MatchMjaiPresenter已完整实现（1320行），负责Mjai事件处理和UI同步
   - PlayerTehaiTenpaiPresenter听牌显示系统完成
   - MatchHandPresenter手牌展示Presenter完成
   - 服务层Core架构（AuthCore/LobbyCore/MatchCore）已建立并完整实现
   - ClientGameCore统一管理客户端状态和Presenter绑定
   - ServerGameCore统一管理服务端认证、房间和对局逻辑
-- Scene setup and prefabs
-- Table UI component architecture design (MVP pattern)
+
+- **场景设置和预制体**
+- **桌面UI组件架构设计 (MVP模式)**
 
 ## Testing Strategy
 - Editor test tools available via `Tools/Mahjong/` menu

@@ -1,3 +1,4 @@
+#if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -224,3 +225,4 @@ public class ClientNetworkFacade : MonoBehaviour
         return (data.Ok, data.Msg);
     }
 }
+#endif
