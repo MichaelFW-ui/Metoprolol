@@ -29,7 +29,7 @@ public sealed class MockClientNetworkHandler : IClientNetworkHandler
     public void OnPlayerStatusReceived(PlayerStatusDto status) { }
     public void OnGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerInGameIds)
         => Match.OnGameStarted(roomId, gameId, playerInGameIds);
-    public void OnTransportDisconnected() { }
+    public async Task OnTransportDisconnected() { }
 }
 
 public sealed class MockAuthService : IAuthService
@@ -44,6 +44,12 @@ public sealed class MockAuthService : IAuthService
 
     public Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
         => Task.FromResult((true, string.Empty));
+
+    public void SetPlayerId(string playerId)
+    {
+        throw new NotImplementedException();
+    }
+
 }
 
 public sealed class MockLobbyService : ILobbyService

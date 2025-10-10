@@ -107,7 +107,7 @@ public static class NetworkLayerRealTransportTester
             }
 
             Debug.Log("🔐 发送登录请求...");
-            var loginReq = new LoginReq { Username = "Alice", PasswordMD5 = passwordMd5 };
+            var loginReq = new LoginReq { PlayerId = "Alice", PasswordMD5 = passwordMd5 };
             var loginTask = api.RequestAsync<LoginReq, LoginResp>(RoutesDefs.Lobby.Login, loginReq, TimeSpan.FromSeconds(6), cts.Token);
             var loginOk = await WaitWithDispatcherAsync(loginTask, TimeSpan.FromSeconds(8), "登录请求超时", cts.Token);
             if (!loginOk.ok || loginOk.data == null)

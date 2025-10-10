@@ -58,4 +58,13 @@ public class GameCoreHost : MonoBehaviour
             Destroy(gameObject); // 保证单例
         }
     }
+
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+static void ForceRunInBackground()
+{
+    Application.runInBackground = true;
+    Debug.Log($"Application.runInBackground forcibly set to {Application.runInBackground}");
+}
+
 }

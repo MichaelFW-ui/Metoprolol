@@ -58,4 +58,11 @@ namespace DS.CLI
         [Value(0, Required = true, HelpText = "Player ID for the agent.")]
         public string PlayerId { get; set; }
     }
+
+    [Verb("autojointhree", HelpText = "Create 3 agents and auto join room id")]
+    public class AgentAutoJoinVerb
+    {
+        [Value(1, Required = true, HelpText = "Room ID to join.")]
+        public string roomId { get; set; }
+    }
 }

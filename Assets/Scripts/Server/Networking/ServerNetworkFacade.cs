@@ -109,10 +109,17 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         var clients = new List<int>();
         foreach (var pid in members)
         {
-            if (playerIdToClientId.TryGetValue(pid, out var cid) && cid != (ulong) clientId)
+            if (playerIdToClientId.TryGetValue(pid, out var cid))
             {
+                if (cid != (ulong) clientId)
+                {
+
                 clients.Add((int)cid);
                 Debug.Log($"✅ 找到客户端映射: playerId={pid} -> clientId={cid}");
+                } else
+                {
+                    Debug.Log($"不向{pid}发送");
+                }
             }
             else
             {
@@ -205,16 +212,16 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     }
     public RegisterResp Register(RegisterReq req)
     {
-        var ok = serverCore.Auth.TryRegister(req.Username, req.PasswordMD5);
+        var ok = serverCore.Auth.TryRegister(req.PlayerId, req.PasswordMD5);
         return new RegisterResp { Ok = ok, Msg = ok ? "OK" : "Fail" };
     }
 
     public LoginResp Login(int clientId, LoginReq req)
     {
-        var ok = serverCore.Auth.TryLogin(req.Username, req.PasswordMD5);
+        var ok = serverCore.Auth.TryLogin(req.PlayerId, req.PasswordMD5);
         if (ok)
         {
-            BindPlayer((ulong)clientId, req.Username);
+            BindPlayer((ulong)clientId, req.PlayerId);
         }
         return new LoginResp { Ok = ok, Msg = ok ? "OK" : "Fail" };
     }
@@ -333,7 +340,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                 var mjaiEvent = MjaiEvent.Parse(req.ActionJson);
 
                 // 验证事件序号
-                if (req.ExpectedSeq <= 0)
+                if (req.ExpectedSeq < 0)
                 {
                     Debug.LogWarning($"[ServerNetworkFacade] Invalid ExpectedSeq {req.ExpectedSeq} for player {playerId}");
                     return;

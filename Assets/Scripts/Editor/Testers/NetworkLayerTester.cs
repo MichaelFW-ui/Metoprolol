@@ -86,7 +86,7 @@ public static class NetworkLayerTester
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
             // 使用之前计算的MD5密码
-            var loginReq = new LoginReq { Username = "Alice", PasswordMD5 = passwordMD5 };
+            var loginReq = new LoginReq { PlayerId = "Alice", PasswordMD5 = passwordMD5 };
             var loginTask = api.RequestAsync<LoginReq, LoginResp>(
                 RoutesDefs.Lobby.Login, loginReq, TimeSpan.FromSeconds(5), cts.Token);
 

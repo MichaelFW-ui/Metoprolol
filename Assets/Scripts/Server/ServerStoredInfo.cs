@@ -19,7 +19,7 @@ public class ServerStoredInfo
     // 注册玩家（保存到内存中的玩家记录）
     // playerId: 唯一且不可更改
     // nickname: 可修改但全局唯一
-    // password: 以 MD5 形式存储
+    // password: 已经是 MD5 形式，直接存储
     public bool TryRegister(string playerId, string password, string nickname)
     {
         if (records.ContainsKey(playerId)) return false;
@@ -31,7 +31,7 @@ public class ServerStoredInfo
             Nickname = nickname,
             AvatarId = "default",
             IPAddress = "0.0.0.0",
-            PasswordHash = HashUtil.Md5(password)
+            PasswordHash = password  // password已经是MD5哈希，直接存储
         };
         records[playerId] = record;
 
@@ -43,7 +43,7 @@ public class ServerStoredInfo
     {
         if (records.TryGetValue(playerId, out record))
         {
-            return record.PasswordHash == HashUtil.Md5(passwordMd5);
+            return record.PasswordHash == passwordMd5;  // 直接比较MD5哈希
         }
 
         record = null;

@@ -13,7 +13,7 @@ public interface IClientNetworkHandler
     void OnHeartbeatReceived(long timestamp);
     void OnPlayerStatusReceived(PlayerStatusDto status);
     void OnGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerInGameIds);
-    void OnTransportDisconnected();
+    System.Threading.Tasks.Task OnTransportDisconnected();
 }
 
 #endif

@@ -119,20 +119,7 @@ namespace Server.AgentCore
             return false;
         }
 
-        public bool AgentSendNoneEvent(string playerId)
-        {
-            // 这个方法用于CLI主动触发Agent发送NoneEvent
-            if (_agentContexts.TryGetValue(playerId, out var context) && !string.IsNullOrEmpty(context.RoomId))
-            {
-                // 这里应该通过消息总线发送NoneEvent
-                var noneEvent = new NoneEvent();
-                _messageBus.SendMessageToAgent(playerId, noneEvent, context.LastSeq + 1, context.RoomId);
-                Debug.Log($"[ServerAgentCore] Agent {playerId} sent NoneEvent to room {context.RoomId}");
-                return true;
-            }
-            return false;
-        }
-
+        
         public void StartAgentSystem()
         {
             if (_isRunning) return;

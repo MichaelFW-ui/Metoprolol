@@ -109,7 +109,8 @@ namespace DS.CLI
                 AgentLoginVerb,
                 AgentCreateRoomVerb,
                 AgentJoinRoomVerb,
-                AgentSendNoneVerb
+                AgentSendNoneVerb,
+                AgentAutoJoinVerb
             >(argv);
 
             result
@@ -157,7 +158,12 @@ namespace DS.CLI
                 // 打印自动帮助
                 var help = HelpTextBuilder.Build(result);
                 AnsiConsole.MarkupLine($"[yellow]{CliEscape(help)}[/]");
-            });
+            })
+            .WithParsed<AgentAutoJoinVerb>(o => EnqueueMain(() =>
+            {
+                var ok = ((ServerGameCore)server).AutoJoinThree(o.roomId);
+                AnsiConsole.MarkupLine(ok ? $"[green]Agents joined {o.roomId} [/]" : "Failed to join");
+            }));
         }
 
         private void EnqueueMain(Action a) => _mainThreadQueue.Enqueue(a);
@@ -193,6 +199,7 @@ namespace DS.CLI
             AnsiConsole.MarkupLine(CliEscape("- agent-create-room <pid>  Create room with agent (auto-joins)"));
             AnsiConsole.MarkupLine(CliEscape("- agent-join-room <pid> <rid>  Make agent join room and ready"));
             AnsiConsole.MarkupLine(CliEscape("- agent-send-none <pid>    Send NoneEvent from agent"));
+            AnsiConsole.MarkupLine(CliEscape("- autojointhree <rid>    three agents join"));
             AnsiConsole.MarkupLine(CliEscape("- shutdown [--graceful]    Stop server")); // 这里就不会炸了
             AnsiConsole.MarkupLine(CliEscape("- help                     Show this help"));
         }

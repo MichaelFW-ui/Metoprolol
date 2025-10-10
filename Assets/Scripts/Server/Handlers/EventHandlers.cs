@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Networking.Protocol;
+using UnityEngine;
 
 public sealed class MjaiActionHandler : IMessageHandler
 {
@@ -14,6 +15,8 @@ public sealed class MjaiActionHandler : IMessageHandler
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
         var req = ((env.Payload as JObject) ?? new JObject()).ToObject<MjaiActionReq>() ?? new MjaiActionReq();
+        Debug.Log($"[MjaiActionHandler] 收到Mjai动作: clientId={senderId}, roomId={req.RoomId}, expectedSeq={req.ExpectedSeq}, actionJson={req.ActionJson?.Substring(0, System.Math.Min(50, req.ActionJson?.Length ?? 0))}...");
+
         facade.OnMjaiAction((ulong)senderId, req);
         return Task.FromResult(true);
     }
@@ -31,6 +34,7 @@ public sealed class HeartbeatHandler : IMessageHandler
     {
         if (long.TryParse(env.Payload?.ToString(), out var ts))
         {
+            Debug.Log($"[HeartbeatHandler] 收到心跳: clientId={senderId}, timestamp={ts}");
             facade?.OnHeartbeatReceived((ulong)senderId, ts);
         }
         return Task.FromResult(true);

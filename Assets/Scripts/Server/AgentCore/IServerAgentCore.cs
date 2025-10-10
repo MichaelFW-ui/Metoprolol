@@ -15,7 +15,6 @@ namespace Server.AgentCore
         bool LoginAgent(string playerId);
         bool AgentCreateRoom(string playerId);
         bool AgentJoinRoom(string playerId, string roomId);
-        bool AgentSendNoneEvent(string playerId);
 
         /// <summary>
         /// Agent生命周期管理

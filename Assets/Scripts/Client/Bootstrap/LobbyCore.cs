@@ -71,7 +71,7 @@ public sealed class LobbyCore : ILobbyService
 
     // ===== Room Operations =====
     /// <summary>创建房间成功后自动加入。</summary>
-    public async Task<(bool ok, string err)> CreateRoomAsync(string roomName = null, string settings = "{}", CancellationToken ct = default)
+    public async Task<(bool ok, string err)> CreateRoomAsync( string roomName = null, string settings = "{}", CancellationToken ct = default)
     {
         var (ok, roomId, err) = await ClientNetworkFacade.Instance.CreateRoomAsync(roomName, settings, ct);
         if (!ok || string.IsNullOrEmpty(roomId))
@@ -97,7 +97,7 @@ public sealed class LobbyCore : ILobbyService
         {
             view?.ShowMessage(err);
         }
-        return (ok, err);
+        return (ok, roomId);
     }
 
     /// <summary>离开当前房间或指定房间。</summary>

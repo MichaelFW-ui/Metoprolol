@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Networking.Protocol;
 using System.Security.Cryptography;
-
+using UnityEngine;
 public enum GameRoomState
 {
     WaitingForPlayers,  // 等待玩家加入
@@ -69,29 +69,61 @@ public class GameRoom
 
     public bool AddPlayer(string playerId)
     {
-        if (string.IsNullOrEmpty(playerId)) return false;
+        Debug.Log($"[GameRoom:{RoomId}] AddPlayer called with playerId={playerId}");
 
+        // 检查玩家ID是否有效
+        if (string.IsNullOrEmpty(playerId))
+        {
+            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: playerId is null or empty");
+            return false;
+        }
+
+        // 检查玩家是否已经在房间中
         if (Players.Contains(playerId))
+        {
+            Debug.Log($"[GameRoom:{RoomId}] Player {playerId} is already in room, returning success");
             return true;
+        }
 
-        if (IsFull()) return false;
+        // 检查房间是否已满
+        if (IsFull())
+        {
+            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: Room is full ({Players.Count}/4 players). Current players: [{string.Join(", ", Players)}]");
+            return false;
+        }
 
+        Debug.Log($"[GameRoom:{RoomId}] Room not full ({Players.Count}/4), looking for available seat");
+
+        // 寻找可用座位
         int selectedSeat = -1;
+        var availableSeats = new List<int>();
         for (int seat = 0; seat < MaxSeats; seat++)
         {
             if (!seatOccupied[seat])
             {
                 selectedSeat = seat;
+                availableSeats.Add(seat);
                 break;
             }
         }
 
-        if (selectedSeat < 0)
-            return false;
+        Debug.Log($"[GameRoom:{RoomId}] Available seats: [{string.Join(", ", availableSeats)}]");
 
+        if (selectedSeat < 0)
+        {
+            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: No available seats found (this should not happen if IsFull() check passed)");
+            return false;
+        }
+
+        // 分配座位给玩家
         seatOccupied[selectedSeat] = true;
         playerSeats[playerId] = selectedSeat;
         Players.Add(playerId);
+
+        Debug.Log($"[GameRoom:{RoomId}] Player {playerId} added successfully. Assigned seat {selectedSeat}");
+        Debug.Log($"[GameRoom:{RoomId}] Room now has {Players.Count} players: [{string.Join(", ", Players)}]");
+        Debug.Log($"[GameRoom:{RoomId}] Seat occupancy: [{string.Join(", ", seatOccupied.Select((occupied, index) => $"Seat{index}:{(occupied ? "occupied" : "available")}"))}]");
+
         return true;
     }
 
@@ -111,7 +143,16 @@ public class GameRoom
 
     public bool RemovePlayer(string playerId)
     {
-        if (!Players.Contains(playerId)) return false;
+        Debug.Log($"[GameRoom:{RoomId}] RemovePlayer called with playerId={playerId}");
+
+        if (!Players.Contains(playerId))
+        {
+            Debug.LogWarning($"[GameRoom:{RoomId}] Player {playerId} is not in room, cannot remove");
+            return false;
+        }
+
+        var currentSeat = playerSeats.TryGetValue(playerId, out var seat2) ? seat2 : -1;
+        Debug.Log($"[GameRoom:{RoomId}] Removing player {playerId} from seat {currentSeat}");
 
         Players.Remove(playerId);
         ReadyPlayers.Remove(playerId);
@@ -120,13 +161,18 @@ public class GameRoom
         {
             seatOccupied[seat] = false;
             playerSeats.Remove(playerId);
+            Debug.Log($"[GameRoom:{RoomId}] Freed seat {seat} for player {playerId}");
         }
 
         if (playerIdToInGameId.TryGetValue(playerId, out var inGameId))
         {
             playerIdToInGameId.Remove(playerId);
             inGameIdToPlayerId.Remove(inGameId);
+            Debug.Log($"[GameRoom:{RoomId}] Removed in-game ID {inGameId} for player {playerId}");
         }
+
+        Debug.Log($"[GameRoom:{RoomId}] Player {playerId} removed successfully. Room now has {Players.Count} players: [{string.Join(", ", Players)}]");
+        Debug.Log($"[GameRoom:{RoomId}] Seat occupancy after removal: [{string.Join(", ", seatOccupied.Select((occupied, index) => $"Seat{index}:{(occupied ? "occupied" : "available")}"))}]");
 
         return true;
     }
@@ -215,6 +261,7 @@ public class GameRoom
         int playerIndex = GetInGameId(playerId);
         if (playerIndex >= 0 && playerIndex < 4 && !canActs[playerIndex])
         {
+            Debug.Log($"{playerId} Sent {ev} but invalid");
             return;
         }
 

@@ -53,6 +53,9 @@ public sealed class WebSocketTransport : INetworkTransport, IAsyncDisposable
         // Fleck 支持 ws://0.0.0.0:port 或 ws://127.0.0.1:port
         _server = new WebSocketServer($"ws://127.0.0.1:{port}");
         // 如需对外访问可用 ws://0.0.0.0:{port}，注意防火墙端口
+        _server.ListenerSocket.NoDelay = true;
+        // _server.ListenerSocket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+
 
         _server.Start(socket =>
         {

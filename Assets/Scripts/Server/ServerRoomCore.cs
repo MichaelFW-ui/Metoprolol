@@ -56,6 +56,7 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         var roomid = args.RoomId;
         var room = _roomsById[roomid];
+        Debug.Log($"All collected. This is Seq {room.CurSeq+1}");
         var reactions = room.Poll();
         DistributeGameReactions(roomid, reactions);
     }
@@ -183,17 +184,30 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         lock (_roomLock)
         {
+            Debug.Log($"[ServerRoomCore] CreateRoom requested by player {ownerPlayerId}");
+
             var idInt = _nextRoomId++;
             var rid = idInt.ToString();
+            Debug.Log($"[ServerRoomCore] Creating new room with ID {rid}");
+
             var room = new GameRoom(idInt.ToString(), storedInfo);
             room.SetState(GameRoomState.WaitingForPlayers);
             room.Completed += OnPlayerActionCollectionCompleted;
             _roomsById[rid] = room;
 
+            Debug.Log($"[ServerRoomCore] Room {rid} created, adding owner {ownerPlayerId}");
+
             if (room.AddPlayer(ownerPlayerId))
             {
                 _playerToRoom[ownerPlayerId] = rid;
+                Debug.Log($"[ServerRoomCore] Owner {ownerPlayerId} successfully added to room {rid}");
             }
+            else
+            {
+                Debug.LogError($"[ServerRoomCore] Failed to add owner {ownerPlayerId} to newly created room {rid}");
+            }
+
+            Debug.Log($"[ServerRoomCore] Room {rid} creation completed. Total rooms: {_roomsById.Count}");
             return rid;
         }
     }
@@ -202,20 +216,70 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         lock (_roomLock)
         {
+            Debug.Log($"[ServerRoomCore] JoinRoom requested: playerId={playerId}, roomId={roomId}");
+
+            // 检查玩家是否已经在目标房间中
             if (_playerToRoom.TryGetValue(playerId, out var cur) && cur == roomId)
-                return true;
-
-            if (!_roomsById.TryGetValue(roomId, out var room)) return false;
-
-            if (_playerToRoom.TryGetValue(playerId, out var oldRid) && _roomsById.TryGetValue(oldRid, out var oldRoom))
             {
-                oldRoom.RemovePlayer(playerId);
-                _playerToRoom.Remove(playerId);
-                if (!oldRoom.Players.Any()) _roomsById.Remove(oldRid);
+                Debug.Log($"[ServerRoomCore] Player {playerId} is already in room {roomId}, returning success");
+                return true;
             }
 
-            if (!room.AddPlayer(playerId)) return false;
+            // 检查房间是否存在
+            if (!_roomsById.TryGetValue(roomId, out var room))
+            {
+                Debug.LogError($"[ServerRoomCore] JoinRoom failed: Room {roomId} does not exist. Available rooms: [{string.Join(", ", _roomsById.Keys)}]");
+                return false;
+            }
+
+            Debug.Log($"[ServerRoomCore] Room {roomId} found. Current state: State={room.State}, Players={room.Players.Count}/4");
+
+            // 如果玩家已经在其他房间，需要先离开旧房间
+            if (_playerToRoom.TryGetValue(playerId, out var oldRid))
+            {
+                Debug.Log($"[ServerRoomCore] Player {playerId} is currently in room {oldRid}, will leave first");
+
+                if (_roomsById.TryGetValue(oldRid, out var oldRoom))
+                {
+                    bool removeSuccess = oldRoom.RemovePlayer(playerId);
+                    Debug.Log($"[ServerRoomCore] Removed player {playerId} from old room {oldRid}: {removeSuccess}");
+
+                    if (!oldRoom.Players.Any())
+                    {
+                        _roomsById.Remove(oldRid);
+                        Debug.Log($"[ServerRoomCore] Old room {oldRid} was empty and has been removed");
+                    }
+                }
+                else
+                {
+                    Debug.LogWarning($"[ServerRoomCore] Old room {oldRid} not found in _roomsById, but player was mapped to it");
+                }
+                _playerToRoom.Remove(playerId);
+            }
+            else
+            {
+                Debug.Log($"[ServerRoomCore] Player {playerId} was not in any room previously");
+            }
+
+            // 尝试将玩家添加到目标房间
+            Debug.Log($"[ServerRoomCore] Attempting to add player {playerId} to room {roomId}");
+            Debug.Log($"[ServerRoomCore] Room {roomId} details before adding: Players=[{string.Join(", ", room.Players)}], State={room.State}");
+
+            bool addSuccess = room.AddPlayer(playerId);
+
+            if (!addSuccess)
+            {
+                Debug.LogError($"[ServerRoomCore] JoinRoom failed: GameRoom.AddPlayer returned false for player {playerId} in room {roomId}");
+                Debug.LogError($"[ServerRoomCore] Possible reasons: 1) Room is full (4/4), 2) Player ID is null/empty, 3) Player already in room, 4) No available seats");
+                Debug.LogError($"[ServerRoomCore] Room {roomId} current status: Players={room.Players.Count}, State={room.State}");
+                return false;
+            }
+
+            // 成功加入房间
             _playerToRoom[playerId] = roomId;
+            Debug.Log($"[ServerRoomCore] Player {playerId} successfully joined room {roomId}");
+            Debug.Log($"[ServerRoomCore] Room {roomId} now has {room.Players.Count} players: [{string.Join(", ", room.Players)}]");
+
             return true;
         }
     }
@@ -224,13 +288,35 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         lock (_roomLock)
         {
-            if (!_playerToRoom.TryGetValue(playerId, out var rid)) return;
+            Debug.Log($"[ServerRoomCore] LeaveRoom requested by player {playerId}");
+
+            if (!_playerToRoom.TryGetValue(playerId, out var rid))
+            {
+                Debug.LogWarning($"[ServerRoomCore] Player {playerId} is not in any room, cannot leave");
+                return;
+            }
+
+            Debug.Log($"[ServerRoomCore] Player {playerId} is in room {rid}, removing from room");
+
             if (_roomsById.TryGetValue(rid, out var room))
             {
-                room.RemovePlayer(playerId);
-                if (!room.Players.Any()) _roomsById.Remove(rid);
+                bool removeSuccess = room.RemovePlayer(playerId);
+                Debug.Log($"[ServerRoomCore] Removed player {playerId} from room {rid}: {removeSuccess}");
+                Debug.Log($"[ServerRoomCore] Room {rid} now has {room.Players.Count} players: [{string.Join(", ", room.Players)}]");
+
+                if (!room.Players.Any())
+                {
+                    _roomsById.Remove(rid);
+                    Debug.Log($"[ServerRoomCore] Room {rid} is now empty and has been removed");
+                }
             }
+            else
+            {
+                Debug.LogWarning($"[ServerRoomCore] Room {rid} not found in _roomsById, but player was mapped to it");
+            }
+
             _playerToRoom.Remove(playerId);
+            Debug.Log($"[ServerRoomCore] Player {playerId} has left room {rid}");
         }
     }
 
@@ -334,6 +420,18 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
 
         return true;
+    }
+
+    public int GetCurSeq(string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (_roomsById.TryGetValue(roomId, out var room))
+            {
+                return room.CurSeq;
+            }
+            return -1;
+        }
     }
     #endregion
 }

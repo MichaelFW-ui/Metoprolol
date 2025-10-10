@@ -207,7 +207,7 @@ public class ClientNetworkFacade : MonoBehaviour
     // ------------------------------------------------------------------
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new RegisterReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
+        var req = new RegisterReq { PlayerId = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
         var (ok, data, err) = await Api.RequestAsync<RegisterReq, RegisterResp>(
             RoutesDefs.Lobby.Register, req, TimeSpan.FromSeconds(8), ct);
 
@@ -217,7 +217,7 @@ public class ClientNetworkFacade : MonoBehaviour
 
     public async Task<(bool ok, string err)> LoginAsync(string username, string passwordPlain, CancellationToken ct = default)
     {
-        var req = new LoginReq { Username = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
+        var req = new LoginReq { PlayerId = username, PasswordMD5 = HashUtil.Md5(passwordPlain) };
         var (ok, data, err) = await Api.RequestAsync<LoginReq, LoginResp>(
             RoutesDefs.Lobby.Login, req, TimeSpan.FromSeconds(8), ct);
 
