@@ -13,5 +13,7 @@ public interface IAuthService
     Task OnLoginClicked();
     Task OnRegisterClicked();
     void OnInputChanged();
+
+    void SetPlayerId(string playerId);
 }
 

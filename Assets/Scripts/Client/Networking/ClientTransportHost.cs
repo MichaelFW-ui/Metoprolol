@@ -16,7 +16,7 @@ public class ClientTransportHost : MonoBehaviour
     private ClientNetworkFacade facade;
     private MessageRouter router;
     public RouterClient Api { get; private set; }
-    private string serverUri = "ws://localhost:7777/";
+    private string serverUri = "ws://127.0.0.1:7777/";
     private bool manualStart;
 
     void Awake()
@@ -74,7 +74,7 @@ public class ClientTransportHost : MonoBehaviour
         });
     }
 
-    private async Task ReconnectAsync()
+    public async Task ReconnectAsync()
     {
         // 1) 释放旧 transport（忽略异常）
         try { if (transport != null) await transport.DisposeAsync(); } catch { }

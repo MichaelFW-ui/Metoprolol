@@ -2,6 +2,8 @@ using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 using Server.AgentCore;
+using System;
+using UnityEditor;
 
 public class ServerGameCore : MonoBehaviour, IServerGameCore
 {
@@ -271,17 +273,51 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
 
     public bool AgentSendNoneEvent(string playerId)
     {
-        // 使用AgentCore发送NoneEvent
-        var success = AgentCore?.AgentSendNoneEvent(playerId) ?? false;
-        if (success)
+        // 检查Agent是否存在
+        if (!AgentCore.IsAgentRunning(playerId))
         {
-            Debug.Log($"[CLI] Agent {playerId} sent NoneEvent via AgentCore");
-            return true;
-        }
-        else
-        {
-            Debug.LogError($"[CLI] Agent {playerId} failed to send NoneEvent via AgentCore");
+            Debug.LogError($"[CLI] Agent {playerId} send NoneEvent failed: agent not found or not running");
             return false;
         }
+
+        // 获取玩家所在的房间ID
+        var roomId = Room?.GetRoomIdForPlayer(playerId);
+        if (string.IsNullOrEmpty(roomId))
+        {
+            Debug.LogError($"[CLI] Agent {playerId} send NoneEvent failed: player not in any room");
+            return false;
+        }
+
+        try
+        {
+            // 直接调用ServerRoomCore的OnMjaiAction方法，模拟Agent发送NoneEvent
+            var noneEvent = new NoneEvent();
+            var expectedSeq = Room.GetCurSeq(roomId) + 1; // 获取当前房间序列号+1
+
+            Room.OnMjaiAction(playerId, noneEvent, expectedSeq, roomId);
+
+            Debug.Log($"[CLI] Agent {playerId} sent NoneEvent (seq: {expectedSeq}) to room {roomId}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[CLI] Agent {playerId} failed to send NoneEvent: {ex.Message}");
+            return false;
+        }
+    }
+
+    public bool AutoJoinThree(string roomId)
+    {
+        RegisterAgent("agent1");
+        RegisterAgent("agent2");
+        RegisterAgent("agent3");
+        LoginAgent("agent1");
+        LoginAgent("agent2");
+        LoginAgent("agent3");
+        bool Ok = true; 
+        Ok &= AgentJoinRoom("agent1", roomId);
+        Ok &= AgentJoinRoom("agent2", roomId);
+        Ok &= AgentJoinRoom("agent3", roomId);
+        return Ok;
     }
 }

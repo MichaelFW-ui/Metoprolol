@@ -7,7 +7,7 @@ namespace Networking.Protocol
     // ------------------------------------------------------------------
     public sealed class RegisterReq
     {
-        public string Username { get; set; }
+        public string PlayerId { get; set; }
         public string PasswordMD5 { get; set; }
     }
 
@@ -19,7 +19,7 @@ namespace Networking.Protocol
 
     public sealed class LoginReq
     {
-        public string Username { get; set; }
+        public string PlayerId { get; set; }
         public string PasswordMD5 { get; set; }
     }
 

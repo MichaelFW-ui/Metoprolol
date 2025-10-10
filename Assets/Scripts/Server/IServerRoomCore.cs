@@ -26,4 +26,5 @@ public interface IServerRoomCore
     int GetSeatInRoom(string playerId, string roomId);
     List<string> GetReadyPlayers(string roomId);
     bool SetPlayerReady(string playerId, bool isReady);
+    int GetCurSeq(string roomId);
 }

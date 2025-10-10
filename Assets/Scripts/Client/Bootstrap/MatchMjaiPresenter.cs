@@ -1236,7 +1236,7 @@ public sealed class MatchMjaiPresenter
 
     public void HandleGameStarted(string roomId, string gameId, IReadOnlyDictionary<string, int> playerMap)
     {
-        Debug.Log($"[MatchMjaiPresenter] Game started room={roomId} game={gameId}");
+        Debug.Log($"[MatchMjaiPresenter] Game started room={roomId} game={gameId}. 各玩家需要发送Noneevent启动循环。");
         // TODO: 初始化模型 / UI 状态。
         this.roomId = roomId;
         this.mapping = playerMap;

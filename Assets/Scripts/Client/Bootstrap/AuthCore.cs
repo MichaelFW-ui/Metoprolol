@@ -21,6 +21,11 @@ public sealed class AuthCore : IAuthService
         _view = view;
     }
 
+    public void SetPlayerId(string playerId)
+    {
+        _state.SetSelfPlayerId(playerId);
+    }
+
 
     // ===== 网络请求 =====
     public async Task<(bool ok, string err)> RegisterAsync(string username, string passwordPlain, CancellationToken ct = default)

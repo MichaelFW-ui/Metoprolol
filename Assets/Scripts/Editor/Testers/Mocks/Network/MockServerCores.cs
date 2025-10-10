@@ -236,4 +236,9 @@ public sealed class MockServerRoomCore : IServerRoomCore
 
         return true;
     }
+
+    public int GetCurSeq(string roomId)
+    {
+        return 0; // Mock: always return 0
+    }
 }

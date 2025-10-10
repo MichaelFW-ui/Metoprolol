@@ -62,7 +62,7 @@ public static class TransportLayerTester
             Debug.Log($"🔌 服务器监听地址: ws://127.0.0.1:{port}/");
 
             // 启动客户端（Fleck 不看 path，根路径即可）
-            client.StartClient($"ws://localhost:{port}");
+            client.StartClient($"ws://127.0.0.1:{port}");
             Debug.Log($"🔌 客户端开始连接 ws://localhost:{port}");
 
             // 以“拿到分配的 ClientId”为 ready 判定

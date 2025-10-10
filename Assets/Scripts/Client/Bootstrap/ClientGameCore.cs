@@ -7,6 +7,7 @@ using Networking.Protocol;
 using UnityEngine.SceneManagement;
 using System;
 using Unity.Mathematics;
+using System.Threading.Tasks;
 
 public enum ClientGameState
 {
@@ -162,7 +163,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     }
 
     // 被 Facade 在断线时调用：切回主界面等待重新登录
-    public void OnTransportDisconnected()
+    public async Task OnTransportDisconnected()
     {
         try
         {
@@ -173,6 +174,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
             }
         }
         catch { }
+        await ClientTransportHost.Instance.ReconnectAsync();
 
         Debug.Log("[Network] Disconnected. Returning to login screen.");
         // 注意：请将 "Login" 替换为你的登录场景名称或索引
