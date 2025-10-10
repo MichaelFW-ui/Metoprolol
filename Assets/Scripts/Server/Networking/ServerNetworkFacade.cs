@@ -75,6 +75,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         if (playerIdToClientId.TryGetValue(playerId, out var cid))
         {
             ServerTransportHost.Instance.SendEventToClient(cid, RoutesDefs.Events.Mjai, JToken.FromObject(batch));
+            Debug.Log($"Sent {Newtonsoft.Json.JsonConvert.SerializeObject(batch)} to {playerId}");
         }
     }
 

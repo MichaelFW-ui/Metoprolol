@@ -121,7 +121,7 @@ public class TileView : MonoBehaviour
 
     public void SetActive(bool ac)
     {
-        Debug.Log($"Set {ac}");
+        // Debug.Log($"Set {ac}");
         gameObject.SetActive(ac);
     }
 

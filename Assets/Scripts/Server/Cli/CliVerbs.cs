@@ -59,6 +59,9 @@ namespace DS.CLI
         public string PlayerId { get; set; }
     }
 
+    [Verb("agent-none-3", HelpText = "Send NoneEvent from agent1, agent2, agent3 to advance game process.")]
+    public class AgentNone3Verb { }
+
     [Verb("autojointhree", HelpText = "Create 3 agents and auto join room id")]
     public class AgentAutoJoinVerb
     {
