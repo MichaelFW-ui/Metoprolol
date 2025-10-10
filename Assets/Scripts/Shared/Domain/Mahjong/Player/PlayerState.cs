@@ -1211,15 +1211,30 @@ public class PlayerState
     public void UpdateShanten()
     {
         var shantenCalculator = new Shanten();
-        shanten = shantenCalculator.CalculateShanten(tehai);
+        if (tehai.GetTiles().Count % 3 == 1)
+        {
+
+            shanten = shantenCalculator.CalculateShanten(tehai);
+        }
+        else
+        {
+            shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
+        }
     } // end of UpdateShanten
 
+    /// <summary>
+    /// 必须在3N+1的长度下使用。
+    /// </summary>
     public void UpdateWaitsAndFuriten()
     {
         Array.Fill(waits, false);
         atFuriten = false;
+        if (this.shanten != 0)
+            return;
 
-        var waitsList = AgariCalculator.CalculateWaits(tehai);
+        // var waitsList = AgariCalculator.CalculateWaits(tehai);
+        var shanten = new Shanten();
+        var waitsList = shanten.CalculateNextShantenNeeds(tehai).Select(i => Tile.From34Index(i));
         foreach (Tile tid in waitsList)
         {
             waits[tid.To34Index()] = true;
@@ -1232,8 +1247,17 @@ public class PlayerState
 
     public AgariPoint GetAgariPoints(bool isRon, List<Tile> uraIndicators, out AgariYakuAndDoraResult yakuresult)
     {
-        try
         {
+            if (tehai == null)
+            {
+                throw new InvalidOperationException("Tehai is null");
+            }
+
+
+            if (bakaze == null || jikaze == null)
+            {
+                throw new InvalidOperationException("Bakaze or Jikaze is null");
+            }
             if ((isRon && !lastCans.canRonAgari) || (!isRon && !lastCans.canTsumoAgari))
             {
                 throw new InvalidOperationException("Cannot agari in current state");
@@ -1291,7 +1315,7 @@ public class PlayerState
             var points = agari.GetAgariPoint(relOya == 0);
             // this.yaku = agariCalc.yaku;
             var aka = GetAkaDoraCount(0);
-            this.yaku = AgariYakuAndDoraResult.FromBase(agariCalc.yaku, dorasOwned[0]-aka, aka, uraDoraCount);
+            this.yaku = AgariYakuAndDoraResult.FromBase(agariCalc.yaku, dorasOwned[0] - aka, aka, uraDoraCount);
             this.yaku.Han = agari.Han;
             this.yaku.Fu = agari.Fu;
             if (isRon)
@@ -1313,12 +1337,6 @@ public class PlayerState
             }
             yakuresult = this.yaku;
             return points;
-        }
-        catch (Exception ex)
-        {
-            Debug.LogError($"GetAgariPoints failed: {ex.Message}");
-            yakuresult = new AgariYakuAndDoraResult();
-            return new AgariPoint(); // 返回默认值
         }
     }
 

@@ -210,23 +210,7 @@ public class AgariCalculator
             .DefaultIfEmpty()
             .Max();
     }
-    public static List<Tile> CalculateWaits(Tehai tehai)
-    {
-        var waits = new List<Tile>();
-        var tehai34 = tehai.To34Index();
-        for (int t = 0; t < 34; t++)
-        {
-            if (tehai34[t] == 4) continue;
 
-            var tmp = new Tehai_34(tehai.GetTiles());
-            tmp[t]++;
-            var tile = Tile.From34Index(t);
-            var calc = new AgariCalculator(new Tehai(tmp.ToTiles()), tile, false);
-            if (calc.SearchYakus() != null)
-                waits.Add(tile);
-        }
-        return waits;
-    }
 
     public static List<Tile> CalculateWaitsYakuNashiOK(Tehai tehai)
     {

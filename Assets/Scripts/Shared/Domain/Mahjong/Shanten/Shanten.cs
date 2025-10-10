@@ -30,6 +30,7 @@ public class Shanten
 /// <returns></returns>
     public int CalculateShanten(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
     {
+        UnityEngine.Debug.Assert(tehai.GetTiles().Count % 3 == 1);
         var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
         return CalculateShanten(tiles34, useChiitoitsu, useKokushi);
     }
@@ -64,6 +65,8 @@ public class Shanten
         var now_shanten = CalculateShanten(tehai, useChiitoitsu, useKokushi);
         for (int tid = 0; tid < 34; ++tid)
         {
+            if (tehai.GetCertainTileListIncludingAka(Tile.From34Index(tid).ToString()).Count == 4)
+                continue;
             var s = CalculateShanten(tehai + Tile.From34Index(tid), useChiitoitsu, useKokushi);
             if (s == now_shanten - 1)
                 ret.Add(tid);
