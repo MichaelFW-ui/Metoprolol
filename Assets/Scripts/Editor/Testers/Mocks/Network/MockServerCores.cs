@@ -12,6 +12,68 @@ public sealed class MockServerGameCore : IServerGameCore
         Auth = new MockServerAuthCore();
         Room = new MockServerRoomCore();
     }
+
+    // CLI API实现 - 空函数实现
+    public string GetServerStatus()
+    {
+        return "Mock Server Status: Running";
+    }
+
+    public string GetPlayerInfo(string playerId)
+    {
+        return $"Mock Player Info: {playerId}";
+    }
+
+    public string GetRoomInfo(string roomId)
+    {
+        return $"Mock Room Info: {roomId}";
+    }
+
+    public string ListAllRooms()
+    {
+        return "Mock Rooms: room-1, room-2";
+    }
+
+    public string ListAllPlayers()
+    {
+        return "Mock Players: player1, player2";
+    }
+
+    public bool ForceDisconnectPlayer(string playerId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    public bool ForceCloseRoom(string roomId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    // CLI Agent API实现 - 空函数实现
+    public bool RegisterAgent(string playerId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    public bool LoginAgent(string playerId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    public bool AgentCreateRoom(string playerId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    public bool AgentJoinRoom(string playerId, string roomId)
+    {
+        return true; // Mock: always succeed
+    }
+
+    public bool AgentSendNoneEvent(string playerId)
+    {
+        return true; // Mock: always succeed
+    }
 }
 
 public sealed class MockServerAuthCore : IServerAuthCore

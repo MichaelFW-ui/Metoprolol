@@ -12,6 +12,7 @@ public class RiichiAgent
     {
         _random = new Random();
         _agentPlayerId = agentPlayerId;
+        _playerState = new PlayerState(agentPlayerId);
     }
 
     public MjaiEvent DecideAction(MjaiEvent mjaiEvent)
