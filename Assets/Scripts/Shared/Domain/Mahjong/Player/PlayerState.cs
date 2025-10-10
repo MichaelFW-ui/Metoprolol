@@ -1252,8 +1252,6 @@ public class PlayerState
             {
                 throw new InvalidOperationException("Tehai is null");
             }
-
-
             if (bakaze == null || jikaze == null)
             {
                 throw new InvalidOperationException("Bakaze or Jikaze is null");
@@ -1305,10 +1303,13 @@ public class PlayerState
             int uraDoraCount = 0;
             if (riichiAccepted[0])
             {
-                foreach (var ura in uraIndicators)
+                if (uraIndicators != null)
                 {
-                    var nextDora = ura.NextMaintainType();
-                    uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
+                    foreach (var ura in uraIndicators)
+                    {
+                        var nextDora = ura.NextMaintainType();
+                        uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
+                    }
                 }
             }
             var agari = agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount);
