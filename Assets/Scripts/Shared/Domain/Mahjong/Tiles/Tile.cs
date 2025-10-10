@@ -98,6 +98,10 @@ public class Tile : IComparable<Tile>
                _isRed == other._isRed;
     }
 
+    public static bool operator ==(Tile? left, Tile? right)
+        => left is null ? right is null : left.Equals(right);
+
+    public static bool operator !=(Tile? left, Tile? right) => !(left == right);
     public override int GetHashCode()
     {
         return HashCode.Combine(_type, _number, _isRed);

@@ -358,26 +358,34 @@ public class PlayerState
                     return lastCans.canRiichi;
 
                 case MjaiEvent.EventTypes.Chi:
+                    var chicheck = 0;
                     var chi = (ChiEvent)ev;
                     if ((chi.target + 1) % 4 != chi.actor) return false;
+                    Debug.Log($"ChiCheck {chicheck++} {chi.pai} {lastKawaTile}");
                     var chiTile = new Tile(chi.pai);
-                    if (lastKawaTile != chiTile) return false;
+                    if (!lastKawaTile.Equals(chiTile)) return false;
+                    Debug.Log($"ChiCheck {chicheck++}");
                     return chi.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0) &&
                            (lastCans.canChiLow || lastCans.canChiMid || lastCans.canChiHigh);
 
                 case MjaiEvent.EventTypes.Pon:
+                    var poncheck = 0;
+                    Debug.Log($"PonCheck {poncheck++}");
                     var pon = (PonEvent)ev;
                     if (pon.target == pon.actor) return false;
+                    Debug.Log($"PonCheck {poncheck++}");
                     var ponTile = new Tile(pon.pai);
-                    if (lastKawaTile != ponTile) return false;
+                    if (!lastKawaTile.Equals(ponTile)) return false;
+                    Debug.Log($"PonCheck {poncheck++}");
                     if (!lastCans.canPon) return false;
+                    Debug.Log($"PonCheck {poncheck++}");
                     return pon.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
 
                 case MjaiEvent.EventTypes.Daiminkan:
                     var daiminkan = (DaiminkanEvent)ev;
                     if (daiminkan.target == daiminkan.actor) return false;
                     var daiminkanTile = new Tile(daiminkan.pai);
-                    if (lastKawaTile != daiminkanTile) return false;
+                    if (!lastKawaTile.Equals(daiminkanTile)) return false;
                     if (!lastCans.canDaiminkan) return false;
                     return daiminkan.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
 
@@ -686,6 +694,7 @@ public class PlayerState
         kawa[actorRel].Add(kawaItem);
         kawaOverview[actorRel].Add(pai);
         lastKawaTile = pai;
+        Debug.Log($" last kawa tile is {pai}");
 
         if (!tsumogiri)
         {

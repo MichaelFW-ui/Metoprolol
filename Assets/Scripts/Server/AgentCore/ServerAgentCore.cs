@@ -230,15 +230,15 @@ namespace Server.AgentCore
                 // Debug.LogError($"[ServerAgentCore] Error processing agent message: {ex.Message}");
 
                 // 发送NoneEvent作为fallback
-                var fallbackResponse = new NoneEvent();
-                SendResponseToRoomCore(new AgentResponse
-                {
-                    PlayerId = message.PlayerId,
-                    ResponseEvent = fallbackResponse,
-                    ResponseSeq = message.CurrentSendingSeq + 1,
-                    RoomId = message.RoomId,
-                    Timestamp = DateTime.UtcNow
-                });
+                // var fallbackResponse = new NoneEvent();
+                // SendResponseToRoomCore(new AgentResponse
+                // {
+                //     PlayerId = message.PlayerId,
+                //     ResponseEvent = fallbackResponse,
+                //     ResponseSeq = message.CurrentSendingSeq + 1,
+                //     RoomId = message.RoomId,
+                //     Timestamp = DateTime.UtcNow
+                // });
             }
         }
 
