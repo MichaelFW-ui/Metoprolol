@@ -43,10 +43,7 @@ namespace Server.AgentCore
 
             try
             {
-                // 创建Agent实例（根据playerId生成不同的随机种子）
-                var seed = playerId.GetHashCode();
-                var random = new System.Random(seed);
-                var agentPlayerId = (byte)Math.Abs(random.Next() % 4);
+                byte agentPlayerId = 0;
                 var agent = new RiichiAgent(agentPlayerId);
 
                 if (_agents.TryAdd(playerId, agent))
@@ -75,6 +72,18 @@ namespace Server.AgentCore
             {
                 Debug.LogError($"[ServerAgentCore] Failed to register agent {playerId}: {ex.Message}");
                 return false;
+            }
+        }
+
+
+        public void AgentSetInGameId(IReadOnlyDictionary<string, int> playerInGameIds)
+        {
+            foreach (var id in playerInGameIds.Keys)
+            {
+                if (IsAgentPlayer(id))
+                {
+                    _agents[id]._playerState.playerId = (byte)playerInGameIds[id];
+                }
             }
         }
 
@@ -190,6 +199,8 @@ namespace Server.AgentCore
             {
                 // 使用RiichiAgent决策动作
                 var responseEvent = agent.DecideAction(message.MjaiEvent);
+                if (!agent._playerState.lastCans.CanAct)
+                    return;
 
                 // 计算响应序号（收到什么就回复什么+1）
                 var responseSeq = message.CurrentSendingSeq + 1;

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using System.Security.Cryptography;
 using System.Text;
+using System.Linq;
 
 public readonly struct BoardInitProof
 {
@@ -64,7 +65,10 @@ public class Board
         string deckSignature = BuildDeckSignature(deck);
 
         for (int i = 0; i < 4; i++)
+        {
             haipai[i] = deck.GetRange(i * 13, 13);
+            Debug.Assert(haipai[i].Count == 13);
+        }
 
         int idx = 13 * 4;
         rinshan = deck.GetRange(idx, 4); idx += 4;

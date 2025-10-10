@@ -194,9 +194,9 @@ public sealed class MatchCore : IMatchService
             ? new Dictionary<string, int>(mapping)
             : new Dictionary<string, int>();
 
-        if (!string.IsNullOrEmpty(status.SelfPlayerId) && playerInGameIds.TryGetValue(status.SelfPlayerId, out var inGameId))
+        if (!string.IsNullOrEmpty(status.SelfPlayerId))
         {
-            playerState.playerId = (byte)Mathf.Clamp(inGameId, 0, 3);
+            playerState.playerId = (byte)Mathf.Clamp(playerInGameIds[status.SelfPlayerId], 0, 3);
         }
 
         seqExpecting = 0;

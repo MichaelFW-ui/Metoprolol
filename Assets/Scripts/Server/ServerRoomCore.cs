@@ -64,7 +64,7 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         var roomid = args.RoomId;
         var room = _roomsById[roomid];
-        Debug.Log($"All collected. This is Seq {room.CurSeq+1}");
+        Debug.Log($"All collected. This is Seq {room.CurSeq + 1}");
         var reactions = room.Poll();
         DistributeGameReactions(roomid, reactions);
     }
@@ -82,20 +82,21 @@ public sealed class ServerRoomCore : IServerRoomCore
             if (ServerAgentCore.IsAgentPlayer(playerId))
             {
                 // Agent玩家：通过消息总线发送
-                foreach (var mjaiEvent in filtered[i])
+                for (int j = 0; j < filtered[i].Count; ++j)
                 {
-                    _agentCore?.MessageBus.SendMessageToAgent(playerId, mjaiEvent, room.CurSeq + 1, roomId);
+                    _agentCore?.MessageBus.SendMessageToAgent(playerId, filtered[i][j], room.CurSeq + j + 1, roomId);
+                    Debug.Log($"[ServerRoomCore] Sent {Newtonsoft.Json.JsonConvert.SerializeObject(filtered[i][j])} to agent {playerId} via message bus");
                 }
-                Debug.Log($"[ServerRoomCore] Sent events to agent {playerId} via message bus");
             }
             else
             {
                 // 普通玩家：通过网络发送
-                ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq+1);
+                ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq + 1);
             }
         }
         room.UpdateCurSeq(reactions.Count);
         room.lock_moveon = false;
+        room.SetCollecting();
     }
     #endregion
 
@@ -392,9 +393,8 @@ public sealed class ServerRoomCore : IServerRoomCore
                 return false;
             }
 
-            readyApplied = true;
             roomId = rid;
-
+            readyApplied = true;
             if (room.IsFull() && room.GetReadyPlayers().Count == 4 &&
                 (room.State == GameRoomState.WaitingForPlayers || room.State == GameRoomState.Finished))
             {
@@ -426,7 +426,15 @@ public sealed class ServerRoomCore : IServerRoomCore
 
         if (startInfo != null)
         {
-            facade?.BroadcastGameStarted(startInfo);
+            if (ServerAgentCore.IsAgentPlayer(playerId))
+            {
+                _agentCore.AgentSetInGameId(startInfo.PlayerInGameIds);
+            }
+            else
+            {
+                facade?.BroadcastGameStarted(startInfo);
+            }
+
         }
 
         return true;

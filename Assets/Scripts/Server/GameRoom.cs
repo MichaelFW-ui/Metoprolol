@@ -6,12 +6,19 @@ using Newtonsoft.Json.Linq;
 using Networking.Protocol;
 using System.Security.Cryptography;
 using UnityEngine;
+using System.Net.Security;
 public enum GameRoomState
 {
     WaitingForPlayers,  // 等待玩家加入
     ReadyToStart,       // 房间已满，准备开始
     InProgress,         // 游戏进行中
     Finished            // 游戏结束
+}
+
+public enum InGameState
+{
+    Collecting,
+    Processing
 }
 public struct CollectionsCompletedArgs
 {
@@ -25,6 +32,8 @@ public class GameRoom
 {
     private Game game;
     private readonly ServerStoredInfo storedInfo;
+
+    private InGameState __ss = InGameState.Collecting;
     public Game CurrentGame => game;
     public string RoomId { get; private set; }  // 房间唯一标识符
     public string GameId { get; set; }       // 游戏实例ID (预留UUID支持)
@@ -46,7 +55,7 @@ public class GameRoom
 
     public event Action<CollectionsCompletedArgs> Completed;
 
-    public bool lock_moveon = true;
+    public bool lock_moveon = false;
 
 
 
@@ -235,6 +244,7 @@ public class GameRoom
         CurSeq = -1;
         kickoffPending = true;
         SetState(GameRoomState.ReadyToStart);
+        __ss = InGameState.Collecting;
     }
 
     // ID转换方法
@@ -272,11 +282,17 @@ public class GameRoom
             currentReactions[playerId] = ev;
         }
     }
-
+public void SetCollecting()
+    {
+        __ss = InGameState.Collecting;
+    }
     public void CheckMoveOn()
     {
         if (lock_moveon)
             return;
+        if (__ss != InGameState.Collecting)
+            return;
+        // Debug.Log("Check");
         // 检查是否所有有权限行动的玩家都已经响应
         bool allActed = true;
         for (int i = 0; i < 4; i++)
@@ -295,7 +311,9 @@ public class GameRoom
 
         if (allActed && currentReactions.Count > 0)
         {
+            __ss = InGameState.Processing;
             Completed?.Invoke(new CollectionsCompletedArgs(RoomId));
+            currentReactions.Clear();
         }
     }
     public List<MjaiEvent> Poll()

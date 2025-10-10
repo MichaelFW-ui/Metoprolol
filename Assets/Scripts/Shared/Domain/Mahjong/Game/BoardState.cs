@@ -88,7 +88,7 @@ public class BoardState
 
     public bool Haipai()
     {
-        try
+        // try
         {
             // 计算场风 (1z=东, 2z=南, 3z=西, 4z=北)
             var bakaze = new Tile('z', (int)(1 + this.board.kyoku / 4));
@@ -122,13 +122,14 @@ public class BoardState
             this.Broadcast(firstTsumo);
             this.AddLog(firstTsumo);
 
+
             return true;
         }
-        catch (Exception ex)
-        {
-            Debug.LogError($"Haipai failed: {ex.Message}");
-            return false;
-        }
+        // catch (Exception ex)
+        // {
+        //     Debug.LogError($"Haipai failed: {ex.Message}");
+        //     return false;
+        // }
     }
 
     public bool AbortiveRyukyoku(RyukyokuEvent.RyukyokuType reason)

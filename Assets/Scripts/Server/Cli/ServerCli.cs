@@ -110,6 +110,7 @@ namespace DS.CLI
                 AgentCreateRoomVerb,
                 AgentJoinRoomVerb,
                 AgentSendNoneVerb,
+                AgentNone3Verb,
                 AgentAutoJoinVerb
             >(argv);
 
@@ -152,6 +153,28 @@ namespace DS.CLI
             {
                 var ok = server?.AgentSendNoneEvent(o.PlayerId) ?? false;
                 AnsiConsole.MarkupLine(ok ? $"[green]Agent {o.PlayerId} sent NoneEvent[/]" : $"[red]Failed to send NoneEvent from {o.PlayerId}[/]");
+            }))
+            .WithParsed<AgentNone3Verb>(_ => EnqueueMain(() =>
+            {
+                // 让 agent1, agent2, agent3 依次发送 NoneEvent
+                var agentIds = new[] { "agent1", "agent2", "agent3" };
+                var successCount = 0;
+
+                foreach (var agentId in agentIds)
+                {
+                    var ok = server?.AgentSendNoneEvent(agentId) ?? false;
+                    if (ok)
+                    {
+                        successCount++;
+                        AnsiConsole.MarkupLine($"[green]Agent {agentId} sent NoneEvent[/]");
+                    }
+                    else
+                    {
+                        AnsiConsole.MarkupLine($"[red]Failed to send NoneEvent from {agentId}[/]");
+                    }
+                }
+
+                AnsiConsole.MarkupLine($"[grey]Summary: {successCount}/{agentIds.Length} agents sent NoneEvent[/]");
             }))
             .WithNotParsed(errs =>
             {
@@ -199,6 +222,7 @@ namespace DS.CLI
             AnsiConsole.MarkupLine(CliEscape("- agent-create-room <pid>  Create room with agent (auto-joins)"));
             AnsiConsole.MarkupLine(CliEscape("- agent-join-room <pid> <rid>  Make agent join room and ready"));
             AnsiConsole.MarkupLine(CliEscape("- agent-send-none <pid>    Send NoneEvent from agent"));
+            AnsiConsole.MarkupLine(CliEscape("- agent-none-3             Send NoneEvent from agent1, agent2, agent3"));
             AnsiConsole.MarkupLine(CliEscape("- autojointhree <rid>    three agents join"));
             AnsiConsole.MarkupLine(CliEscape("- shutdown [--graceful]    Stop server")); // 这里就不会炸了
             AnsiConsole.MarkupLine(CliEscape("- help                     Show this help"));
@@ -255,6 +279,7 @@ namespace DS.CLI
                    "  agent-create-room <playerId>\n" +
                    "  agent-join-room <playerId> <roomId>\n" +
                    "  agent-send-none <playerId>\n" +
+                   "  agent-none-3\n" +
                    "  shutdown [/] [[--graceful]]\n";
         }
     }

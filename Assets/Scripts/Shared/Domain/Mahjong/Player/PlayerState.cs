@@ -463,7 +463,7 @@ public class PlayerState
 
         Debug.Log("StartKyoku 2");
         // tehai = new Tehai(string.Join("", tehais[playerId]));
-        Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
+        // Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
         this.bakaze = new Tile(bakaze);
         this.honba = honba;
         this.kyotaku = kyotaku;
@@ -472,7 +472,7 @@ public class PlayerState
         this.kyoku = (byte)(kyoku - 1);
         this.yaku = new();
 
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
         this.isAllLast = bakaze switch
         {
             "1z" => false,
@@ -488,7 +488,7 @@ public class PlayerState
         dorasSeen = 0;
         Array.Fill(akasInHand, false);
 
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
         ankanCandidates.Clear();
         kakanCandidates.Clear();
         chankanChance = false;
@@ -506,7 +506,7 @@ public class PlayerState
         minkans.Clear();
         ankans.Clear();
 
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
         kansOnBoard = 0;
         tehaiLenDiv3 = 4;
         hasNextShantenDiscard = false;
@@ -529,25 +529,25 @@ public class PlayerState
         lastSelfTsumo = null;
         lastKawaTile = null;
 
-        Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
-        Debug.Log("StartKyoku 2");
+        // Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
+        // Debug.Log("StartKyoku 2");
         UpdateRank();
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
         AddDoraIndicator(new Tile(doraMarker));
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
 
         foreach (var t in tehais[playerId])
         {
             WitnessTile(t);
             MoveTile(t, TehaiChangeType.Tsumo);
         }
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
 
         Debug.Log($"StartKyoku 2 {tehai} {tehai.GetTiles().Count} {string.Join("", tehais[playerId])}");
         UpdateShanten();
-        Debug.Log("StartKyoku 2");
+        // Debug.Log("StartKyoku 2");
         UpdateWaitsAndFuriten();
-        Debug.Log("StartKyoku 2");
+        Debug.Log("StartKyoku 2 END");
         // PadKawaAtStart();
     }
 

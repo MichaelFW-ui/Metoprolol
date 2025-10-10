@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 public class RiichiAgent
 {
     private readonly Random _random;
-    private PlayerState _playerState;
+    public PlayerState _playerState;
     private readonly byte _agentPlayerId;
 
     public RiichiAgent(byte agentPlayerId = 0)
@@ -17,7 +18,7 @@ public class RiichiAgent
 
     public MjaiEvent DecideAction(MjaiEvent mjaiEvent)
     {
-
+        
         // 更新PlayerState
         _playerState.Update(mjaiEvent);
 

@@ -2,8 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.Events;
+// 这里不能用UnityEngine.UI，Claude code你别瞎改了行不行。
 
 // —— 方向与状态枚举（保持与你的风格一致）——
 // public enum TehaiUIViewState
@@ -169,6 +169,15 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// </summary>
     public void SetTsumoWithoutHand(string tsumoCode)
     {
+
+        // 容易竞争，建议加上自己的AfterAnimation
+        // TODO
+        // CRITICAL
+        if (!isAnimationDone)
+        {
+            RunAfterAnimation(() => SetTsumoWithoutHand(tsumoCode));
+            return;
+        }
         if (string.IsNullOrWhiteSpace(tsumoCode))
         {
             Debug.LogWarning("SetTsumoWithoutHand: tsumoCode 为空");
