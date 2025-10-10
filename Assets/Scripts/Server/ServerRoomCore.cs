@@ -50,6 +50,14 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
     }
 
+    public void CheckAllMoveOn()
+    {
+        foreach (var r in _roomsById.Values)
+        {
+            r.CheckMoveOn();
+        }
+    }
+
     #region Room Call
 
     public void OnPlayerActionCollectionCompleted(CollectionsCompletedArgs args)
@@ -65,6 +73,7 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         var room = _roomsById[roomId];
         var filtered = room.EventsFilter(reactions);
+        room.lock_moveon = true;
         for (int i = 0; i < 4; ++i)
         {
             var playerId = room.GetPlayerId(i);
@@ -86,6 +95,7 @@ public sealed class ServerRoomCore : IServerRoomCore
             }
         }
         room.UpdateCurSeq(reactions.Count);
+        room.lock_moveon = false;
     }
     #endregion
 

@@ -14,6 +14,8 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
     private readonly ServerStoredInfo storedInfo = new();
     public ServerStoredInfo StoredInfo => storedInfo;
 
+    float moveOnInterval = 0.05f; // 50ms
+    float moveOnAccum;
     void Awake()
     {
         Auth = new ServerAuthCore(storedInfo);
@@ -33,6 +35,14 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
         AgentCore?.Dispose();
     }
 
+    void Update()
+    {
+        moveOnAccum += Time.unscaledDeltaTime;   // 用 unscaled，避免暂停/时间缩放影响
+        if (moveOnAccum < moveOnInterval) return;
+        moveOnAccum = 0f;
+        ((ServerRoomCore)Room).CheckAllMoveOn();
+
+    }
     // CLI API实现
     public string GetServerStatus()
     {
@@ -314,7 +324,7 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
         LoginAgent("agent1");
         LoginAgent("agent2");
         LoginAgent("agent3");
-        bool Ok = true; 
+        bool Ok = true;
         Ok &= AgentJoinRoom("agent1", roomId);
         Ok &= AgentJoinRoom("agent2", roomId);
         Ok &= AgentJoinRoom("agent3", roomId);
