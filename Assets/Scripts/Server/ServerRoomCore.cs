@@ -3,20 +3,52 @@ using System.Collections.Generic;
 using System.Linq;
 using System;
 using Networking.Protocol;
+using Server.AgentCore;
 
 public sealed class ServerRoomCore : IServerRoomCore
 {
     private readonly ServerStoredInfo storedInfo;
+    private ServerAgentCore _agentCore;
 
     public ServerRoomCore(ServerStoredInfo storedInfo)
     {
         this.storedInfo = storedInfo;
     }
 
+    /// <summary>
+    /// 设置AgentCore引用
+    /// </summary>
+    public void SetAgentCore(ServerAgentCore agentCore)
+    {
+        _agentCore = agentCore;
+        if (_agentCore != null)
+        {
+            // 订阅Agent响应事件
+            _agentCore.OnAgentResponseReady += HandleAgentResponse;
+        }
+    }
+
     private readonly object _roomLock = new();
     private readonly Dictionary<string, GameRoom> _roomsById = new();
     private readonly Dictionary<string, string> _playerToRoom = new();
     private int _nextRoomId = 1;
+
+    /// <summary>
+    /// 处理Agent响应
+    /// </summary>
+    private void HandleAgentResponse(AgentResponse response)
+    {
+        try
+        {
+            // 将Agent响应当作普通玩家动作处理
+            OnMjaiAction(response.PlayerId, response.ResponseEvent, response.ResponseSeq, response.RoomId);
+            Debug.Log($"[ServerRoomCore] Processed agent response from {response.PlayerId}: {response.ResponseEvent.Type}");
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError($"[ServerRoomCore] Failed to process agent response: {ex.Message}");
+        }
+    }
 
     #region Room Call
 
@@ -35,7 +67,22 @@ public sealed class ServerRoomCore : IServerRoomCore
         for (int i = 0; i < 4; ++i)
         {
             var playerId = room.GetPlayerId(i);
-            ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq+1); 
+
+            // 检查是否为Agent玩家
+            if (ServerAgentCore.IsAgentPlayer(playerId))
+            {
+                // Agent玩家：通过消息总线发送
+                foreach (var mjaiEvent in filtered[i])
+                {
+                    _agentCore?.MessageBus.SendMessageToAgent(playerId, mjaiEvent, room.CurSeq + 1, roomId);
+                }
+                Debug.Log($"[ServerRoomCore] Sent events to agent {playerId} via message bus");
+            }
+            else
+            {
+                // 普通玩家：通过网络发送
+                ServerNetworkFacade.Instance.SendMjaiBatch(playerId, filtered[i], roomId, room.CurSeq+1);
+            }
         }
         room.UpdateCurSeq(reactions.Count);
     }

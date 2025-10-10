@@ -43,7 +43,7 @@ public class ServerStoredInfo
     {
         if (records.TryGetValue(playerId, out record))
         {
-            return record.PasswordHash == passwordMd5;
+            return record.PasswordHash == HashUtil.Md5(passwordMd5);
         }
 
         record = null;
