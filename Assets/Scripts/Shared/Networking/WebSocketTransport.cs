@@ -154,6 +154,7 @@ public sealed class WebSocketTransport : INetworkTransport, IAsyncDisposable
 
     public void BroadcastList(List<int> clientIds, string message)
     {
+        Debug.Assert(clientIds.Count > 0);
         foreach (var id in clientIds)
         {
             if (_clients.TryGetValue(id, out var ws) && ws.IsAvailable)

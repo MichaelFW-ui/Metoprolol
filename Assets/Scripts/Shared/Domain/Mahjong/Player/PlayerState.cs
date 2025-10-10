@@ -1142,7 +1142,7 @@ public class PlayerState
         {
             ['m'] = 0,
             ['p'] = 1,
-            ['z'] = 2,
+            ['s'] = 2,
         };
         switch (moveType)
         {

@@ -200,7 +200,7 @@ public sealed class MatchCore : IMatchService
         }
 
         seqExpecting = 0;
-
+        Debug.Log($"MAPPING {Newtonsoft.Json.JsonConvert.SerializeObject(mapping)}");
         view?.ShowGameStarted(roomId, gameId);
         presenter.HandleGameStarted(roomId, gameId, playerInGameIds);
     }

@@ -290,13 +290,13 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
     public void BroadcastGameStarted(RoomStartInfo info)
     {
-        if (info == null) return;
+        // if (info == null) return;
 
-        if (serverCore?.Room == null) return;
+        // if (serverCore?.Room == null) return;
 
         var members = serverCore.Room.GetRoomMembers(info.RoomId);
         var clients = ResolveClientIds(members);
-        if (clients.Count == 0) return;
+        // if (clients.Count == 0) return;
 
         var evt = new GameStartedEvt
         {
