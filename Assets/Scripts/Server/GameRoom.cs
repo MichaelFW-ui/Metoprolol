@@ -408,7 +408,10 @@ public void SetCollecting()
 
     public bool ValidateInputAction(string playerId, MjaiEvent ev, long expectedSeq) {
         if (expectedSeq != CurSeq + 1)
+        {
+            Debug.Log("CurSeq +1 is not expectedSeq");
             return false;
+        }
 
         if (kickoffPending)
         {

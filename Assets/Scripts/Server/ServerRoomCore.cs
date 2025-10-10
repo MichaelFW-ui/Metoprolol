@@ -380,7 +380,7 @@ public sealed class ServerRoomCore : IServerRoomCore
         RoomStartInfo startInfo = null;
         string roomId = null;
         bool readyApplied = false;
-
+        Debug.Log($"Setting {playerId} ready");
         lock (_roomLock)
         {
             if (!_playerToRoom.TryGetValue(playerId, out var rid) || !_roomsById.TryGetValue(rid, out var room))
@@ -398,6 +398,7 @@ public sealed class ServerRoomCore : IServerRoomCore
             if (room.IsFull() && room.GetReadyPlayers().Count == 4 &&
                 (room.State == GameRoomState.WaitingForPlayers || room.State == GameRoomState.Finished))
             {
+                Debug.Log("Just Enough players");
                 room.AssignInGameIds();
                 room.KickOff();
 
@@ -422,18 +423,12 @@ public sealed class ServerRoomCore : IServerRoomCore
         }
 
         var facade = ServerNetworkFacade.Instance;
-        facade?.BroadcastRoomReady(roomId, playerId, isReady);
-
+        facade.BroadcastRoomReady(roomId, playerId, isReady);
+        Debug.Log($"Check startInfo {Newtonsoft.Json.JsonConvert.SerializeObject(startInfo)}");
         if (startInfo != null)
         {
-            if (ServerAgentCore.IsAgentPlayer(playerId))
-            {
-                _agentCore.AgentSetInGameId(startInfo.PlayerInGameIds);
-            }
-            else
-            {
-                facade?.BroadcastGameStarted(startInfo);
-            }
+            _agentCore.AgentSetInGameId(startInfo.PlayerInGameIds);
+            facade.BroadcastGameStarted(startInfo);
 
         }
 

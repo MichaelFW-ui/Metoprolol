@@ -72,14 +72,8 @@ namespace Server.AgentCore
 
                 if (_messageQueue.TryDequeue(out var message))
                 {
-                    try
-                    {
                         OnMessageReceived?.Invoke(message);
-                    }
-                    catch (Exception ex)
-                    {
-                        UnityEngine.Debug.LogError($"[AgentMessageBus] Error processing message: {ex.Message}");
-                    }
+                        // UnityEngine.Debug.LogError($"[AgentMessageBus] Error processing message: {ex.Message}");
                 }
             }
         }

@@ -78,10 +78,12 @@ namespace Server.AgentCore
 
         public void AgentSetInGameId(IReadOnlyDictionary<string, int> playerInGameIds)
         {
+            Debug.Log("FUCKING with AgentSetInGameId");
             foreach (var id in playerInGameIds.Keys)
             {
                 if (IsAgentPlayer(id))
                 {
+                    Debug.Log($"{id} with {playerInGameIds[id]}");
                     _agents[id]._playerState.playerId = (byte)playerInGameIds[id];
                 }
             }
@@ -195,7 +197,7 @@ namespace Server.AgentCore
                 return;
             }
 
-            try
+            // try
             {
                 // 使用RiichiAgent决策动作
                 var responseEvent = agent.DecideAction(message.MjaiEvent);
@@ -222,10 +224,10 @@ namespace Server.AgentCore
                 });
 
                 Debug.Log($"[ServerAgentCore] Agent {message.PlayerId} responded with {responseEvent.Type} (seq: {responseSeq})");
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[ServerAgentCore] Error processing agent message: {ex.Message}");
+            // }
+            // catch (Exception ex)
+            // {
+                // Debug.LogError($"[ServerAgentCore] Error processing agent message: {ex.Message}");
 
                 // 发送NoneEvent作为fallback
                 var fallbackResponse = new NoneEvent();

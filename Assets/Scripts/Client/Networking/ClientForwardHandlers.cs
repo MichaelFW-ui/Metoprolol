@@ -116,15 +116,8 @@ public sealed class ClientGameStartedHandler : IMessageHandler
 
     public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
     {
-        try
-        {
             var dto = (env.Payload as JObject)?.ToObject<GameStartedEvt>();
-            if (dto != null)
-            {
-                facade?.OnGameStarted(dto);
-            }
-        }
-        catch { }
+            facade?.OnGameStarted(dto);
         return Task.FromResult(true);
     }
 }
