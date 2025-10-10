@@ -46,6 +46,8 @@ public class GameRoom
 
     public event Action<CollectionsCompletedArgs> Completed;
 
+    public bool lock_moveon = true;
+
 
 
     public GameRoom(string roomId, ServerStoredInfo storedInfo)
@@ -269,7 +271,12 @@ public class GameRoom
         {
             currentReactions[playerId] = ev;
         }
+    }
 
+    public void CheckMoveOn()
+    {
+        if (lock_moveon)
+            return;
         // 检查是否所有有权限行动的玩家都已经响应
         bool allActed = true;
         for (int i = 0; i < 4; i++)
