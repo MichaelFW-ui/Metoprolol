@@ -1,7 +1,9 @@
 #if !UNITY_SERVER
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using UnityEngine.Playables;
 
 /// <summary>
 /// 负责手牌相关的UI状态与听牌提示。
@@ -53,8 +55,11 @@ public sealed class MatchHandPresenter
 
         if (lastCans.canDiscard)
         {
+            // 3N+2状态
             if (riichiContext.InRiichiState)
             {
+                // 立直后不需要听牌
+                SetHandInteraction(TileInteractable.InteractionState.HoverOnly);
                 if (lastCans.canTsumoAgari)
                 {
                     results.Add(new ButtonActionOption
@@ -62,17 +67,21 @@ public sealed class MatchHandPresenter
                         type = ButtonType.Tsumo,
                         candidateTiles = new List<List<Tile>>()
                     });
-                    SetHandInteraction(TileInteractable.InteractionState.HoverOnly);
-                    ApplyTenpaiMapping(true);
+                    ApplyTenpaiMapping(true, false);
+                } else
+                {
+                    // 什么都不用做。等待自然打牌
                 }
             }
             else
             {
                 SetHandInteraction(TileInteractable.InteractionState.Active);
+                // PlayerState的向听在3N+2的时候不具有可靠性。它自洽但是不稳定。需要自己计算
+                // 因此需要两个判断, 听牌状态下摸牌，就是shanten == 0；一向听摸到听牌进张，就是shanten == 1而且打出手牌听牌。
                 if (playerState.shanten == 0 || (playerState.shanten == 1 && playerState.nextShantenDiscards.Any(x => x)))
                 // if (playerState.shanten == 0 && playerState.nextShantenDiscards != null && playerState.nextShantenDiscards.Any())
                 {
-                    ApplyTenpaiMapping(false);
+                    ApplyTenpaiMapping(false, false);
                 }
             }
         }
@@ -86,22 +95,25 @@ public sealed class MatchHandPresenter
 
     public void HandleRiichiButtonClicked()
     {
-        ApplyTenpaiMapping(true, setRiichi: true);
+        ApplyTenpaiMapping(true, true);
     }
 
     public bool TryHandleCancelAfterRiichi()
     {
-        if (playerState.shanten != 0)
+        if (!(playerState.shanten == 0 || (playerState.shanten == 1 && playerState.nextShantenDiscards.Any(x => x))))
         {
+            // 就不应该来这里啊？？？？？
             return false;
         }
 
-        if (playerState.nextShantenDiscards == null || !playerState.nextShantenDiscards.Any())
-        {
-            return false;
-        }
+// PlayerState的向听在3N+2的时候不具有可靠性。它自洽但是不稳定。需要自己计算
+                // TODO
+        // if (playerState.nextShantenDiscards == null || !playerState.nextShantenDiscards.Any())
+        // {
+        //     return false;
+        // }
 
-        ApplyTenpaiMapping(false);
+        ApplyTenpaiMapping(false, false);
         return true;
     }
 
@@ -110,16 +122,16 @@ public sealed class MatchHandPresenter
         tenpaiPresenter?.ClearTenpaiInformation();
     }
 
-    private void ApplyTenpaiMapping(bool riichi, bool setRiichi = false)
+    private void ApplyTenpaiMapping(bool hasYakuRiichi, bool setTenpaiPresenterRiichi)
     {
         if (tenpaiPresenter == null)
         {
             return;
         }
 
-        var mapping = BuildMenzenTenpaiInfo(playerState.nextShantenDiscards, riichi);
+        var mapping = BuildMenzenTenpaiInfo(playerState.tehai, hasYakuRiichi);
         tenpaiPresenter.SetTenpaiInformation(mapping);
-        if (setRiichi)
+        if (setTenpaiPresenterRiichi)
         {
             tenpaiPresenter.SetRiichi();
         }
@@ -129,22 +141,21 @@ public sealed class MatchHandPresenter
         }
     }
 
-    private Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo> BuildMenzenTenpaiInfo(bool[] nextShantenDiscards, bool riichi)
+    private Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo> BuildMenzenTenpaiInfo(Tehai tehai, bool riichi)
     {
         var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
-        if (nextShantenDiscards == null)
+        var shanten = new Shanten();
+        // 找出进向听的方法。这里和playerstate不同的是，CalculateShantenAll计算了所有切牌之后的向听。
+        var nextShantenDiscards = shanten.CalculateShantenAll(tehai).Select((v, i) => (v, i))
+                        .Where(t => t.v == 0).Select(t => tehai.GetTiles()[t.i].To34Index()).ToList();
+        if (nextShantenDiscards.Count == 0)
         {
             return tenpaiMapping;
         }
 
-        var shanten = new Shanten();
-        for (int tid = 0; tid < Math.Min(nextShantenDiscards.Length, 34); ++tid)
+        for (int i = 0; i < nextShantenDiscards.Count; ++i)
         {
-            if (!nextShantenDiscards[tid])
-            {
-                continue;
-            }
-
+            var tid = nextShantenDiscards[i];
             var baseTile = Tile.From34Index(tid);
             if (!baseTile.CanAka())
             {
@@ -201,7 +212,7 @@ public sealed class MatchHandPresenter
             candidates.Add(new TenpaiListView.TenpaiCandidate(
                 waitTile,
                 4 - playerState.tilesSeen[waitIndex],
-                riichi || playerState.CanDiscardAndHasYaku(discardTile, waitTile)));
+                riichi || playerState.CanDiscardAndRonWaitTileWhileHasYaku(discardTile, waitTile)));
             if (playerState.discardedTiles[waitIndex] || waitIndex == discard34Index)
             {
                 furiten = true;
