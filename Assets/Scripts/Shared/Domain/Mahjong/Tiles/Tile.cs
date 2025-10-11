@@ -19,7 +19,7 @@ public class Tile : IComparable<Tile>
     public Tile(string code)
     {
         if (code.Length != 2)
-                throw new ArgumentException("Invalid tile code");
+            throw new ArgumentException("Invalid tile code");
 
         var number = code[0] - '0';
         var type = code[1];
@@ -99,7 +99,11 @@ public class Tile : IComparable<Tile>
     }
 
     public static bool operator ==(Tile? left, Tile? right)
-        => left is null ? right is null : left.Equals(right);
+    {
+        if (ReferenceEquals(left, right)) return true;  // 同一个引用或都为 null
+        if (left is null || right is null) return false;
+        return left.Equals(right);
+    }
 
     public static bool operator !=(Tile? left, Tile? right) => !(left == right);
     public override int GetHashCode()

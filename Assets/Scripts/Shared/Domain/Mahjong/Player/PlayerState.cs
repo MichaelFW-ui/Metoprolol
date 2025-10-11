@@ -295,6 +295,7 @@ public class PlayerState
                 break;
             case MjaiEvent.EventTypes.Dora:
                 AddDoraIndicator(mjaiEvent);
+                UpdateDorasOwned(0);
                 break;
             case MjaiEvent.EventTypes.Reach:
                 Reach(mjaiEvent);
@@ -363,7 +364,7 @@ public class PlayerState
                     if ((chi.target + 1) % 4 != chi.actor) return false;
                     Debug.Log($"ChiCheck {chicheck++} {chi.pai} {lastKawaTile}");
                     var chiTile = new Tile(chi.pai);
-                    if (!lastKawaTile.Equals(chiTile)) return false;
+                    if (lastKawaTile!= chiTile) return false;
                     Debug.Log($"ChiCheck {chicheck++}");
                     return chi.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0) &&
                            (lastCans.canChiLow || lastCans.canChiMid || lastCans.canChiHigh);
@@ -375,7 +376,7 @@ public class PlayerState
                     if (pon.target == pon.actor) return false;
                     Debug.Log($"PonCheck {poncheck++}");
                     var ponTile = new Tile(pon.pai);
-                    if (!lastKawaTile.Equals(ponTile)) return false;
+                    if (lastKawaTile != ponTile) return false;
                     Debug.Log($"PonCheck {poncheck++}");
                     if (!lastCans.canPon) return false;
                     Debug.Log($"PonCheck {poncheck++}");
@@ -385,7 +386,7 @@ public class PlayerState
                     var daiminkan = (DaiminkanEvent)ev;
                     if (daiminkan.target == daiminkan.actor) return false;
                     var daiminkanTile = new Tile(daiminkan.pai);
-                    if (!lastKawaTile.Equals(daiminkanTile)) return false;
+                    if (lastKawaTile != daiminkanTile) return false;
                     if (!lastCans.canDaiminkan) return false;
                     return daiminkan.consumed.All(t => tehai.To34Counts()[new Tile(t).To34Index()] > 0);
 
@@ -459,7 +460,7 @@ public class PlayerState
         var tehais = ev.tehais;
 
         // Array.Fill<byte>(tehai, 0);
-        // tehai = new Tehai();
+        tehai = new Tehai();
         Array.Fill(waits, false);
         Array.Fill<byte>(doraFactor, 0);
         Array.Fill<byte>(tilesSeen, 0);
@@ -523,7 +524,7 @@ public class PlayerState
 
         foreach (var k in kawa) k.Clear();
         Array.Fill(lastTedashis, null);
-        // foreach (var k in kawaOverview) k.Clear();
+        foreach (var k in kawaOverview) k.Clear();
         foreach (var k in fuuroOverview) k.Clear();
         foreach (var k in ankanOverview) k.Clear();
         intermediateKan.Clear();
@@ -571,7 +572,7 @@ public class PlayerState
         }
         Tile pai = ev.pai;
 
-        if (tilesLeft <= 0)
+        if (tilesLeft < 0)
         {
             throw new Exception("rule violation: attempt to tsumo from exhausted yama");
         }
@@ -1034,10 +1035,11 @@ public class PlayerState
         var ev = (AnkanEvent)e;
         byte actor = (byte)ev.Actor()!;
         Tile[] consumed = Tile.FromArray(ev.consumed.ToArray());
-        Tile tile = new(consumed[0].Type, consumed[0].Number, false);
+        // intermediateKan里面的都是Deaka的
+        Tile tile = consumed[0].Deaka();
         int actorRel = Rel(actor);
 
-        FuuroAnkan ankan = new(consumed[0], consumed[1], consumed[2], consumed[0]);
+        FuuroAnkan ankan = new(consumed[0], consumed[1], consumed[2], consumed[3]);
         ankanOverview[actorRel].Add(ankan);
         intermediateKan.Add(tile);
         kansOnBoard++;
@@ -1160,6 +1162,7 @@ public class PlayerState
                 {
                     akasInHand[typeMap[tile.Type]] = true;
                 }
+                dorasOwned[0] += _CountDorasForTile_akaAndDora(tile);
                 // tehai.To34Counts()[tid]++;
                 tehai += tile;
                 break;
@@ -1176,6 +1179,7 @@ public class PlayerState
                         throw new Exception($"rule violation: no {tile} in tehai to discard");
                     }
                 }
+                dorasOwned[0] -= _CountDorasForTile_akaAndDora(tile);
                 // tehai.To34Counts()[tid]--;
                 tehai -= tile;
                 break;
@@ -1213,11 +1217,11 @@ public class PlayerState
         var shantenCalculator = new Shanten();
         if (tehai.GetTiles().Count % 3 == 1)
         {
-
             shanten = shantenCalculator.CalculateShanten(tehai);
         }
         else
         {
+            // 返回的就是最大向听。别质疑。KeepShantenDiscard维持向听，nextShantenDiscard为shanten-1.
             shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
         }
     } // end of UpdateShanten
@@ -1374,6 +1378,7 @@ public class PlayerState
     /// 这里要求shanten是摸牌前的shanten.
     /// 弃牌之后是shantenAfter。
     /// 只有shanterAfter < shanten才证明是进项的切牌。
+    /// 就算手牌是和牌形，shanten也是等于0. 这时候
     /// </summary>
     public void UpdateShantenDiscards()
     {
@@ -1381,6 +1386,7 @@ public class PlayerState
         Array.Fill(keepShantenDiscards, false);
         hasNextShantenDiscard = false;
 
+        Debug.Assert(tehai.GetTiles().Count % 3 == 2);
         var tehaiCopy = tehai.To34Counts().ToArray();
         for (int tid = 0; tid < tehaiCopy.Length; tid++)
         {
@@ -1416,6 +1422,7 @@ public class PlayerState
         // 检查低吃
         if (literalNum <= 7 && tehai34[tileId + 1] > 0 && tehai34[tileId + 2] > 0)
         {
+            // 要求吃之后有牌打。这里可以放食替的规则。
             var tehaiAfter = tehai34.ToArray();
             tehaiAfter[tileId] = 0;
             tehaiAfter[tileId + 1]--;
@@ -1427,6 +1434,7 @@ public class PlayerState
         // 检查中吃
         if (literalNum >= 2 && literalNum <= 8 && tehai34[tileId - 1] > 0 && tehai34[tileId + 1] > 0)
         {
+            // 要求吃之后有牌打。这里可以放食替的规则。
             var tehaiAfter = tehai34.ToArray();
             tehaiAfter[tileId] = 0;
             tehaiAfter[tileId - 1]--;
@@ -1437,6 +1445,7 @@ public class PlayerState
         // 检查高吃
         if (literalNum >= 3 && tehai34[tileId - 2] > 0 && tehai34[tileId - 1] > 0)
         {
+            // 要求吃之后有牌打。这里可以放食替的规则。
             var tehaiAfter = tehai34.ToArray();
             tehaiAfter[tileId] = 0;
             tehaiAfter[tileId - 2]--;
@@ -1548,8 +1557,10 @@ public class PlayerState
     // 应当在3N+2时访问。
     public bool CanDiscardAndHasYaku(Tile discardTile, Tile ronTile)
     {
-        if (shanten == 0 && nextShantenDiscards.Any())
+        // C#的关键误区：C# 中.Any(x => x)，和.Any()不一样。
+        if (shanten == 1 && nextShantenDiscards[discardTile.To34Index()])
         {
+            // 当前一项听，打出discardTile进向听
             var agariCalc = new AgariCalculator(
                     tehai - discardTile + ronTile,
                     ronTile,
@@ -1560,8 +1571,21 @@ public class PlayerState
                     pons, chis, ankans, minkans
                 );
             return agariCalc.HasYaku();
-
         }
-        else { return false; }
+        else if (shanten == 0 && keepShantenDiscards[discardTile.To34Index()])
+        {
+            // 当前听牌，打出这一张维持听牌
+            var agariCalc = new AgariCalculator(
+                    tehai - discardTile + ronTile,
+                    ronTile,
+                    true,
+                    bakaze,
+                    jikaze,
+                    isMenzen,
+                    pons, chis, ankans, minkans
+                );
+            return agariCalc.HasYaku();
+        }
+        else{ return false; }
     }
 }
