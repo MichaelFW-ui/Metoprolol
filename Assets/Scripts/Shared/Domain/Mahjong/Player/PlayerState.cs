@@ -16,6 +16,17 @@ public enum TehaiChangeType
 }
 
 
+/// <summary>
+/// Shanten分析：
+/// 根据代码内容，我们这样理解：在3N+1手牌的时候，Shanten是必然正确的。
+/// 摸牌之后会计算UpdateShantenDiscards，如果是一向听的手牌，摸到的牌可能是进张，获得nextShantenDiscards
+/// 也可能是废牌，没有一个nextShantenDiscards。但是注意，还有一种，既不是nextShanten也不是keepShanten，而是倒退向听。
+/// 所以代码遇到倒退向听的时候，会重新UpdateShanten。
+/// 遇到吃碰杠副露等情况时，会重新UpdateShanten和UpdateShantenDiscards，保持一致性。
+/// 所以在手牌3N+1的情况时，Shanten是正确的。
+/// 但是手牌在3N+2的情况时，Shanten并不代表最高向听，也不代表最优向听，但是UpdateShantenDiscards之后
+/// 得到的结果一定是正确的。
+/// </summary>
 
 public class PlayerState
 {
@@ -722,6 +733,10 @@ public class PlayerState
                 }
                 else if (!keepShantenDiscards[pai.To34Index()])
                 {
+                    // 实际上分了三种手牌，因为摸牌的时候没有更新shanten
+                    // 一向听的手牌摸到废牌，nextshanten为空,keepshanten有若干。如果打出的都不是，那就退向听了。
+                    // 所以即使每次摸牌的时候不会UpdateShanten，向听也依然是对的，3N+1时向听绝对是对的。但是3N+2
+                    // 不一定。所以要重新考虑怎么用。
                     UpdateShanten();
                 }
                 UpdateWaitsAndFuriten();
@@ -1555,12 +1570,14 @@ public class PlayerState
     }
 
     // 应当在3N+2时访问。
-    public bool CanDiscardAndHasYaku(Tile discardTile, Tile ronTile)
+    public bool CanDiscardAndRonWaitTileWhileHasYaku(Tile discardTile, Tile ronTile)
     {
         // C#的关键误区：C# 中.Any(x => x)，和.Any()不一样。
-        if (shanten == 1 && nextShantenDiscards[discardTile.To34Index()])
-        {
-            // 当前一项听，打出discardTile进向听
+        // if (shanten == 1 && nextShantenDiscards[discardTile.To34Index()])
+        // // 当前一项听，打出discardTile进向听
+        // {
+
+        // 最新注释：已经验证过了，tehai-discardTile是听牌状态，不用验证shanten。
             var agariCalc = new AgariCalculator(
                     tehai - discardTile + ronTile,
                     ronTile,
@@ -1571,21 +1588,21 @@ public class PlayerState
                     pons, chis, ankans, minkans
                 );
             return agariCalc.HasYaku();
-        }
-        else if (shanten == 0 && keepShantenDiscards[discardTile.To34Index()])
-        {
+        // }
+        // else if (shanten == 0 && keepShantenDiscards[discardTile.To34Index()])
+        // {
             // 当前听牌，打出这一张维持听牌
-            var agariCalc = new AgariCalculator(
-                    tehai - discardTile + ronTile,
-                    ronTile,
-                    true,
-                    bakaze,
-                    jikaze,
-                    isMenzen,
-                    pons, chis, ankans, minkans
-                );
-            return agariCalc.HasYaku();
-        }
-        else{ return false; }
+            // var agariCalc = new AgariCalculator(
+            //         tehai - discardTile + ronTile,
+            //         ronTile,
+            //         true,
+            //         bakaze,
+            //         jikaze,
+            //         isMenzen,
+            //         pons, chis, ankans, minkans
+            //     );
+            // return agariCalc.HasYaku();
+        // }
+        // else{ return false; }
     }
 }
