@@ -37,6 +37,11 @@ public sealed class MatchHandPresenter
         return true;
     }
 
+/// <summary>
+/// CRITICAL: 目前整套逻辑都是错的。需要重新考虑。 
+/// </summary>
+/// <param name="lastCans"></param>
+/// <returns></returns>
     public IReadOnlyList<ButtonActionOption> BuildHandOptions(ActionCandidate lastCans)
     {
         if (lastCans == null)
@@ -64,7 +69,8 @@ public sealed class MatchHandPresenter
             else
             {
                 SetHandInteraction(TileInteractable.InteractionState.Active);
-                if (playerState.shanten == 0 && playerState.nextShantenDiscards != null && playerState.nextShantenDiscards.Any())
+                if (playerState.shanten == 0 || (playerState.shanten == 1 && playerState.nextShantenDiscards.Any(x => x)))
+                // if (playerState.shanten == 0 && playerState.nextShantenDiscards != null && playerState.nextShantenDiscards.Any())
                 {
                     ApplyTenpaiMapping(false);
                 }
