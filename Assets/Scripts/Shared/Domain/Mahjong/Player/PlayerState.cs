@@ -307,6 +307,9 @@ public class PlayerState
             case MjaiEvent.EventTypes.Dora:
                 AddDoraIndicator(mjaiEvent);
                 UpdateDorasOwned(0);
+                UpdateDorasOwned(1);
+                UpdateDorasOwned(2);
+                UpdateDorasOwned(3);
                 break;
             case MjaiEvent.EventTypes.Reach:
                 Reach(mjaiEvent);
@@ -500,7 +503,7 @@ public class PlayerState
             _ => true
         };
 
-        this.scores = scoresArray;
+        this.scores = new List<int>(scoresArray).ToArray();
         ArrayUtils.RotateLeftInPlace(scores, playerId);
 
         doraIndicators.Clear();
@@ -748,6 +751,7 @@ public class PlayerState
             return;
         }
 
+
         if (!atFuriten && waits[pai.To34Index()])
         {
             if (riichiAccepted[0] || tilesLeft == 0)
@@ -864,6 +868,7 @@ public class PlayerState
                 forbiddenTiles[smaller] = true;
             }
         }
+        UpdateDorasOwned(0);
         UpdateShanten();
         UpdateShantenDiscards();
     } // end of Chi
@@ -1031,6 +1036,7 @@ public class PlayerState
 
             // 从 Pon 列表中移除
             pons.Remove(targetPon);
+            UpdateDorasOwned(0);
         }
 
 
@@ -1487,7 +1493,8 @@ public class PlayerState
         int count = tile.IsRed ? 1 : 0;
         foreach (var indicator in doraIndicators)
         {
-            if (tile.Equals(indicator.NextMaintainType()))
+            // 注意Deaka。
+            if (tile.Deaka().Equals(indicator.NextMaintainType()))
             {
                 count++;
             }
@@ -1511,6 +1518,16 @@ public class PlayerState
                     doraCount += _CountDorasForTile_akaAndDora(tile);
                 }
             }
+            // 1.5统计暗杠中的宝牌
+            for (int i = 0; i < ankanOverview[actorRel].Count; i++)
+            {
+                var fuuro = ankanOverview[actorRel][i];
+                foreach (var tile in fuuro)
+                {
+                    doraCount += _CountDorasForTile_akaAndDora(tile);
+                }
+            }
+
 
             //  2. 如果是自己（actorRel=0），还统计手牌 tehai
             if (actorRel == 0 && tehai != null)
@@ -1540,6 +1557,16 @@ public class PlayerState
             for (int i = 0; i < fuuroOverview[actorRel].Count; i++)
             {
                 var fuuro = fuuroOverview[actorRel][i];
+                foreach (var tile in fuuro)
+                {
+                    doraCount += tile.IsRed ? 1 : 0;
+                }
+            }
+
+            // 1.5 统计Ankan中的牌
+            for (int i = 0; i < ankanOverview[actorRel].Count; i++)
+            {
+                var fuuro = ankanOverview[actorRel][i];
                 foreach (var tile in fuuro)
                 {
                     doraCount += tile.IsRed ? 1 : 0;

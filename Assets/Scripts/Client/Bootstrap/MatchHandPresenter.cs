@@ -40,7 +40,7 @@ public sealed class MatchHandPresenter
     }
 
 /// <summary>
-/// CRITICAL: 目前整套逻辑都是错的。需要重新考虑。 
+/// 已经暂时修复。有待进一步考察。
 /// </summary>
 /// <param name="lastCans"></param>
 /// <returns></returns>
@@ -58,7 +58,7 @@ public sealed class MatchHandPresenter
             // 3N+2状态
             if (riichiContext.InRiichiState)
             {
-                // 立直后不需要听牌
+                // 立直后不需要打牌
                 SetHandInteraction(TileInteractable.InteractionState.HoverOnly);
                 if (lastCans.canTsumoAgari)
                 {
