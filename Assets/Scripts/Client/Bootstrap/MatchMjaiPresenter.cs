@@ -665,6 +665,9 @@ public sealed class MatchMjaiPresenter
         lastOptions = options;
         pendingActionEvent = options.Count > 0 ? ev : null;
         buttonPanelLayout.SetActions(options);
+        var debugSummary = string.Join(" | ", options.Select(option =>
+            $"{option.type}:{(option.candidateTiles == null ? 0 : option.candidateTiles.Count)}组候选"));
+        Debug.Log($"[MatchMjaiPresenter] 按钮选项：{debugSummary}");
     }
 
     private void SimulateTsumogiri()
