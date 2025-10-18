@@ -3,7 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using UnityEngine;
 using UnityEngine.Playables;
+using Debug = UnityEngine.Debug;
 
 /// <summary>
 /// 负责手牌相关的UI状态与听牌提示。
@@ -12,6 +14,8 @@ public sealed class MatchHandPresenter
 {
     private readonly PlayerState playerState;
     private readonly MatchRiichiContext riichiContext;
+
+    private const string LogTag = "[MatchHandPresenter]";
 
     private PlayerTehaiUIView tehaiView;
     private PlayerTehaiTenpaiPresenter tenpaiPresenter;
@@ -130,6 +134,10 @@ public sealed class MatchHandPresenter
         }
 
         var mapping = BuildMenzenTenpaiInfo(playerState.tehai, hasYakuRiichi);
+        if (mapping.Count == 0)
+        {
+            Debug.LogWarning($"{LogTag} ApplyTenpaiMapping: 生成的听牌映射为空。riichi视角={hasYakuRiichi}，playerState.shanten={playerState.shanten}，手牌={playerState.tehai}");
+        }
         tenpaiPresenter.SetTenpaiInformation(mapping);
         if (setTenpaiPresenterRiichi)
         {
@@ -144,12 +152,33 @@ public sealed class MatchHandPresenter
     private Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo> BuildMenzenTenpaiInfo(Tehai tehai, bool riichi)
     {
         var tenpaiMapping = new Dictionary<Tile, PlayerTehaiTenpaiPresenter.TenpaiInfo>();
+
+        if (tehai == null)
+        {
+            UnityEngine.Debug.LogWarning($"{LogTag} BuildMenzenTenpaiInfo: tehai 为空，无法生成听牌映射。");
+            return tenpaiMapping;
+        }
+
+        int tileCount = tehai.Count();
+        if (tileCount % 3 != 2)
+        {
+            Debug.LogWarning($"{LogTag} BuildMenzenTenpaiInfo: 手牌张数为 {tileCount}，不是 3N+2，听牌结果可能不准确。手牌={tehai}");
+        }
+
         var shanten = new Shanten();
         // 找出进向听的方法。这里和playerstate不同的是，CalculateShantenAll计算了所有切牌之后的向听。
-        var nextShantenDiscards = shanten.CalculateShantenAll(tehai).Select((v, i) => (v, i))
+        var shantenAll = shanten.CalculateShantenAll(tehai);
+        if (shantenAll == null)
+        {
+            Debug.LogWarning($"{LogTag} BuildMenzenTenpaiInfo: CalculateShantenAll 返回 null。手牌={tehai}");
+            return tenpaiMapping;
+        }
+
+        var nextShantenDiscards = shantenAll.Select((v, i) => (v, i))
                         .Where(t => t.v == 0).Select(t => tehai.GetTiles()[t.i].To34Index()).ToList();
         if (nextShantenDiscards.Count == 0)
         {
+            Debug.LogWarning($"{LogTag} BuildMenzenTenpaiInfo: 未找到任何打出去就听牌的候选。当前shanten={playerState.shanten}，手牌={tehai}");
             return tenpaiMapping;
         }
 
@@ -193,25 +222,33 @@ public sealed class MatchHandPresenter
         info = default;
         if (discardTile == null || shanten == null)
         {
+            Debug.LogWarning($"{LogTag} TryCreateTenpaiInfo: discard={discardTile}, riichi={riichi}, NULL!");
             return false;
         }
 
         var newTehai = playerState.tehai - discardTile;
         // var tenpais = shanten.CalculateNextShantenNeeds(newTehai);
-        var tenpais = AgariCalculator.CalculateWaitsYakuNashiOK(newTehai).Select(t => t.To34Index());
-        if (tenpais == null)
+        var waits = AgariCalculator.CalculateWaitsYakuNashiOK(newTehai);
+        if (waits == null)
         {
+            Debug.LogWarning($"{LogTag} TryCreateTenpaiInfo: CalculateWaitsYakuNashiOK 返回 null。discard={discardTile}, riichi={riichi}, tehai(after discard)={newTehai}");
             return false;
         }
 
         var candidates = new List<TenpaiListView.TenpaiCandidate>();
         bool furiten = false;
-        foreach (var waitIndex in tenpais)
+        if (waits.Count == 0)
         {
-            var waitTile = Tile.From34Index(waitIndex);
+            Debug.LogWarning($"{LogTag} TryCreateTenpaiInfo: 没有计算出任何听牌候选。discard={discardTile}, riichi={riichi}, tehai(after discard)={newTehai}");
+            return false;
+        }
+
+        foreach (var waitTile in waits)
+        {
+            var waitIndex = waitTile.To34Index();
             candidates.Add(new TenpaiListView.TenpaiCandidate(
                 waitTile,
-                4 - playerState.tilesSeen[waitIndex],
+                Mathf.Max(0, 4 - playerState.tilesSeen[waitIndex]),
                 riichi || playerState.CanDiscardAndRonWaitTileWhileHasYaku(discardTile, waitTile)));
             if (playerState.discardedTiles[waitIndex] || waitIndex == discard34Index)
             {
