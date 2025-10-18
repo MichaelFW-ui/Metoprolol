@@ -44,6 +44,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     private Vector3 initialFirstTileLocalPos;
     private Quaternion[] initialLocalRotations;
     private Coroutine initialRevealRoutine;
+    private int activeAdjustAnimations = 0;
 
     void Awake()
     {
@@ -130,6 +131,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             if (needAdjust)
             {
                 StopAllCoroutines();
+                activeAdjustAnimations = 0;
                 StartCoroutine(CoAdjustAll(targetLocals, count, () =>
                 {
                     state = TehaiUIViewState.Normal;
@@ -197,6 +199,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             starts[i] = handTiles[i].transform.localPosition;
 
         float t = 0f, dur = Mathf.Max(0.0001f, adjustDuration);
+        activeAdjustAnimations++;
         while (t < 1f)
         {
             t += Time.deltaTime / dur;
@@ -215,6 +218,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             handTiles[i].transform.localPosition = targets[i];
 
         onDone?.Invoke();
+        activeAdjustAnimations = Mathf.Max(0, activeAdjustAnimations - 1);
     }
 
     /// <summary>
@@ -244,11 +248,22 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         }
     }
 
+    public bool IsAdjusting => activeAdjustAnimations > 0;
+
+    public IEnumerator WaitForAdjustments()
+    {
+        while (IsAdjusting)
+        {
+            yield return null;
+        }
+    }
+
     // 接口方法
     public void ResetAll()
     {
         CaptureInitialSnapshot();
         StopAllCoroutines();
+        activeAdjustAnimations = 0;
         state = TehaiUIViewState.Normal;
         ResetRotatorPivots();
 

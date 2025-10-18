@@ -36,7 +36,7 @@ public class TehaiRotator : MonoBehaviour
             tiles[i].transform.SetParent(pivot, true);
 
         Quaternion r0 = pivot.localRotation;
-        Quaternion r1 = r0 * Quaternion.Euler(0, 0, (dir == LayDownDirection.Backward ? +90f : -90f));
+        Quaternion r1 = r0 * Quaternion.Euler(0, 0, dir == LayDownDirection.Backward ? +90f : -90f);
 
         float t = 0f;
         while (t < 1f)
