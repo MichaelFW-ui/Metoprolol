@@ -248,7 +248,7 @@ public class AgariCalculator
             total += counts[i];
         }
 
-        if (total != 14)
+        if (total % 3 != 2)
         {
             return false;
         }
