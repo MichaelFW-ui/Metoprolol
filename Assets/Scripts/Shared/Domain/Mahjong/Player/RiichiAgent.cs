@@ -2,10 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using UnityEngine;
+using Debug = UnityEngine.Debug;
+using Random = System.Random;
 
 public class RiichiAgent
 {
-    private readonly Random _random;
+    private readonly System.Random _random;
     public PlayerState _playerState;
     private readonly byte _agentPlayerId;
 
@@ -200,13 +203,22 @@ public class RiichiAgent
             tileToDiscard = allTiles[_random.Next(allTiles.Count)];
         }
 
-        bool tsumogiri = tileToDiscard.Equals(_playerState.lastSelfTsumo);
+        var resolvedTile = ResolveActualTileToDiscard(tileToDiscard);
+        bool tsumogiri = resolvedTile != null && resolvedTile.Equals(_playerState.lastSelfTsumo);
 
         return new DahaiEvent
         {
             actor = _playerState.playerId,
-            pai = tileToDiscard.ToString(),
+            pai = (resolvedTile ?? tileToDiscard).ToString(),
             tsumogiri = tsumogiri
         };
+    }
+
+    private Tile ResolveActualTileToDiscard(Tile candidate)
+    {
+        var baseCode = candidate.Deaka().ToString();
+        var matching = _playerState.tehai.GetCertainTileListIncludingAka(baseCode);
+        var normal = matching.FirstOrDefault(t => !t.IsAka());
+        return normal ?? matching[0];
     }
 }
