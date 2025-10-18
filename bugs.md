@@ -43,7 +43,15 @@ ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Asset
 MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
 ```
 
-## 门清听牌报错 (To Do)
+## 场风盘没有轮换自风，只旋转了 (To Do)
+
+## 立直之后仍能自由切牌 (To Do)
+
+诡异啊我不是设计了吗。
+
+## 门清听牌报错 (To Verify)
+
+原因是错误将index当成手牌。
 
 ```
 ArgumentException: 不能从此牌构成顺子
