@@ -79,7 +79,7 @@ class YamaView : MonoBehaviour, IYamaView
         if (IsStackWithinDeadWall(liveStartStack))
             throw new Exception("初始化错误：活墙起点落在王牌区。");
 
-        for (int i = 0; i < 53; ++i)
+        for (int i = 0; i < 52; ++i)
         {
             DrawNormal();
         }
@@ -142,7 +142,7 @@ class YamaView : MonoBehaviour, IYamaView
         AdvanceLivePtr();
 
         if (IsStackWithinDeadWall(liveStackPtr))
-            throw new InvalidOperationException("活墙推进后进入王牌区，请在上层逻辑终止摸牌。");
+            Debug.Log("活墙推进后进入王牌区，请在上层逻辑终止摸牌。");
     }
 
     // ===== 指针推进 =====

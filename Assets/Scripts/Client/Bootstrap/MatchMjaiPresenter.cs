@@ -403,6 +403,7 @@ public sealed class MatchMjaiPresenter
                 {
                     // TODO
                     riichiContext.InRiichiState = true;
+                    Debug.Log("Player into RIICHI STATE");
                 }
                 break;
             case TsumoEvent tsumo:
@@ -718,10 +719,10 @@ public sealed class MatchMjaiPresenter
 
     private void HandleOptionsAfterRiichi()
     {
-        if (lastOptions.Count == 0)
-        {
+        // if (lastOptions.Count == 0)
+        // {
             SimulateTsumogiri();
-        }
+        // }
     }
 
     private void HandleSkipAction()
@@ -1225,8 +1226,10 @@ public sealed class MatchMjaiPresenter
         if (lastCans.CanAct)
         {
             HandleUICans(lastCans, ev);
+            Debug.Log($"现在riichi state是：{riichiContext.InRiichiState}");
             if (riichiContext.InRiichiState)
             {
+                Debug.Log("理论上应该自动打牌了，但是……");
                 // 这里决定是否自动打出手牌。
                 HandleOptionsAfterRiichi();
             }

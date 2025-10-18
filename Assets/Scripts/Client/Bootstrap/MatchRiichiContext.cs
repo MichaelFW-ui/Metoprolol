@@ -98,6 +98,12 @@ public sealed class MatchRiichiContext
                 if (GetShouldDiscardRiichiTile(prevSeat))
                     ClearShouldDiscardRiichiTile(prevSeat);
                 break;
+            case ReachAcceptedEvent reachAccepted:
+                if (reachAccepted.actor == 0)
+                {
+                    InRiichiState = true;
+                }
+                break;
             case StartKyokuEvent:
             case RyukyokuEvent:
             case EndKyokuEvent:
