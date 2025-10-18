@@ -25,6 +25,45 @@
 
 振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
 
+## 庄家第一张牌不能摸切 (To Do)
+
+## 牌山有时候少几张。 (Done)
+ BYD牌山多摸一张。而且，摸完了也报错，纯神经病。
+
+## UpdateRyukyokuContext报错 (To Verify)
+
+我认为是流局的时候，默认传入了太多的tsumohai。导致都以为有呢。
+
+## 配牌出现bug (To Do)
+
+```
+IndexOutOfRangeException: Index was outside the bounds of the array.
+PlayerState.AddDoraIndicator (Tile tile) (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+PlayerState.StartKyoku (MjaiEvent e) (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+PlayerState.UpdateInner (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+Rethrow as Exception: on event StartKyokuEvent
+PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+PlayerState.Update (MjaiEvent mjaiEvent) (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+BoardState.Broadcast (MjaiEvent ev) (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+BoardState.Haipai () (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+BoardState.Step (MjaiEvent[] reactions) (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+BoardState.Poll (MjaiEvent[] reactions, System.Boolean[]& actionCandidate) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+Game.Poll (MjaiEvent[] reactions, System.Boolean[]& actionCandidate) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+GameRoom.Poll () (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+ServerRoomCore.OnPlayerActionCollectionCompleted (CollectionsCompletedArgs args) (at
+<cbf0ba71cbd84e0d833b93095303eea6>:0)
+GameRoom.CheckMoveOn () (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+ServerRoomCore.CheckAllMoveOn () (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+ServerGameCore.Update () (at <cbf0ba71cbd84e0d833b93095303eea6>:0)
+```
+## 按下立直不能取消 (To Do)
+
 ## 流局无法计算听牌 (To Do)
 
 ```
@@ -45,9 +84,12 @@ MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispat
 
 ## 场风盘没有轮换自风，只旋转了 (To Do)
 
-## 立直之后仍能自由切牌 (To Do)
+## 对局中断开网络连接会卡死 (To Do)
+
+## 立直之后仍能自由切牌 (To Verify)
 
 诡异啊我不是设计了吗。
+设计了手牌上的Override。拆东墙补西墙。
 
 ## 门清听牌报错 (To Verify)
 

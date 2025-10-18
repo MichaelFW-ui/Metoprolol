@@ -59,6 +59,7 @@ public sealed class MatchHandPresenter
 
         if (lastCans.canDiscard)
         {
+            Debug.Log($"现在的状态：{riichiContext.InRiichiState}");
             // 3N+2状态
             if (riichiContext.InRiichiState)
             {
@@ -71,7 +72,8 @@ public sealed class MatchHandPresenter
                         type = ButtonType.Tsumo,
                         candidateTiles = new List<List<Tile>>()
                     });
-                    ApplyTenpaiMapping(true, false);
+                    // 立直了你还要什么tenpai Mapping啊。
+//                      ApplyTenpaiMapping(true, false); 
                 } else
                 {
                     // 什么都不用做。等待自然打牌
@@ -266,7 +268,16 @@ public sealed class MatchHandPresenter
 
     private void SetHandInteraction(TileInteractable.InteractionState state)
     {
-        tehaiView?.SetAllInteractableState(state);
+
+        if (state == TileInteractable.InteractionState.Active)
+        {
+            tehaiView.ClearInteractionOverride();
+            tehaiView.SetAllInteractableState(TileInteractable.InteractionState.Active);
+        }
+        else
+        {
+            tehaiView.ForceAllInteractableState(state);
+        }
     }
 }
 #endif
