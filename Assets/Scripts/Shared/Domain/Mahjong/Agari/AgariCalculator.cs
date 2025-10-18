@@ -425,8 +425,16 @@ public class DivWorker
         this.div = div;
         this.yaku = yaku;
         this.pairTile = Tile.From34Index(tile14[div.PairIndex]);
-        this.menzenKotsu = div.KotsuIndices.Select(i => Menzen.FromKotsu(Tile.From34Index(i))).ToList();
-        this.menzenShuntsu = div.ShuntsuIndices.Select(i => Menzen.FromShuntsu(Tile.From34Index(i))).ToList();
+        this.menzenKotsu = div.KotsuIndices.Select(i =>
+        {
+            UnityEngine.Debug.Assert(i < tile14.Length, $"Kotsu 索引越界: {i}");
+            return Menzen.FromKotsu(Tile.From34Index(tile14[i]));
+        }).ToList();
+        this.menzenShuntsu = div.ShuntsuIndices.Select(i =>
+        {
+            UnityEngine.Debug.Assert(i < tile14.Length - 2, $"Shuntsu 起始索引越界: {i}");
+            return Menzen.FromShuntsu(Tile.From34Index(tile14[i]));
+        }).ToList();
         this.winningTileMakesMinkou = CalcWinningTileMakesMinkou();
     }
 
