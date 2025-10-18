@@ -63,10 +63,13 @@ public class PlayerTehaiUIView : MonoBehaviour
     private readonly Queue<Action> afterAnimationQueue = new Queue<Action>();
     private readonly HashSet<string> bannedOverrides = new();
     private TileInteractable.InteractionState allShould = TileInteractable.InteractionState.HoverOnly;
+    private bool hasInteractionOverride;
+    private TileInteractable.InteractionState overrideState = TileInteractable.InteractionState.HoverOnly;
 
     public bool IsAnimationDone => isAnimationDone;
     public TehaiUIViewState CurrentState => state;
     public int ActiveTileCount => Mathf.Clamp(actualTileCount, 0, handTiles?.Count ?? 0);
+
 
     public void RunAfterAnimation(Action action)
     {
@@ -495,6 +498,7 @@ public class PlayerTehaiUIView : MonoBehaviour
     public void ResetAll()
     {
         StopAllAnimations();
+        ClearInteractionOverride();
         state = TehaiUIViewState.Normal;
         UpdateAllShouldFromState();
         SetActiveTilesTemporarilyDisabled();
@@ -828,9 +832,11 @@ public class PlayerTehaiUIView : MonoBehaviour
                 continue;
             }
 
+            var desiredState = hasInteractionOverride ? overrideState : allShould;
+
             if (i < activeCount && tile.gameObject.activeSelf)
             {
-                interactable.SetInteractionState(allShould);
+                interactable.SetInteractionState(desiredState);
                 interactable.SkipAnim();
             }
             else
@@ -861,8 +867,30 @@ public class PlayerTehaiUIView : MonoBehaviour
     public void SetAllInteractableState(TileInteractable.InteractionState state)
     {
         allShould = state;
+        if (!hasInteractionOverride)
+        {
+            ApplyDesiredStates();
+        }
+    }
+
+    public void ForceAllInteractableState(TileInteractable.InteractionState state)
+    {
+        overrideState = state;
+        hasInteractionOverride = true;
         ApplyDesiredStates();
     }
+
+    public void ClearInteractionOverride()
+    {
+        if (!hasInteractionOverride)
+            return;
+        hasInteractionOverride = false;
+        ApplyDesiredStates();
+    }
+
+    public bool HasInteractionOverride => hasInteractionOverride;
+
+    public TileInteractable.InteractionState CurrentOverrideState => overrideState;
 
     private void BindTileInteractables()
     {
@@ -1028,6 +1056,10 @@ public class PlayerTehaiUIView : MonoBehaviour
         allShould = state == TehaiUIViewState.HasTsumo || state == TehaiUIViewState.HasFuuro
             ? TileInteractable.InteractionState.Active
             : TileInteractable.InteractionState.HoverOnly;
+        if (!hasInteractionOverride)
+        {
+            ApplyDesiredStates();
+        }
     }
 
     private void FlushAfterAnimationQueue()

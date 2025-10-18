@@ -132,9 +132,9 @@ public class BoardState
         // }
     }
 
-    public bool AbortiveRyukyoku(RyukyokuEvent.RyukyokuType reason)
+    public bool AbortiveRyukyoku(RyukyokuEvent.RyukyokuType reason, int actor)
     {
-        BroadcastRevealAllPlayerTehai();
+        BroadcastRevealAllPlayerTehai(actor);
         var ryukyoku = new RyukyokuEvent(reason, new int[4]);
         Broadcast(ryukyoku);
         AddLog(ryukyoku);
@@ -179,7 +179,7 @@ public class BoardState
 
             if (acceptedRiichis == 4)
             {
-                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourRiichi);
+                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourRiichi, -1);
                 return PollResult.End;
             }
             // Validate reactions
@@ -207,7 +207,7 @@ public class BoardState
 
             if (checkFourKan && top[0].Type != MjaiEvent.EventTypes.Hora)
             {
-                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourKans);
+                AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourKans, -1);
                 return PollResult.End;
             }
             // 如果是hora，没有任何变化；如果是其他的，理论上只有一个，top[0] is all we got.
@@ -266,7 +266,7 @@ public class BoardState
 
                     if (this.canFourWind && this.CheckFourWind(((DahaiEvent)ev).pai))
                     {
-                        AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourWindDraw);
+                        AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.FourWindDraw, -1);
                         return PollResult.End;
                     }
 
@@ -332,7 +332,7 @@ public class BoardState
                     return PollResult.End;
 
                 case MjaiEvent.EventTypes.Ryukyoku:
-                    this.AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.NineTerminals);
+                    this.AbortiveRyukyoku(RyukyokuEvent.RyukyokuType.NineTerminals, (int)ev.Actor());
                     return PollResult.End;
 
                 default:
@@ -762,7 +762,7 @@ public class BoardState
         log.Add(ev);
     }
 
-    private void BroadcastRevealAllPlayerTehai()
+    private void BroadcastRevealAllPlayerTehai(int shouldShowTsumoHaiIndex)
     {
         var reveal = new RevealAllPlayerTehaiEvent();
 
@@ -771,7 +771,8 @@ public class BoardState
             var state = playerStates[i];
             var tiles = state.tehai.GetTiles().Select(t => t.ToString()).ToList();
             reveal.tehais.Add(tiles);
-            reveal.tsumoHais.Add(state.lastSelfTsumo?.ToString());
+            if (i == shouldShowTsumoHaiIndex)
+                reveal.tsumoHais.Add(state.lastSelfTsumo?.ToString());
         }
 
         Broadcast(reveal);
@@ -849,7 +850,7 @@ public class BoardState
         for (int i = 0; i < 4; i++)
             this.kyokuDeltas[i] += deltas[i];
 
-        BroadcastRevealAllPlayerTehai();
+        BroadcastRevealAllPlayerTehai(-1);
 
         var ryukyoku = new RyukyokuEvent(RyukyokuEvent.RyukyokuType.ExhaustiveDraw, deltas);
             this.Broadcast(ryukyoku);
