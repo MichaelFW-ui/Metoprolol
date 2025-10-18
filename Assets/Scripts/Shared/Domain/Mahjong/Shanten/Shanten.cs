@@ -59,6 +59,13 @@ public class Shanten
         return ret;
     }
 
+    /// <summary>
+    /// 要求手牌输入为3N+1
+    /// </summary>
+    /// <param name="tehai"></param>
+    /// <param name="useChiitoitsu"></param>
+    /// <param name="useKokushi"></param>
+    /// <returns></returns>
     public List<int> CalculateNextShantenNeeds(Tehai tehai, bool useChiitoitsu = true, bool useKokushi = true)
     {
         var ret = new List<int>();
@@ -67,7 +74,7 @@ public class Shanten
         {
             if (tehai.GetCertainTileListIncludingAka(Tile.From34Index(tid).ToString()).Count == 4)
                 continue;
-            var s = CalculateShanten(tehai + Tile.From34Index(tid), useChiitoitsu, useKokushi);
+            var s = CalculateShantenAll(tehai + Tile.From34Index(tid), useChiitoitsu, useKokushi).Min();
             if (s == now_shanten - 1)
                 ret.Add(tid);
         }
