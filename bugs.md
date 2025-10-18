@@ -1,0 +1,133 @@
+# Bugs
+
+| 中文阶段        | 英文阶段        | 建议标签（Markdown tag） |
+| ----------- | ----------- | ------------------ |
+| 待处理         | To Do       | `#todo`            |
+| 已定位         | Diagnosed   | `#diagnosed`       |
+| 修复中         | In Progress | `#inprogress`      |
+| 待测试         | To Verify   | `#verify`          |
+| 已完成         | Done        | `#done`            |
+| 无法复现 / 暂不修复 | Won’t Fix   | `#wontfix`         |
+
+## Agent打牌太快 (To Do)
+
+## 倒牌方向不对 (To Do)
+
+## 倒牌桌面牌河丢失 (To Do)
+
+## 倒牌没有隐藏UI (To Do)
+
+## 按钮没有显示完整。Pon+Ron情况。 (To Do)
+
+## 振听没有常态化显示 (To Do)
+
+## 最左边的手牌会被振听标志影响发生抖动 (To Do)
+
+振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
+
+## 流局无法计算听牌 (To Do)
+
+```
+Assertion failed
+UnityEngine.Debug:Assert (bool)
+Shanten:CalculateShanten (Tehai,bool,bool) (at Assets/Scripts/Shared/Domain/Mahjong/Shanten/Shanten.cs:33)
+RyukyokuTenpaiContext:ComputeWaits (Tehai) (at Assets/Scripts/Client/Bootstrap/RyukyokuTenpaiContext.cs:100)
+RyukyokuTenpaiContext:UpdateSeat (int,System.Collections.Generic.IEnumerable`1<string>,string) (at Assets/Scripts/Client/Bootstrap/RyukyokuTenpaiContext.cs:52)
+MatchMjaiPresenter:UpdateRyukyokuContext (RevealAllPlayerTehaiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:1147)
+MatchMjaiPresenter:HandleMjaiUIOnTable (MjaiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:341)
+MatchMjaiPresenter:HandleMjaiEventUI (MjaiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:253)
+MatchMjaiPresenter:HandleMjaiEventPlayerState (MjaiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:1218)
+MatchMjaiPresenter:HandleMjaiBatch (Networking.Protocol.MjaiBatchDto,System.Collections.Generic.IReadOnlyList`1<MjaiEvent>) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:100)
+MatchCore:OnMjaiBatchReceived (Networking.Protocol.MjaiBatchDto) (at Assets/Scripts/Client/Bootstrap/MatchCore.cs:187)
+ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Assets/Scripts/Client/Networking/ClientNetworkFacade.cs:83)
+MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
+```
+
+## 门清听牌报错 (To Do)
+
+```
+ArgumentException: 不能从此牌构成顺子
+Menzen.FromShuntsu (Tile tile) (at Assets/Scripts/Shared/Domain/Mahjong/Tehai/Menzen.cs:14)
+DivWorker+<>c.<.ctor>b__8_1 (System.Byte i) (at Assets/Scripts/Shared/Domain/Mahjong/Agari/AgariCalculator.cs:429)
+System.Linq.Enumerable+SelectListIterator`2[TSource,TResult].ToList () (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+System.Linq.Enumerable.ToList[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+DivWorker..ctor (AgariCalculator calc, System.Int32[] tile14, Div div, YakuResult yaku) (at Assets/Scripts/Shared/Domain/Mahjong/Agari/AgariCalculator.cs:429)
+AgariCalculator+<>c__DisplayClass45_0.<SearchYakusImpl>b__0 (Div div) (at Assets/Scripts/Shared/Domain/Mahjong/Agari/AgariCalculator.cs:201)
+System.Linq.Utilities+<>c__DisplayClass2_0`3[TSource,TMiddle,TResult].<CombineSelectors>b__0 (TSource x) (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+System.Linq.Enumerable+SelectListIterator`2[TSource,TResult].MoveNext () (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Func`2[T,TResult] predicate, System.Boolean& found) (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+System.Linq.Enumerable.FirstOrDefault[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Func`2[T,TResult] predicate) (at <5aebfe1c65ec4623a20c903ee295186d>:0)
+AgariCalculator.SearchYakusImpl (System.Boolean returnIfAny) (at Assets/Scripts/Shared/Domain/Mahjong/Agari/AgariCalculator.cs:200)
+AgariCalculator.HasYaku () (at Assets/Scripts/Shared/Domain/Mahjong/Agari/AgariCalculator.cs:172)
+PlayerState.CanDiscardAndRonWaitTileWhileHasYaku (Tile discardTile, Tile ronTile) (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:1617)
+MatchHandPresenter.TryCreateTenpaiInfo (Tile discardTile, System.Int32 discard34Index, System.Boolean riichi, Shanten shanten, PlayerTehaiTenpaiPresenter+TenpaiInfo& info) (at Assets/Scripts/Client/Bootstrap/MatchHandPresenter.cs:249)
+MatchHandPresenter.BuildMenzenTenpaiInfo (Tehai tehai, System.Boolean riichi) (at Assets/Scripts/Client/Bootstrap/MatchHandPresenter.cs:191)
+MatchHandPresenter.ApplyTenpaiMapping (System.Boolean hasYakuRiichi, System.Boolean setTenpaiPresenterRiichi) (at Assets/Scripts/Client/Bootstrap/MatchHandPresenter.cs:136)
+MatchHandPresenter.BuildHandOptions (ActionCandidate lastCans) (at Assets/Scripts/Client/Bootstrap/MatchHandPresenter.cs:88)
+MatchMjaiPresenter.HandleUICans (ActionCandidate lastCans, MjaiEvent ev) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:455)
+MatchMjaiPresenter.HandleMjaiEventPlayerState (MjaiEvent ev) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:1227)
+MatchMjaiPresenter.HandleMjaiBatch (Networking.Protocol.MjaiBatchDto batch, System.Collections.Generic.IReadOnlyList`1[T] events) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:100)
+MatchCore.OnMjaiBatchReceived (Networking.Protocol.MjaiBatchDto batch) (at Assets/Scripts/Client/Bootstrap/MatchCore.cs:187)
+ClientNetworkFacade+<>c__DisplayClass11_0.<OnMjaiBatchReceived>b__0 () (at Assets/Scripts/Client/Networking/ClientNetworkFacade.cs:83)
+MainThreadDispatcher.Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
+UnityEngine.Debug:LogException(Exception)
+MainThreadDispatcher:Update() (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:24)
+```
+
+## 食替没有传递禁止弃牌信息 (To Do)
+
+## 前后设计不一致 (Done)
+
+```
+Assertion failed
+UnityEngine.Debug:Assert (bool)
+Shanten:CalculateShanten (Tehai,bool,bool) (at Assets/Scripts/Shared/Domain/Mahjong/Shanten/Shanten.cs:33)
+Shanten:CalculateNextShantenNeeds (Tehai,bool,bool) (at Assets/Scripts/Shared/Domain/Mahjong/Shanten/Shanten.cs:70)
+PlayerState:UpdateWaitsAndFuriten () (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:1262)
+PlayerState:Dahai (MjaiEvent) (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:745)
+PlayerState:UpdateInner (MjaiEvent,bool) (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:290)
+PlayerState:UpdateWithKeepCans (MjaiEvent,bool) (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:250)
+PlayerState:Update (MjaiEvent) (at Assets/Scripts/Shared/Domain/Mahjong/Player/PlayerState.cs:243)
+MatchMjaiPresenter:HandleMjaiEventPlayerState (MjaiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:1214)
+MatchMjaiPresenter:HandleMjaiBatch (Networking.Protocol.MjaiBatchDto,System.Collections.Generic.IReadOnlyList`1<MjaiEvent>) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:100)
+MatchCore:OnMjaiBatchReceived (Networking.Protocol.MjaiBatchDto) (at Assets/Scripts/Client/Bootstrap/MatchCore.cs:187)
+ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Assets/Scripts/Client/Networking/ClientNetworkFacade.cs:83)
+MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
+```
+
+
+## Tile 过多 (Done)
+
+```
+ArgumentException: Too many tiles 15
+Shanten.CalculateShantenRegular (System.Int32[] tiles34) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+Shanten.CalculateShanten (System.Int32[] tiles34, System.Boolean useChiitoitsu, System.Boolean
+useKokushi) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+Shanten.CalculateShanten (Tehai tehai, System.Boolean useChiitoitsu, System.Boolean
+useKokushi) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+PlayerState.UpdateShantenDiscards () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+PlayerState.Tsumo (MjaiEvent e) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+PlayerState.UpdateInner (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<8668975a403b4601a4ca12f3cb6bbe8:7>:0)
+Rethrow as Exception: on event TsumoEvent
+PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+PlayerState.Update (MjaiEvent mjaiEvent) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+BoardState.Broadcast (MjaiEvent ev) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+BoardState.Step (MjaiEvent[] reactions) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+BoardState.Poll (MjaiEvent[] reactions, System.Boolean[]& actionCandidate) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+Game.Poll (MjaiEvent[] reactions, System.Boolean[]& actionCandidate) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+GameRoom.Poll () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+ServerRoomCore.OnPlayerActionCollectionCompleted (CollectionsCompletedArgs args) (at
+<8668975a403b4601a4ca12f3cb6bbe87>:0)
+GameRoom.CheckMoveOn () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+ServerRoomCore.CheckAllMoveOn () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+ServerGameCore.Update () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
+```
+
+## LazyVim有严重的Spell Check问题（好像和项目没有关系？） (Won't Fix)
