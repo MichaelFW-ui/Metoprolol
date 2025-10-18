@@ -68,8 +68,14 @@ public class Tehai : IEnumerable<Tile>
     public static Tehai operator -(Tehai tehai, Tile tile)
     {
         var result = new Tehai(tehai.tiles);
-        var found = result.tiles.FirstOrDefault(t => t.ToString() == tile.ToString());
-        if (found != null) result.tiles.Remove(found);
+        var targetCode = tile.ToString();
+        var found = result.tiles.FirstOrDefault(t => t.ToString() == targetCode);
+        if (found == null)
+        {
+            Debug.LogError($"[Tehai] 尝试移除不存在的牌：{targetCode}；当前手牌：{result}");
+            throw new InvalidOperationException($"tehai 中不存在要移除的 {targetCode}");
+        }
+        result.tiles.Remove(found);
         return result;
     }
 

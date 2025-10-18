@@ -1,6 +1,15 @@
 # Bugs
 
-## Tile 过多
+| 中文阶段        | 英文阶段        | 建议标签（Markdown tag） |
+| ----------- | ----------- | ------------------ |
+| 待处理         | To Do       | `#todo`            |
+| 已定位         | Diagnosed   | `#diagnosed`       |
+| 修复中         | In Progress | `#inprogress`      |
+| 待测试         | To Verify   | `#verify`          |
+| 已完成         | Done        | `#done`            |
+| 无法复现 / 暂不修复 | Won’t Fix   | `#wontfix`         |
+
+## Tile 过多(To Verify)
 
 ```
 ArgumentException: Too many tiles 15
@@ -15,7 +24,7 @@ PlayerState.Tsumo (MjaiEvent e) (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
 PlayerState.UpdateInner (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
 <8668975a403b4601a4ca12f3cb6bbe87>:0)
 PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
-<8668975a403b4601a4ca12f3cb6bbe87>:0)
+<8668975a403b4601a4ca12f3cb6bbe8:7>:0)
 Rethrow as Exception: on event TsumoEvent
 PlayerState.UpdateWithKeepCans (MjaiEvent mjaiEvent, System.Boolean keepCansOnAnnounce) (at
 <8668975a403b4601a4ca12f3cb6bbe87>:0)
@@ -35,7 +44,7 @@ ServerGameCore.Update () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
 ```
 
 
-## 前后设计不一致
+## 前后设计不一致(TO DO)
 
 ```
 Assertion failed
@@ -54,16 +63,16 @@ ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Asset
 MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
 ```
 
-## 振听没有常态化显示
+## 振听没有常态化显示(TO DO)
 
-## 倒牌方向不对
+## 倒牌方向不对(TO DO)
 
-## 倒牌桌面牌河丢失
+## 倒牌桌面牌河丢失(TO DO)
 
-## 倒牌没有隐藏UI
+## 倒牌没有隐藏UI(TO DO)
 
-## 食替没有传递禁止弃牌信息
+## 食替没有传递禁止弃牌信息(TO DO)
 
-## Agent打牌太快
+## Agent打牌太快(TO DO)
 
-## LazyVim有严重的Spell Check问题（好像和项目没有关系？）
+## LazyVim有严重的Spell Check问题（好像和项目没有关系？）(TO DO)
