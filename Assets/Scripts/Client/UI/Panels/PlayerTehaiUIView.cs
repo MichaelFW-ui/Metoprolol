@@ -172,7 +172,6 @@ public class PlayerTehaiUIView : MonoBehaviour
     /// </summary>
     public void SetTsumoWithoutHand(string tsumoCode)
     {
-
         // 容易竞争，建议加上自己的AfterAnimation
         // TODO
         // CRITICAL
@@ -335,10 +334,10 @@ public class PlayerTehaiUIView : MonoBehaviour
         if (string.IsNullOrEmpty(code))
             return;
 
-        int maxIndex = Mathf.Clamp(actualTileCount, 0, handTiles?.Count ?? 0) - 1;
+        int maxIndex = Mathf.Clamp(actualTileCount, 0, handTiles.Count) - 1;
         if (orderIndex < 0 || orderIndex > maxIndex)
         {
-            Debug.LogWarning($"HandleDahaiCodeWithIndex: orderIndex 超出范围 (index={orderIndex}, max={maxIndex})");
+            Debug.LogWarning($"HandleDahaiCodeWithIndex: orderIndex 超出范围 (index={orderIndex}, max={maxIndex}, actual={actualTileCount})");
             return;
         }
         // Debug.Log($"clicked {orderIndex}");
@@ -480,6 +479,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             {
                 UpdateTileActivation();
                 ReinitializeInteractables(count);
+                UpdateTileOrderMetadata(count);
                 ApplyDesiredStates();
             }));
         }
@@ -488,6 +488,7 @@ public class PlayerTehaiUIView : MonoBehaviour
             ApplyTargetsInstant(targets, count);
             UpdateTileActivation();
             ReinitializeInteractables(count);
+            UpdateTileOrderMetadata(count);
             ApplyDesiredStates();
         }
     }
