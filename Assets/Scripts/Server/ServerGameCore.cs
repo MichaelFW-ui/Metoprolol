@@ -155,11 +155,18 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
         }
 
         // 使用Auth注册Agent
-        var authSuccess = Auth?.TryRegister(playerId, "5d41402abc4b2a76b9719d911017c592") ?? false;
+        const string defaultPasswordMd5 = "5d41402abc4b2a76b9719d911017c592";
+        var authSuccess = Auth?.TryRegister(playerId, defaultPasswordMd5) ?? false;
         if (!authSuccess)
         {
-            Debug.LogError($"[CLI] Agent {playerId} auth registration failed");
-            return false;
+            var loginOk = Auth?.TryLogin(playerId, defaultPasswordMd5) ?? false;
+            if (!loginOk)
+            {
+                Debug.LogError($"[CLI] 代理玩家 {playerId} 注册失败：同名账号存在但密码不匹配");
+                return false;
+            }
+
+            Debug.Log($"[CLI] 代理玩家 {playerId} 已存在，复用旧账号");
         }
 
         // 使用AgentCore注册Agent

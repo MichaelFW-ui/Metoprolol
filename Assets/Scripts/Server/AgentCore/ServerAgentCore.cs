@@ -43,30 +43,32 @@ namespace Server.AgentCore
 
             try
             {
-                byte agentPlayerId = 0;
+                if (_agents.TryGetValue(playerId, out var existingAgent))
+                {
+                    EnsureAgentContext(playerId, existingAgent._playerState.playerId);
+                    Debug.Log($"[ServerAgentCore] Agent {playerId} already registered, reuse existing instance");
+                    return true;
+                }
+
+                const byte agentPlayerId = 0;
                 var agent = new RiichiAgent(agentPlayerId);
 
                 if (_agents.TryAdd(playerId, agent))
                 {
-                    // 创建Agent上下文
-                    var context = new AgentContext
-                    {
-                        PlayerId = playerId,
-                        AgentPlayerId = agentPlayerId,
-                        IsActive = false,
-                        RoomId = string.Empty,
-                        LastSeq = -1
-                    };
-                    _agentContexts.TryAdd(playerId, context);
-
+                    EnsureAgentContext(playerId, agentPlayerId);
                     Debug.Log($"[ServerAgentCore] Agent {playerId} registered successfully (agentId: {agentPlayerId})");
                     return true;
                 }
-                else
+
+                if (_agents.TryGetValue(playerId, out existingAgent))
                 {
-                    Debug.LogError($"[ServerAgentCore] Agent {playerId} registration failed - already exists");
-                    return false;
+                    EnsureAgentContext(playerId, existingAgent._playerState.playerId);
+                    Debug.LogWarning($"[ServerAgentCore] Agent {playerId} registration raced, using existing instance");
+                    return true;
                 }
+
+                Debug.LogError($"[ServerAgentCore] Agent {playerId} registration failed - unknown reason");
+                return false;
             }
             catch (Exception ex)
             {
@@ -75,6 +77,25 @@ namespace Server.AgentCore
             }
         }
 
+        private void EnsureAgentContext(string playerId, byte agentPlayerId)
+        {
+            _agentContexts.AddOrUpdate(
+                playerId,
+                _ => new AgentContext
+                {
+                    PlayerId = playerId,
+                    AgentPlayerId = agentPlayerId,
+                    IsActive = false,
+                    RoomId = string.Empty,
+                    LastSeq = -1
+                },
+                (_, existing) =>
+                {
+                    existing.PlayerId = playerId;
+                    existing.AgentPlayerId = agentPlayerId;
+                    return existing;
+                });
+        }
 
         public void AgentSetInGameId(IReadOnlyDictionary<string, int> playerInGameIds)
         {

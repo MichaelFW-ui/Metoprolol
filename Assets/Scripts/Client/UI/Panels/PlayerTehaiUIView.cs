@@ -42,7 +42,7 @@ public class PlayerTehaiUIView : MonoBehaviour
     [SerializeField] private TehaiUIViewState state = TehaiUIViewState.Normal;
 
     [Header("动画参数 / Animation")]
-    [SerializeField] private float adjustDuration = 0.18f;      // 归位动画时长
+    [SerializeField] private float adjustDuration = 0.48f;      // 归位动画时长
     [SerializeField] private float spacingTolerance = 0.75f;    // 容差（UI 单位）
     [SerializeField] private AnimationCurve adjustEase =        // 动画曲线
         AnimationCurve.EaseInOut(0, 0, 1, 1);
@@ -221,6 +221,7 @@ public class PlayerTehaiUIView : MonoBehaviour
         StopAllAnimations();
         SkipAllTileAnims();
         initialDrawRoutine = RunTrackedCoroutine(CoInitialHandWithDrawAnim(codes));
+        RunAfterAnimation(() => ConformLast());
     }
     public void SkipAllTileAnims()
     {
@@ -1142,7 +1143,8 @@ public class PlayerTehaiUIView : MonoBehaviour
         // 应该放在这里
         UpdateAllShouldFromState();
         initialDrawRoutine = null;
-        ConformLast();
+        // 这里启用ConformLast会导致动画显示不完全。
+        // ConformLast();
         // allShould = TileInteractable.InteractionState.HoverOnly;
         // ReinitializeInteractables(actualTileCount);
     }
