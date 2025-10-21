@@ -14,16 +14,16 @@
 ## ClearAllViews表现和预期不一致 (To Do)
 他一直都是用错误的方式展示的。我操了。
 
+## 任何情况下都没有和牌键和自摸键 (To Verify)
+怀疑PlayerState有问题。CalculateNextShantenNeeds?这个吗？
+
 ## 倒牌没有隐藏UI (To Do)
-
-## 任何情况下都没有和牌键和自摸键 (To Do)
-怀疑PlayerState有问题。
-
-## 对局开始时整理手牌没有等待动画完成 (To Do)
 
 ## 场风盘没有轮换自风，只旋转了 (To Do)
 
 ## 对局中断开网络连接会卡死 (To Do)
+
+## 对局开始时整理手牌没有等待动画完成 (To Do)
 
 ## 手牌的Rotator可能有事实错误 (To Do)
 应当提供自动恢复机制。最直接的问题，他妈的，ClearAllViews不会旋转回来；
@@ -37,8 +37,6 @@
 ## 最左边的手牌会被振听标志影响发生抖动 (To Do)
 
 振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
-
-## 服务器事实上没有记录玩家注册信息 (Done)
 
 ## 第一次切牌不能摸切 (To Do)
 
@@ -135,6 +133,8 @@ ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Asset
 MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
 ```
 
+
+## 服务器事实上没有记录玩家注册信息 (Done)
 
 ## 牌山有时候少几张。 (Done)
  BYD牌山多摸一张。而且，摸完了也报错，纯神经病。
