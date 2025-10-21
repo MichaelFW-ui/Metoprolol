@@ -11,23 +11,17 @@
 
 ## Agent打牌太快 (To Do)
 
-## 倒牌后多余手牌被SetActive了 (Done)
-
-过早ClearAllViews导致的。
-
-## 倒牌桌面牌河丢失 (Done)
-
-过早ClearAllViews导致的。
+## ClearAllViews表现和预期不一致 (To Do)
+他一直都是用错误的方式展示的。我操了。
 
 ## 倒牌没有隐藏UI (To Do)
-
-## 服务器事实上没有记录玩家注册信息 (To Do)
 
 ## 场风盘没有轮换自风，只旋转了 (To Do)
 
 ## 对局中断开网络连接会卡死 (To Do)
 
-## 第一次切牌不能摸切 (To Do)
+## 手牌的Rotator可能有事实错误 (To Do)
+应当提供自动恢复机制。最直接的问题，他妈的，ClearAllViews不会旋转回来；
 
 ## 按下立直不能取消 (To Do)
 
@@ -38,6 +32,10 @@
 ## 最左边的手牌会被振听标志影响发生抖动 (To Do)
 
 振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
+
+## 服务器事实上没有记录玩家注册信息 (Done)
+
+## 第一次切牌不能摸切 (To Do)
 
 ## 食替没有传递禁止弃牌信息 (To Do)
 
@@ -99,11 +97,19 @@ ServerRoomCore.CheckAllMoveOn () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
 ServerGameCore.Update () (at <8668975a403b4601a4ca12f3cb6bbe87>:0)
 ```
 
+## 倒牌后多余手牌被SetActive了 (Done)
+
+过早ClearAllViews导致的。
+
 ## 倒牌方向不对 (Done)
 
 难道又是动画冲突吗？
 两种可能性，第一种是流局动画冲突，第二种是服务器发送的流局信息错误，修复了第二个之后，才解决问题。
 应该是assertion导致的程序序列不对，或者什么情况。总之现在LayBackward能看，标一个Done吧。
+
+## 倒牌桌面牌河丢失 (Done)
+
+过早ClearAllViews导致的。
 
 ## 前后设计不一致 (Done)
 

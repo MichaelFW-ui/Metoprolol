@@ -9,11 +9,16 @@ using System.Text;
 
 public class ServerStoredInfo
 {
+    private const string RecordsDirectory = "Logs/ServerStored";
+    private const string RecordsFileName = "records.json.gz";
+
+    private readonly object stateLock = new();
     private Dictionary<string, PlayerRecord> records = new(); // 玩家记录
     public Dictionary<string, Dictionary<ToggleType, bool>> Toggles { get; } = new();
 
     public ServerStoredInfo()
     {
+        LoadRecordsFromDisk();
     }
 
     // 注册玩家（保存到内存中的玩家记录）
@@ -22,28 +27,35 @@ public class ServerStoredInfo
     // password: 已经是 MD5 形式，直接存储
     public bool TryRegister(string playerId, string password, string nickname)
     {
-        if (records.ContainsKey(playerId)) return false;
-        if (records.Values.Any(r => r.Nickname == nickname)) return false;
-
-        var record = new PlayerRecord
+        lock (stateLock)
         {
-            PlayerId = playerId,
-            Nickname = nickname,
-            AvatarId = "default",
-            IPAddress = "0.0.0.0",
-            PasswordHash = password  // password已经是MD5哈希，直接存储
-        };
-        records[playerId] = record;
+            if (records.ContainsKey(playerId)) return false;
+            if (records.Values.Any(r => r.Nickname == nickname)) return false;
 
-        return true;
+            var record = new PlayerRecord
+            {
+                PlayerId = playerId,
+                Nickname = nickname,
+                AvatarId = "default",
+                IPAddress = "0.0.0.0",
+                PasswordHash = password  // password已经是MD5哈希，直接存储
+            };
+            records[playerId] = record;
+
+            SaveRecordsToDisk();
+            return true;
+        }
     }
 
     // 登录验证
     public bool TryLogin(string playerId, string passwordMd5, out PlayerRecord record)
     {
-        if (records.TryGetValue(playerId, out record))
+        lock (stateLock)
         {
-            return record.PasswordHash == passwordMd5;  // 直接比较MD5哈希
+            if (records.TryGetValue(playerId, out record))
+            {
+                return record.PasswordHash == passwordMd5;  // 直接比较MD5哈希
+            }
         }
 
         record = null;
@@ -80,6 +92,69 @@ public class ServerStoredInfo
         var path = Path.Combine(directory, fileName);
 
         var json = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
+        WriteCompressedJson(path, json);
+}
+
+    private string GetRecordsFilePath()
+    {
+        var directory = RecordsDirectory;
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, RecordsFileName);
+    }
+
+    private void LoadRecordsFromDisk()
+    {
+        try
+        {
+            var path = GetRecordsFilePath();
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            using var fileStream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var gzipStream = new GZipStream(fileStream, CompressionMode.Decompress);
+            using var reader = new StreamReader(gzipStream, Encoding.UTF8);
+            var json = reader.ReadToEnd();
+            var loaded = JsonConvert.DeserializeObject<Dictionary<string, PlayerRecord>>(json);
+            if (loaded == null)
+            {
+                return;
+            }
+
+            lock (stateLock)
+            {
+                records = new Dictionary<string, PlayerRecord>(loaded);
+            }
+        }
+        catch (Exception)
+        {
+            // 忽略读取失败，保持空记录
+        }
+    }
+
+    private void SaveRecordsToDisk()
+    {
+        try
+        {
+            Dictionary<string, PlayerRecord> snapshot;
+            lock (stateLock)
+            {
+                snapshot = new Dictionary<string, PlayerRecord>(records);
+            }
+
+            var path = GetRecordsFilePath();
+            var json = JsonConvert.SerializeObject(snapshot, Formatting.Indented);
+            WriteCompressedJson(path, json);
+        }
+        catch (Exception)
+        {
+            // 忽略写入失败，避免影响服务器流程
+        }
+    }
+
+    private static void WriteCompressedJson(string path, string json)
+    {
         using var fileStream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
         using var gzipStream = new GZipStream(fileStream, CompressionLevel.Optimal);
         using var writer = new StreamWriter(gzipStream, Encoding.UTF8);
