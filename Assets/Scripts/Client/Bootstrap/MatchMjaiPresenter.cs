@@ -341,7 +341,8 @@ public sealed class MatchMjaiPresenter
                 UpdateRyukyokuContext(reveal);
                 break;
             case EndKyokuEvent endKyoku:
-                tableView.ClearAllViews();
+                // 会导致牌河消失，手牌显示出来。
+                // tableView.ClearAllViews();
                 break;
             case RyukyokuEvent Ryukyoku:
                 // HandleRevealAllPlayerTehaiOnTable();

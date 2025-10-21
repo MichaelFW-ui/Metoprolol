@@ -11,17 +11,23 @@
 
 ## Agent打牌太快 (To Do)
 
-## 倒牌后多余手牌被SetActive了 (To Do)
+## 倒牌后多余手牌被SetActive了 (Done)
 
-## 倒牌桌面牌河丢失 (To Do)
+过早ClearAllViews导致的。
+
+## 倒牌桌面牌河丢失 (Done)
+
+过早ClearAllViews导致的。
 
 ## 倒牌没有隐藏UI (To Do)
+
+## 服务器事实上没有记录玩家注册信息 (To Do)
 
 ## 场风盘没有轮换自风，只旋转了 (To Do)
 
 ## 对局中断开网络连接会卡死 (To Do)
 
-## 庄家第一张牌不能摸切 (To Do)
+## 第一次切牌不能摸切 (To Do)
 
 ## 按下立直不能取消 (To Do)
 

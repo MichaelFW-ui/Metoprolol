@@ -983,13 +983,18 @@ public class TableView : MonoBehaviour, ITableView
         agariCoroutines[playerIdUIDomain] = null;
     }
 
-    private IEnumerator CoPlayerRyukyoku(int playerIdUIDomain, TehaiRotator rotator, int tileCount, bool layForward)
+    private IEnumerator CoPlayerRyukyoku(int playerIdUIDomain, PlayerTehaiView tehaiView, TehaiRotator rotator, int tileCount, bool layForward)
     {
         if (rotator == null)
         {
             onPlayerRyukyokuCompleted?.Invoke(playerIdUIDomain);
             agariCoroutines[playerIdUIDomain] = null;
             yield break;
+        }
+
+        if (tehaiView != null)
+        {
+            yield return tehaiView.WaitForAdjustments();
         }
 
         int endIndex = Mathf.Max(0, tileCount - 1);
@@ -1273,7 +1278,7 @@ public class TableView : MonoBehaviour, ITableView
             return;
         }
 
-        Tehai finalTehai = tehai ?? new Tehai();
+        Tehai finalTehai = tehai;
         bool hasTsumo = finalTehai.GetTiles().Count % 3 == 2;
         var targetState = hasTsumo ? TehaiUIViewState.HasTsumo : TehaiUIViewState.Normal;
 
@@ -1295,6 +1300,6 @@ public class TableView : MonoBehaviour, ITableView
         }
 
         int tileCount = tehaiView.actualTileCount;
-        agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRyukyoku(playerIdUIDomain, rotator, tileCount, layForward));
+        agariCoroutines[playerIdUIDomain] = StartCoroutine(CoPlayerRyukyoku(playerIdUIDomain, tehaiView, rotator, tileCount, layForward));
     }
 }
