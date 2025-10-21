@@ -742,6 +742,7 @@ public class PlayerState
                     // 不一定。所以要重新考虑怎么用。
                     UpdateShanten();
                 }
+                Debug.Log($"向听更新为{shanten}");
                 UpdateWaitsAndFuriten();
             }
             else if (!atFuriten && waits[pai.To34Index()])
@@ -1245,6 +1246,7 @@ public class PlayerState
             // 返回的就是最大向听。别质疑。KeepShantenDiscard维持向听，nextShantenDiscard为shanten-1.
             shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
         }
+        Debug.Log($"向听更新为{shanten}");
     } // end of UpdateShanten
 
     /// <summary>
@@ -1260,6 +1262,7 @@ public class PlayerState
         // var waitsList = AgariCalculator.CalculateWaits(tehai);
         var shanten = new Shanten();
         var waitsList = shanten.CalculateNextShantenNeeds(tehai).Select(i => Tile.From34Index(i));
+        Debug.Log($"{String.Join(" ", waitsList)}");
         foreach (Tile tid in waitsList)
         {
             waits[tid.To34Index()] = true;
