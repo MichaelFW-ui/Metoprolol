@@ -70,6 +70,12 @@ public class Shanten
     {
         var ret = new List<int>();
         var now_shanten = CalculateShanten(tehai, useChiitoitsu, useKokushi);
+        if (now_shanten == 0)
+        {
+            ret = AgariCalculator.CalculateWaitsYakuNashiOK(tehai).Select(t => t.To34Index()).ToList();
+        }
+        else
+        {
         for (int tid = 0; tid < 34; ++tid)
         {
             if (tehai.GetCertainTileListIncludingAka(Tile.From34Index(tid).ToString()).Count == 4)
@@ -77,6 +83,8 @@ public class Shanten
             var s = CalculateShantenAll(tehai + Tile.From34Index(tid), useChiitoitsu, useKokushi).Min();
             if (s == now_shanten - 1)
                 ret.Add(tid);
+        }
+            
         }
         return ret;
     }

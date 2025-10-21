@@ -14,6 +14,10 @@ using UnityEngine.Events;
 //     AfterDahai // 3N+1，但间距可能不对，需要整体动画归位→Normal
 // }
 
+
+///
+/// 这个他妈的动画太乱了。你能重构一下吗？
+
 /// <summary>
 /// PlayerTehaiUIView —— 基于 TileImage（RawImage）的手牌大类（UI 版）
 /// 功能：读取手牌、支持自摸偏移、打牌、打牌后整体归位动画。
@@ -44,7 +48,8 @@ public class PlayerTehaiUIView : MonoBehaviour
     [Header("动画参数 / Animation")]
     [SerializeField] private float adjustDuration = 0.48f;      // 归位动画时长
     [SerializeField] private float spacingTolerance = 0.75f;    // 容差（UI 单位）
-    [SerializeField] private AnimationCurve adjustEase =        // 动画曲线
+    [SerializeField]
+    private AnimationCurve adjustEase =        // 动画曲线
         AnimationCurve.EaseInOut(0, 0, 1, 1);
     [SerializeField] private float initialDrawStepDelay = 0.25f; // 发牌阶段每批延迟
 
@@ -523,13 +528,13 @@ public class PlayerTehaiUIView : MonoBehaviour
             if (container)
                 container.anchoredPosition = targets[i];
             handTiles[i].gameObject.SetActive(true);
-             var tile = handTiles[i];
+            var tile = handTiles[i];
             if (!tile) continue;
             var interactable = tile.GetComponent<TileInteractable>();
             if (!interactable) continue;
             interactable.ResetBaseScale();
         }
-        
+
 
         actualTileCount = n;
         UpdateTileActivation();
@@ -600,13 +605,13 @@ public class PlayerTehaiUIView : MonoBehaviour
         targets[index] += new Vector2(tsumoOffsetX, 0f);
     }
 
-/// <summary>
-/// 即使是Fuuro造成的牌的减少，也会调用这个函数。因为副露任何多张牌，
-/// 都不会引起顺序的变化。因此这里相当于对最后一张手牌对插入排序，并且保持不变。
-/// 不需要使用Sort函数，这个是不稳定排序。
-/// </summary>
-/// <param name="basePos"></param>
-/// <param name="count"></param>
+    /// <summary>
+    /// 即使是Fuuro造成的牌的减少，也会调用这个函数。因为副露任何多张牌，
+    /// 都不会引起顺序的变化。因此这里相当于对最后一张手牌对插入排序，并且保持不变。
+    /// 不需要使用Sort函数，这个是不稳定排序。
+    /// </summary>
+    /// <param name="basePos"></param>
+    /// <param name="count"></param>
     private void HandleAfterDahai(Vector2 basePos, int count)
     {
         SetActiveTilesTemporarilyDisabled();
@@ -1165,7 +1170,7 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         // 稍作停顿再触发排序动画
         yield return null;
-        
+
         // 应该放在这里
         UpdateAllShouldFromState();
         initialDrawRoutine = null;
