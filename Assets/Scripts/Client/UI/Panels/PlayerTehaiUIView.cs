@@ -61,6 +61,7 @@ public class PlayerTehaiUIView : MonoBehaviour
     private bool isAnimationDone = true;
     private readonly List<CoroutineTracker> runningCoroutines = new List<CoroutineTracker>();
     private readonly Queue<Action> afterAnimationQueue = new Queue<Action>();
+    private bool isProcessingAfterAnimationQueue;
     private readonly HashSet<string> bannedOverrides = new();
     private TileInteractable.InteractionState allShould = TileInteractable.InteractionState.HoverOnly;
     private bool hasInteractionOverride;
@@ -983,7 +984,10 @@ public class PlayerTehaiUIView : MonoBehaviour
                 if (runningCoroutines.Count == 0)
                 {
                     isAnimationDone = true;
-                    FlushAfterAnimationQueue();
+                    if (!isProcessingAfterAnimationQueue)
+                    {
+                        FlushAfterAnimationQueue();
+                    }
                 }
             }
         }
@@ -997,7 +1001,10 @@ public class PlayerTehaiUIView : MonoBehaviour
             if (runningCoroutines.Count == 0)
             {
                 isAnimationDone = true;
-                FlushAfterAnimationQueue();
+                if (!isProcessingAfterAnimationQueue)
+                {
+                    FlushAfterAnimationQueue();
+                }
             }
         }
 
@@ -1029,7 +1036,10 @@ public class PlayerTehaiUIView : MonoBehaviour
 
         initialDrawRoutine = null;
         isAnimationDone = true;
-        FlushAfterAnimationQueue();
+        if (!isProcessingAfterAnimationQueue)
+        {
+            FlushAfterAnimationQueue();
+        }
     }
 
     private string GetTileCode(TileImage tileImage)
@@ -1066,18 +1076,34 @@ public class PlayerTehaiUIView : MonoBehaviour
 
     private void FlushAfterAnimationQueue()
     {
+        if (isProcessingAfterAnimationQueue)
+            return;
+
         ApplyDesiredStates();
-        while (afterAnimationQueue.Count > 0)
+        isProcessingAfterAnimationQueue = true;
+        try
         {
-            var action = afterAnimationQueue.Dequeue();
-            try
+            while (afterAnimationQueue.Count > 0)
             {
-                action?.Invoke();
+                var action = afterAnimationQueue.Dequeue();
+                try
+                {
+                    action?.Invoke();
+                    if (!isAnimationDone)
+                    {
+                        // 新动作触发了动画，等待下一次回调再继续执行剩余任务
+                        break;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                }
             }
-            catch (Exception ex)
-            {
-                Debug.LogException(ex);
-            }
+        }
+        finally
+        {
+            isProcessingAfterAnimationQueue = false;
         }
     }
 
