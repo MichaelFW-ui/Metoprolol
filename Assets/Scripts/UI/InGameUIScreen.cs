@@ -15,6 +15,11 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     [SerializeField] private ButtonPanelLayout buttonPanelLayout;
     [SerializeField] private InfoButtonListView infoButtonListView;
 
+    [Header("结算面板")]
+    [SerializeField] private TenpaiPanelView tenpaiPanelView;
+    [SerializeField] private SeisanPanelView seisanPanelView;
+    [SerializeField] private RoundDeltaPanelView deltaPanelView;
+    [SerializeField] private MatchSummaryPanelView summaryPanelView;
 
     // [Header("底部测试脚本（可选）")]
     // [SerializeField] private TestTehaiUIAnim testTehaiAnim;
@@ -53,6 +58,18 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
 
         if (!tableView)
             tableView = FindFirstObjectByType<TableView>(FindObjectsInactive.Include);
+
+        if (!tenpaiPanelView)
+            tenpaiPanelView = FindFirstObjectByType<TenpaiPanelView>(FindObjectsInactive.Include);
+
+        if (!seisanPanelView)
+            seisanPanelView = FindFirstObjectByType<SeisanPanelView>(FindObjectsInactive.Include);
+
+        if (!deltaPanelView)
+            deltaPanelView = FindFirstObjectByType<RoundDeltaPanelView>(FindObjectsInactive.Include);
+
+        if (!summaryPanelView)
+            summaryPanelView = FindFirstObjectByType<MatchSummaryPanelView>(FindObjectsInactive.Include);
 
         if (playerTehaiUIView != null)
             playerTehaiUIView.OnTileClickedWithIndex += HandleDahaiCode;
@@ -111,6 +128,10 @@ public class InGameUIScreen : MonoBehaviour, IInGameView
     public TableView Table => tableView;
     public ButtonPanelLayout ButtonPanel => buttonPanelLayout;
     public InfoButtonListView InfoButtons => infoButtonListView;
+    public TenpaiPanelView TenpaiPanel => tenpaiPanelView;
+    public SeisanPanelView SeisanPanel => seisanPanelView;
+    public RoundDeltaPanelView DeltaPanel => deltaPanelView;
+    public MatchSummaryPanelView SummaryPanel => summaryPanelView;
 
 //     public TestTehaiUIAnim TehaiTest => testTehaiAnim;
     //     public TestButtonPanelLayout ButtonPanelTest => testButtonPanel;
