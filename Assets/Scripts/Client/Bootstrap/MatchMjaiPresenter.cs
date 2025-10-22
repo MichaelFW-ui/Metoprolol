@@ -26,6 +26,10 @@ public sealed class MatchMjaiPresenter
     private ButtonPanelLayout buttonPanelLayout;
     private InfoButtonListView infoButtonListView;
     private TableView tableView;
+    private TenpaiPanelView tenpaiPanelView;
+    private SeisanPanelView seisanPanelView;
+    private RoundDeltaPanelView deltaPanelView;
+    private MatchSummaryPanelView summaryPanelView;
 
     private BoardHudRenderer boardHudView;
 
@@ -44,6 +48,7 @@ public sealed class MatchMjaiPresenter
     private readonly MatchRiichiContext riichiContext;
     private readonly MatchHandPresenter handPresenter;
     private readonly RyukyokuTenpaiContext ryukyokuContext;
+    private readonly MatchRoundSettlementPresenter roundSettlementPresenter;
 
     private Action<MjaiEvent> sendAction;
 
@@ -55,6 +60,23 @@ public sealed class MatchMjaiPresenter
         riichiContext = new MatchRiichiContext();
         handPresenter = new MatchHandPresenter(playerState, riichiContext);
         ryukyokuContext = new RyukyokuTenpaiContext();
+        roundSettlementPresenter = new MatchRoundSettlementPresenter();
+        roundSettlementPresenter.SetLocalPlayerSeat(playerState.playerId);
+    }
+
+    private void UpdateSettlementPlayerNames()
+    {
+        if (mapping == null)
+        {
+            return;
+        }
+
+        foreach (var kvp in mapping)
+        {
+            int seat = kvp.Value;
+            int uiSeat = (seat + 4 - playerState.playerId + 4) % 4;
+            roundSettlementPresenter.SetPlayerName(uiSeat, kvp.Key);
+        }
     }
 
     public void BindActionDispatcher(Action<MjaiEvent> dispatcher)
@@ -67,7 +89,11 @@ public sealed class MatchMjaiPresenter
                          TenpaiListView tenpaiList,
                          ButtonPanelLayout buttonPanel,
                          InfoButtonListView infoButtons,
-                         TableView table)
+                         TableView table,
+                         TenpaiPanelView tenpaiPanel,
+                         SeisanPanelView seisanPanel,
+                         RoundDeltaPanelView deltaPanel,
+                         MatchSummaryPanelView summaryPanel)
     {
         tehaiView = tehai;
         tenpaiPresenter = tenpai;
@@ -76,11 +102,18 @@ public sealed class MatchMjaiPresenter
         buttonPanelLayout = buttonPanel;
         infoButtonListView = infoButtons;
         tableView = table;
+        tenpaiPanelView = tenpaiPanel;
+        seisanPanelView = seisanPanel;
+        deltaPanelView = deltaPanel;
+        summaryPanelView = summaryPanel;
 
         if (tableView != null && boardHudView == null)
         {
             boardHudView = tableView.BoardHud;
         }
+
+        roundSettlementPresenter.BindViews(tableView, tenpaiPanelView, seisanPanelView, deltaPanelView, summaryPanelView);
+        roundSettlementPresenter.SetCallbacks(OnSettlementFinished, OnGameTotallyEnded);
     }
 
     public void HandleMjaiBatch(MjaiBatchDto batch, IReadOnlyList<MjaiEvent> events = null)
@@ -245,9 +278,9 @@ public sealed class MatchMjaiPresenter
 
         return clone;
     }
-    private void HandleMjaiEventUI(MjaiEvent ev)
+    private void HandleMjaiEventUI(MjaiEvent ev, MjaiEvent uiEvent = null)
     {
-        var evui = TranslateToUISpace(ev);
+        var evui = uiEvent ?? TranslateToUISpace(ev);
         riichiContext.ProcessUiEvent(evui);
         HandleMjaiUIOnUI(evui);
         HandleMjaiUIOnTable(evui);
@@ -415,7 +448,8 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case HoraEvent hora:
-                Debug.LogWarning("暂时懒得实现·");
+                // Debug.LogWarning("暂时懒得实现·");
+                // 在 MatchRoundSettlementPresenter中实现
                 break;
             case StartKyokuEvent startKyoku:
                 ryukyokuContext.Reset();
@@ -1220,7 +1254,9 @@ public sealed class MatchMjaiPresenter
         // 先进行Update，更新了lastCans，才能进行UI的逻辑。
         // 但是Update需要时间，这个时间用来放动画。
         playerState.Update(ev);
-        HandleMjaiEventUI(ev);
+        var uiEvent = TranslateToUISpace(ev);
+        roundSettlementPresenter.HandleMjaiEvent(ev, uiEvent);
+        HandleMjaiEventUI(ev, uiEvent);
         if (riichiContext.TryConsumePendingDahai(d => sendAction?.Invoke(d)))
         {
             // 预期行为。不更新UI。
@@ -1251,9 +1287,22 @@ public sealed class MatchMjaiPresenter
         this.roomId = roomId;
         this.mapping = playerMap;
         playerState.playerId = (byte)playerMap[status.SelfPlayerId];
+        roundSettlementPresenter.SetLocalPlayerSeat(playerState.playerId);
+        UpdateSettlementPlayerNames();
 
         boardHudView.SetEastLoc(90.0f * ((4 - playerState.playerId) % 4));
         ryukyokuContext.Reset();
+    }
+
+    public void OnSettlementFinished()
+    {
+        Debug.Log("[MatchMjaiPresenter] 小局结算完成，发送 NoneEvent");
+        DispatchAction(new NoneEvent());
+    }
+
+    public void OnGameTotallyEnded()
+    {
+        Debug.Log("[MatchMjaiPresenter] 全场总结确认完成");
     }
 
     public void ApplyHandTileClick(string tileCode, int orderIndex, bool autoClick=false)

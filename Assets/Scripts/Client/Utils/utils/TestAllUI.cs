@@ -187,6 +187,10 @@ public sealed class TestAllUI : MonoBehaviour
             var tenpaiPresenter = GetComponentInChildren<PlayerTehaiTenpaiPresenter>();
             var tenpaiListView = GetComponentInChildren<TenpaiListView>();
             var infoButtonListView = GetComponentInChildren<InfoButtonListView>();
+            var tenpaiPanelView = GetComponentInChildren<TenpaiPanelView>(true);
+            var seisanPanelView = GetComponentInChildren<SeisanPanelView>(true);
+            var deltaPanelView = GetComponentInChildren<RoundDeltaPanelView>(true);
+            var summaryPanelView = GetComponentInChildren<MatchSummaryPanelView>(true);
 
             matchPresenter.BindViews(
                 tehaiView,
@@ -194,7 +198,11 @@ public sealed class TestAllUI : MonoBehaviour
                 tenpaiListView,
                 buttonPanel,
                 infoButtonListView,
-                tableView
+                tableView,
+                tenpaiPanelView,
+                seisanPanelView,
+                deltaPanelView,
+                summaryPanelView
             );
 
             if (enableDetailedLogging)
