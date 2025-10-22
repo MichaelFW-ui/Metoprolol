@@ -55,7 +55,11 @@ public sealed class MatchCore : IMatchService
                                      screen.TenpaiList,
                                      screen.ButtonPanel,
                                      screen.InfoButtons,
-                                     screen.Table);
+                                     screen.Table,
+                                     screen.TenpaiPanel,
+                                     screen.SeisanPanel,
+                                     screen.DeltaPanel,
+                                     screen.SummaryPanel);
             }
         }
     }
