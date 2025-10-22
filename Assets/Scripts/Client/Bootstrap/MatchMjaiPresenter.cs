@@ -714,7 +714,7 @@ public sealed class MatchMjaiPresenter
             return false;
         }
 
-        ApplyHandTileClick(code, ind);
+        ApplyHandTileClick(code, ind, true);
         return true;
     }
 
@@ -1204,12 +1204,13 @@ public sealed class MatchMjaiPresenter
             return;
         }
 
-        buttonPanelLayout?.SetActions(lastOptions);
+        buttonPanelLayout.RiichiConsiderationCanceled(lastOptions);
     }
 
     public void HandleRiichiButtonClicked()
     {
         handPresenter.HandleRiichiButtonClicked();
+        buttonPanelLayout.ShouldConsiderRiichi();
     }
 
     private void HandleMjaiEventPlayerState(MjaiEvent ev)
@@ -1253,8 +1254,11 @@ public sealed class MatchMjaiPresenter
         ryukyokuContext.Reset();
     }
 
-    public void ApplyHandTileClick(string tileCode, int orderIndex)
+    public void ApplyHandTileClick(string tileCode, int orderIndex, bool autoClick=false)
     {
+        if (riichiContext.InRiichiState && !autoClick)
+        // 本就不应该进入这个地方。但是TileInteractable太混乱了。做个保险吧。
+            return;
         lastClick = orderIndex;
         if (string.IsNullOrWhiteSpace(tileCode) || tehaiView == null)
             return;

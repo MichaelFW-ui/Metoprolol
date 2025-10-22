@@ -49,7 +49,8 @@ public class ButtonPanelLayout : MonoBehaviour
     {
         Hidden,
         Standard,
-        CandidateSelection
+        CandidateSelection,
+        RiichiWaiting
     }
 
     [Header("按显示顺序拖入所有 Anchor（index=0 是第一个）")]
@@ -182,6 +183,25 @@ public class ButtonPanelLayout : MonoBehaviour
         {
             ShowCandidateSelection(option);
         }
+    }
+
+    public void ShouldConsiderRiichi()
+    {
+
+        var results = new List<ButtonActionOption>();
+        results.Add(new ButtonActionOption
+        {
+            type = ButtonType.Cancel,
+            candidateTiles = new List<List<Tile>>()
+        });
+        SetActions(results);
+        //  首先Enter了NormalState，然后这里手动改成RiichiWaiting.
+        state = PanelState.RiichiWaiting;
+
+    }
+    public void RiichiConsiderationCanceled(List<ButtonActionOption> lastOptions)
+    {
+        SetActions(lastOptions);
     }
 
     private void ShowCandidateSelection(ButtonActionOption option)

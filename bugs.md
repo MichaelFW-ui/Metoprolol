@@ -13,34 +13,35 @@
 
 ## ClearAllViews表现和预期不一致 (To Do)
 他一直都是用错误的方式展示的。我操了。
-
-## 任何情况下都没有和牌键和自摸键 (To Verify)
-怀疑PlayerState有问题。CalculateNextShantenNeeds?这个吗？
+应该解决掉Rotator的问题这个会自然解决。
 
 ## 倒牌没有隐藏UI (To Do)
+
+## 动画抢占逻辑复杂。之后需要重构 (To Do)
 
 ## 场风盘没有轮换自风，只旋转了 (To Do)
 
 ## 对局中断开网络连接会卡死 (To Do)
 
-## 对局开始时整理手牌没有等待动画完成 (To Do)
-
 ## 手牌的Rotator可能有事实错误 (To Do)
 应当提供自动恢复机制。最直接的问题，他妈的，ClearAllViews不会旋转回来；
 
-## 按下立直不能取消 (To Do)
-
-## 按钮没有显示完整。Pon+Ron情况。 (To Do)
-
 ## 振听没有常态化显示 (To Do)
 
-## 最左边的手牌会被振听标志影响发生抖动 (To Do)
-
-振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
-
-## 第一次切牌不能摸切 (To Do)
+## 第一次切牌不能摸切 (Donw) (To Do)
+是动画抢占问题。
 
 ## 食替没有传递禁止弃牌信息 (To Do)
+
+## 任何情况下都没有和牌键和自摸键 (To Verify)
+怀疑PlayerState有问题。CalculateNextShantenNeeds?这个吗？
+
+## 按钮没有显示完整。Pon+Ron情况。 (To Verify)
+和没有办法和牌是一个问题。
+
+## 最左边的手牌会被振听标志影响发生抖动 (To Verify)
+
+振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
 
 ## 流局无法计算听牌 (To Verify)
 
@@ -133,6 +134,11 @@ ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Asset
 MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
 ```
 
+
+## 对局开始时整理手牌没有等待动画完成 (Done)
+经典动画抢占问题。需要重构动画的部分。
+
+## 按下立直不能取消 (Done)
 
 ## 服务器事实上没有记录玩家注册信息 (Done)
 
