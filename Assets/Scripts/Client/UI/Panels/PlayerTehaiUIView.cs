@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.UI;
 // 这里不能用UnityEngine.UI，Claude code你别瞎改了行不行。
 
 // —— 方向与状态枚举（保持与你的风格一致）——
@@ -121,6 +122,9 @@ public class PlayerTehaiUIView : MonoBehaviour
         if (handTiles == null || handTiles.Count < 2)
             throw new Exception($"手牌数量至少需要 2 张，当前是 {handTiles?.Count ?? 0}");
         ConformLast();
+        // 在 B 的 CanvasGroup 上
+        Image cg = furitenIndicator.GetComponentInChildren<Image>();
+        cg.raycastTarget = false;
     }
 
     // ————————— 公共 API —————————
