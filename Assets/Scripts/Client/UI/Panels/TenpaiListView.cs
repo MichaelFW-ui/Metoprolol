@@ -6,7 +6,7 @@ using TMPro;
 /// <summary>
 /// 展示听牌列表，包含多个单元以及无役提示。
 /// </summary>
-public sealed class TenpaiListView : MonoBehaviour
+public sealed class TenpaiListView : TenpaiListViewOnlyPais
 {
     [System.Serializable]
     public struct TenpaiCandidate
@@ -24,16 +24,10 @@ public sealed class TenpaiListView : MonoBehaviour
         }
     }
 
-    [Header("听牌单元（最多 13 个）")]
-    [SerializeField] private List<TenpaiUnitView> unitViews = new List<TenpaiUnitView>(13);
 
     [Header("无役提示文本")]
     [SerializeField] private TMP_Text noYakuLabel;
 
-    [Header("宽度调整目标 (为空则使用自身)")]
-    [SerializeField] private RectTransform widthTarget;
-
-    private RectTransform WidthTarget => widthTarget != null ? widthTarget : (RectTransform)transform;
 
     /// <summary>
     /// 设置听牌结果。
@@ -60,20 +54,13 @@ public sealed class TenpaiListView : MonoBehaviour
                 unit.ResetVisual();
             }
         }
-
         UpdateWidth(count);
     }
 
-
-    private void UpdateWidth(int varietyCount)
+    public new void SetData(List<Tile> tiles)
     {
-        var target = WidthTarget;
-        if (target == null)
-            return;
-        if (varietyCount < 2)
-            varietyCount = 2;
-        float width = 133.33f * varietyCount + 166.67f;
-        target.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        Debug.LogWarning("本次调用无效。");
     }
+
 }
 #endif

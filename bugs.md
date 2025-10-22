@@ -15,7 +15,7 @@
 他一直都是用错误的方式展示的。我操了。
 应该解决掉Rotator的问题这个会自然解决。
 
-## 倒牌没有隐藏UI (To Do)
+## 倒牌没有隐藏UI (To Verify)
 
 ## 动画抢占逻辑复杂。之后需要重构 (To Do)
 
@@ -27,9 +27,6 @@
 应当提供自动恢复机制。最直接的问题，他妈的，ClearAllViews不会旋转回来；
 
 ## 振听没有常态化显示 (To Do)
-
-## 第一次切牌不能摸切 (Donw) (To Do)
-是动画抢占问题。
 
 ## 食替没有传递禁止弃牌信息 (To Do)
 
@@ -61,11 +58,6 @@ MatchCore:OnMjaiBatchReceived (Networking.Protocol.MjaiBatchDto) (at Assets/Scri
 ClientNetworkFacade/<>c__DisplayClass11_0:<OnMjaiBatchReceived>b__0 () (at Assets/Scripts/Client/Networking/ClientNetworkFacade.cs:83)
 MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
 ```
-
-## 立直之后仍能自由切牌 (To Verify)
-
-诡异啊我不是设计了吗。
-设计了手牌上的Override。拆东墙补西墙。
 
 ## Tile 过多 (Done)
 
@@ -144,6 +136,14 @@ MainThreadDispatcher:Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispat
 
 ## 牌山有时候少几张。 (Done)
  BYD牌山多摸一张。而且，摸完了也报错，纯神经病。
+
+## 立直之后仍能自由切牌 (Done)
+
+诡异啊我不是设计了吗。
+设计了手牌上的Override。拆东墙补西墙。
+
+## 第一次切牌不能摸切 (Done)
+是动画抢占问题。
 
 ## 门清听牌报错 (Done)
 
