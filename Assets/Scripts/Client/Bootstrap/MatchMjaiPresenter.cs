@@ -419,6 +419,7 @@ public sealed class MatchMjaiPresenter
                 break;
             case StartKyokuEvent startKyoku:
                 ryukyokuContext.Reset();
+                tehaiView.gameObject.SetActive(true);
                 tehaiView.InitialHandWithDrawAnim(startKyoku.tehais[0]);
                 // TODO设置一大堆UI。
                 // Table.RevealDoraIndicator(0, Tile.FromString(startKyoku.dora_marker));
@@ -432,6 +433,7 @@ public sealed class MatchMjaiPresenter
                 break;
             case EndKyokuEvent endKyoku:
                 // EndKyoku播放结束之后，需要返回一个NoneEvent告诉服务器可以开始下一局了。
+                tehaiView.gameObject.SetActive(false);
                 ryukyokuContext.Reset();
                 break;
             case RyukyokuEvent Ryukyoku:
