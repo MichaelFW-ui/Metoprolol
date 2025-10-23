@@ -96,7 +96,13 @@ public sealed class MatchRoundSettlementPresenter : IDisposable
 
     public void SetPlayerName(int uiSeat, string name)
     {
+        pointsPresenter.SetPlayerName(uiSeat, name);
         summaryPresenter.SetPlayerName(uiSeat, name);
+    }
+
+    public void SetPlayerRanking(int uiSeat, int ranking)
+    {
+        pointsPresenter.SetPlayerRanking(uiSeat, ranking);
     }
 
     public void SetCallbacks(Action roundFinished, Action gameFinished)

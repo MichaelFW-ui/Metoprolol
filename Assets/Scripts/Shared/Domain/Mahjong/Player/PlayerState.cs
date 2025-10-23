@@ -98,6 +98,8 @@ public class PlayerState
 
     public AgariYakuAndDoraResult yaku = new();
 
+    public Rankings rankingsAbs;
+
 
 
 
@@ -457,6 +459,7 @@ public class PlayerState
         }
 
         var rankings = new Rankings(scoresAbs);
+        rankingsAbs = rankings;
         return rankings.rankByPlayer[playerId];
     }
 
