@@ -77,6 +77,34 @@ public sealed class MatchMjaiPresenter
             int uiSeat = (seat + 4 - playerState.playerId + 4) % 4;
             roundSettlementPresenter.SetPlayerName(uiSeat, kvp.Key);
         }
+
+        UpdateSettlementPlayerRankings();
+    }
+
+    private void UpdateSettlementPlayerRankings()
+    {
+        if (roundSettlementPresenter == null)
+        {
+            return;
+        }
+
+        var rankByPlayer = playerState.rankingsAbs.rankByPlayer;
+        if (rankByPlayer == null || rankByPlayer.Length < 4)
+        {
+            return;
+        }
+
+        int maxSeat = Mathf.Min(4, rankByPlayer.Length);
+        for (int seat = 0; seat < maxSeat; seat++)
+        {
+            int uiSeat = (seat - playerState.playerId) % 4;
+            if (uiSeat < 0)
+            {
+                uiSeat += 4;
+            }
+
+            roundSettlementPresenter.SetPlayerRanking(uiSeat, rankByPlayer[seat]);
+        }
     }
 
     public void BindActionDispatcher(Action<MjaiEvent> dispatcher)
@@ -1254,6 +1282,7 @@ public sealed class MatchMjaiPresenter
         // 先进行Update，更新了lastCans，才能进行UI的逻辑。
         // 但是Update需要时间，这个时间用来放动画。
         playerState.Update(ev);
+        UpdateSettlementPlayerRankings();
         var uiEvent = TranslateToUISpace(ev);
         roundSettlementPresenter.HandleMjaiEvent(ev, uiEvent);
         HandleMjaiEventUI(ev, uiEvent);
