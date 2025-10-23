@@ -9,6 +9,17 @@ public sealed class PointsDeltaPresenter
 {
     private RoundDeltaPanelView view;
     private Action onConfirmCallback;
+    private readonly string[] playerNames = new string[4];
+    private readonly int[] playerRankings = new int[4];
+
+    public PointsDeltaPresenter()
+    {
+        for (int i = 0; i < playerNames.Length; i++)
+        {
+            playerNames[i] = string.Empty;
+            playerRankings[i] = -1;
+        }
+    }
 
     public void BindView(RoundDeltaPanelView target)
     {
@@ -22,13 +33,36 @@ public sealed class PointsDeltaPresenter
         if (view != null)
         {
             view.Hide();
+            view.Initialize(playerNames, playerRankings);
             view.Confirmed += HandleConfirmed;
         }
     }
 
+    public void SetPlayerName(int uiSeat, string name)
+    {
+        if (uiSeat < 0 || uiSeat >= playerNames.Length)
+        {
+            return;
+        }
+
+        playerNames[uiSeat] = name;
+        view.Initialize(playerNames, playerRankings);
+    }
+
+    public void SetPlayerRanking(int uiSeat, int ranking)
+    {
+        if (uiSeat < 0 || uiSeat >= playerRankings.Length)
+        {
+            return;
+        }
+
+        playerRankings[uiSeat] = ranking;
+        view.Initialize(playerNames, playerRankings);
+    }
+
     public void Hide()
     {
-        view?.Hide();
+        view.Hide();
         onConfirmCallback = null;
     }
 
@@ -64,6 +98,7 @@ public sealed class PointsDeltaPresenter
             totalArray = new int[4];
         }
 
+        view.Initialize(playerNames, playerRankings);
         view.Show(deltaArray, totalArray);
         return true;
     }
