@@ -18,9 +18,13 @@ public sealed class MatchSummaryPanelView : MonoBehaviour
 
     [Header("四家最终分数文本")]
     [SerializeField] private List<TMP_Text> finalScoreLabels = new List<TMP_Text>(4);
+    [Header("四家PT变化文本")]
+    [SerializeField] private List<TMP_Text> finalPTLabels = new List<TMP_Text>(4);
 
     [Header("确定按钮（可选）")]
     [SerializeField] private Button confirmButton;
+    
+    [SerializeField] private Image kanban;
 
     public event Action Confirmed;
 
@@ -44,6 +48,7 @@ public sealed class MatchSummaryPanelView : MonoBehaviour
 
     public void Show(IReadOnlyList<string> playerNames, IReadOnlyList<int> finalScores)
     {
+        // TODO 没有实现PT的变化。事实上根本就没有去学会PT计算公式啊！
         if (root != null && !root.activeSelf)
         {
             root.SetActive(true);

@@ -4,7 +4,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 管理小局结算的状态机，并协调各个面板 Presenter。
+/// 管理小局结算的状态机，并协调各个面板 Presenter
+/// 这是UI Domain的
 /// </summary>
 public sealed class MatchRoundSettlementPresenter : IDisposable
 {

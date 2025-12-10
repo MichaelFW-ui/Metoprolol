@@ -19,7 +19,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
 {
     private const float HeartbeatInterval = 5f; // 心跳发送间隔(秒)
     private const float HeartbeatTimeout = 15f; // 心跳超时时间(秒)
-    private float lastHeartbeatTime;
+    private float _lastHeartbeatTime;
     private Coroutine heartbeatCoroutine;
 
     private ClientTimerManager clientTimerManager;
@@ -106,7 +106,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
     public void OnHeartbeatReceived(long timestamp)
     {
         Debug.Log($"[Heartbeat] 时间戳: {timestamp}");
-        lastHeartbeatTime = Time.time;
+        _lastHeartbeatTime = Time.time;
     }
 
     public void OnPlayerStatusReceived(PlayerStatusDto status)
@@ -130,7 +130,7 @@ public class ClientGameCore : MonoBehaviour, IClientNetworkHandler
             ClientNetworkFacade.Instance.SendHeartbeat();
 
             // 检测服务端响应超时
-            if (Time.time - lastHeartbeatTime > HeartbeatTimeout)
+            if (Time.time - _lastHeartbeatTime > HeartbeatTimeout)
             {
                 Debug.LogError("[Heartbeat] 服务端心跳超时，连接可能已断开");
                 // TODO: 执行重连或退出逻辑

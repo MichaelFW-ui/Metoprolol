@@ -71,6 +71,8 @@ public sealed class MatchMjaiPresenter
             return;
         }
 
+        // TODO CRITICAL:
+        // 现在传入的是PlayerId，根本就不是name。将来需要实现昵称。
         foreach (var kvp in mapping)
         {
             int seat = kvp.Value;
@@ -135,7 +137,7 @@ public sealed class MatchMjaiPresenter
         deltaPanelView = deltaPanel;
         summaryPanelView = summaryPanel;
 
-        if (tableView != null && boardHudView == null)
+        if (tableView && !boardHudView)
         {
             boardHudView = tableView.BoardHud;
         }
