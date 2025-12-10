@@ -59,7 +59,7 @@ namespace Networking.Protocol
         public string RoomId { get; set; }
         public string Name { get; set; }
         public string Settings { get; set; }
-        public int OwnerId { get; set; }
+        public string OwnerId { get; set; }  // 房主玩家ID
     }
 
     // ------------------------------------------------------------------
@@ -143,5 +143,60 @@ namespace Networking.Protocol
     {
         public string PlayerId { get; set; }
         public bool Online { get; set; }
+    }
+
+    // ------------------------------------------------------------------
+    // Room: 房间设置更新（Request，仅房主可调用）
+    // ------------------------------------------------------------------
+    public sealed class RoomSettingsUpdateReq
+    {
+        public string RoomId { get; set; }
+        public string Settings { get; set; }  // MahjongSettings.ToJson()
+    }
+
+    public sealed class RoomSettingsUpdateResp
+    {
+        public bool Ok { get; set; }
+        public string Msg { get; set; }
+    }
+
+    // ------------------------------------------------------------------
+    // Room: 房间设置更新事件（广播给房间内所有玩家）
+    // ------------------------------------------------------------------
+    public sealed class RoomSettingsChangedEvt
+    {
+        public string RoomId { get; set; }
+        public string Settings { get; set; }  // MahjongSettings.ToJson()
+    }
+
+    // ------------------------------------------------------------------
+    // Room: 房间完整信息（加入房间时发送给新玩家）
+    // ------------------------------------------------------------------
+    public sealed class RoomInfoEvt
+    {
+        public string RoomId { get; set; }
+        public string OwnerId { get; set; }               // 房主ID
+        public string Settings { get; set; }              // MahjongSettings.ToJson()
+        public List<RoomPlayerInfo> Players { get; set; } // 房间内所有玩家信息
+    }
+
+    /// <summary>
+    /// 房间内玩家信息
+    /// </summary>
+    public sealed class RoomPlayerInfo
+    {
+        public string PlayerId { get; set; }
+        public int Seat { get; set; }
+        public bool IsReady { get; set; }
+    }
+
+    // ------------------------------------------------------------------
+    // Room: 玩家离开房间事件（广播给房间内剩余玩家）
+    // ------------------------------------------------------------------
+    public sealed class RoomLeftEvt
+    {
+        public string RoomId { get; set; }
+        public string PlayerId { get; set; }
+        public string NewOwnerId { get; set; }  // 如果房主离开，新房主ID；否则为null
     }
 }

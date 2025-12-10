@@ -122,4 +122,91 @@ public sealed class ClientGameStartedHandler : IMessageHandler
     }
 }
 
+/// <summary>
+/// 房间设置变更事件处理器
+/// </summary>
+public sealed class ClientRoomSettingsChangedHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientRoomSettingsChangedHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.RoomSettingsChanged };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<RoomSettingsChangedEvt>();
+            if (dto != null)
+            {
+                UnityEngine.Debug.Log($"[RoomSettingsChanged] room={dto.RoomId}");
+                facade?.OnRoomSettingsChanged(dto);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogError($"ClientRoomSettingsChangedHandler 异常: {ex.Message}");
+        }
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>
+/// 房间完整信息事件处理器（加入房间时接收）
+/// </summary>
+public sealed class ClientRoomInfoHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientRoomInfoHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.RoomInfo };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<RoomInfoEvt>();
+            if (dto != null)
+            {
+                UnityEngine.Debug.Log($"[RoomInfo] room={dto.RoomId} owner={dto.OwnerId} players={dto.Players?.Count ?? 0}");
+                facade?.OnRoomInfo(dto);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogError($"ClientRoomInfoHandler 异常: {ex.Message}");
+        }
+        return Task.FromResult(true);
+    }
+}
+
+/// <summary>
+/// 玩家离开房间事件处理器
+/// </summary>
+public sealed class ClientRoomLeftHandler : IMessageHandler
+{
+    private readonly ClientNetworkFacade facade;
+    public ClientRoomLeftHandler(ClientNetworkFacade facade) => this.facade = facade;
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Events.RoomLeft };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        try
+        {
+            var dto = (env.Payload as JObject)?.ToObject<RoomLeftEvt>();
+            if (dto != null)
+            {
+                UnityEngine.Debug.Log($"[RoomLeft] room={dto.RoomId} player={dto.PlayerId} newOwner={dto.NewOwnerId ?? "null"}");
+                facade?.OnRoomLeft(dto);
+            }
+        }
+        catch (System.Exception ex)
+        {
+            UnityEngine.Debug.LogError($"ClientRoomLeftHandler 异常: {ex.Message}");
+        }
+        return Task.FromResult(true);
+    }
+}
+
 #endif

@@ -193,6 +193,11 @@ public sealed class ServerRoomCore : IServerRoomCore
 
     public string CreateRoom(string ownerPlayerId)
     {
+        return CreateRoom(ownerPlayerId, null);
+    }
+
+    public string CreateRoom(string ownerPlayerId, MahjongSettings settings)
+    {
         lock (_roomLock)
         {
             Debug.Log($"[ServerRoomCore] CreateRoom requested by player {ownerPlayerId}");
@@ -201,12 +206,12 @@ public sealed class ServerRoomCore : IServerRoomCore
             var rid = idInt.ToString();
             Debug.Log($"[ServerRoomCore] Creating new room with ID {rid}");
 
-            var room = new GameRoom(idInt.ToString(), storedInfo);
+            var room = new GameRoom(idInt.ToString(), ownerPlayerId, settings, storedInfo);
             room.SetState(GameRoomState.WaitingForPlayers);
             room.Completed += OnPlayerActionCollectionCompleted;
             _roomsById[rid] = room;
 
-            Debug.Log($"[ServerRoomCore] Room {rid} created, adding owner {ownerPlayerId}");
+            Debug.Log($"[ServerRoomCore] Room {rid} created with settings: {room.Settings}, adding owner {ownerPlayerId}");
 
             if (room.AddPlayer(ownerPlayerId))
             {
@@ -220,6 +225,54 @@ public sealed class ServerRoomCore : IServerRoomCore
 
             Debug.Log($"[ServerRoomCore] Room {rid} creation completed. Total rooms: {_roomsById.Count}");
             return rid;
+        }
+    }
+
+    /// <summary>
+    /// 更新房间设置（仅房主可调用）
+    /// </summary>
+    /// <returns>成功返回true，失败返回false</returns>
+    public bool UpdateRoomSettings(string playerId, string roomId, MahjongSettings newSettings)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room))
+            {
+                Debug.LogWarning($"[ServerRoomCore] UpdateRoomSettings failed: Room {roomId} not found");
+                return false;
+            }
+
+            return room.UpdateSettings(playerId, newSettings);
+        }
+    }
+
+    /// <summary>
+    /// 获取房间设置
+    /// </summary>
+    public MahjongSettings GetRoomSettings(string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room))
+            {
+                return null;
+            }
+            return room.Settings?.Clone();
+        }
+    }
+
+    /// <summary>
+    /// 获取房主ID
+    /// </summary>
+    public string GetRoomOwnerId(string roomId)
+    {
+        lock (_roomLock)
+        {
+            if (!_roomsById.TryGetValue(roomId, out var room))
+            {
+                return null;
+            }
+            return room.OwnerId;
         }
     }
 
@@ -297,6 +350,20 @@ public sealed class ServerRoomCore : IServerRoomCore
 
     public void LeaveRoom(string playerId)
     {
+        LeaveRoomWithOwnerTransfer(playerId, out _);
+    }
+
+    /// <summary>
+    /// 玩家离开房间，如果是房主则转移房主权限
+    /// </summary>
+    /// <param name="playerId">离开的玩家ID</param>
+    /// <param name="newOwnerId">如果房主离开且有其他玩家，返回新房主ID；否则为null</param>
+    /// <returns>房间ID，如果玩家不在任何房间则返回null</returns>
+    public string LeaveRoomWithOwnerTransfer(string playerId, out string newOwnerId)
+    {
+        newOwnerId = null;
+        string roomId = null;
+
         lock (_roomLock)
         {
             Debug.Log($"[ServerRoomCore] LeaveRoom requested by player {playerId}");
@@ -304,13 +371,16 @@ public sealed class ServerRoomCore : IServerRoomCore
             if (!_playerToRoom.TryGetValue(playerId, out var rid))
             {
                 Debug.LogWarning($"[ServerRoomCore] Player {playerId} is not in any room, cannot leave");
-                return;
+                return null;
             }
 
+            roomId = rid;
             Debug.Log($"[ServerRoomCore] Player {playerId} is in room {rid}, removing from room");
 
             if (_roomsById.TryGetValue(rid, out var room))
             {
+                bool wasOwner = room.OwnerId == playerId;
+
                 bool removeSuccess = room.RemovePlayer(playerId);
                 Debug.Log($"[ServerRoomCore] Removed player {playerId} from room {rid}: {removeSuccess}");
                 Debug.Log($"[ServerRoomCore] Room {rid} now has {room.Players.Count} players: [{string.Join(", ", room.Players)}]");
@@ -319,6 +389,12 @@ public sealed class ServerRoomCore : IServerRoomCore
                 {
                     _roomsById.Remove(rid);
                     Debug.Log($"[ServerRoomCore] Room {rid} is now empty and has been removed");
+                }
+                else if (wasOwner)
+                {
+                    // 房主离开，转移房主权限
+                    newOwnerId = room.TransferOwnership();
+                    Debug.Log($"[ServerRoomCore] Owner left room {rid}, new owner is {newOwnerId}");
                 }
             }
             else
@@ -329,6 +405,8 @@ public sealed class ServerRoomCore : IServerRoomCore
             _playerToRoom.Remove(playerId);
             Debug.Log($"[ServerRoomCore] Player {playerId} has left room {rid}");
         }
+
+        return roomId;
     }
 
     public string GetRoomIdForPlayer(string playerId)

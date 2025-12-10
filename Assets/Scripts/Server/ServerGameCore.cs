@@ -229,7 +229,7 @@ public class ServerGameCore : MonoBehaviour, IServerGameCore
         }
 
         // 使用RoomCore创建房间（CreateRoom会自动让创建者加入）
-        var roomId = Room?.CreateRoom(playerId);
+        var roomId = Room?.CreateRoom(playerId, MahjongSettings.CreateDefault());
         if (!string.IsNullOrEmpty(roomId))
         {
             // 通知AgentCore

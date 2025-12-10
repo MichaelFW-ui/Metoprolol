@@ -71,3 +71,32 @@ public sealed class RoomReadyHandler : IMessageHandler
     }
 }
 
+/// <summary>
+/// 房间设置更新处理器（仅房主可调用）
+/// </summary>
+public sealed class RoomSettingsUpdateHandler : IMessageHandler
+{
+    private readonly ServerNetworkFacade facade;
+    private readonly INetworkTransport transport;
+
+    public RoomSettingsUpdateHandler(ServerNetworkFacade facade, INetworkTransport transport)
+    {
+        this.facade = facade;
+        this.transport = transport;
+    }
+
+    public IEnumerable<string> Routes => new[] { RoutesDefs.Lobby.RoomSettingsUpdate };
+
+    public Task<bool> HandleAsync(int senderId, Envelope env, CancellationToken ct)
+    {
+        var req = ((env.Payload as JObject) ?? new JObject()).ToObject<RoomSettingsUpdateReq>() ?? new RoomSettingsUpdateReq();
+        Debug.Log($"[RoomSettingsUpdateHandler] 收到房间设置更新请求: clientId={senderId}, roomId={req.RoomId}");
+
+        var resp = facade.UpdateRoomSettings(senderId, req);
+        Debug.Log($"[RoomSettingsUpdateHandler] 房间设置更新结果: ok={resp.Ok}, msg={resp.Msg}");
+
+        MessageRouter.Reply(transport, senderId, env, resp, ok: resp.Ok);
+        return Task.FromResult(true);
+    }
+}
+

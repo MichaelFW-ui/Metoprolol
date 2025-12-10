@@ -34,6 +34,7 @@ public class Game
     public int Honba;
     public int Kyotaku;
     public int[] Scores;
+    public MahjongSettings Settings;  // 游戏规则设置
     public List<List<MjaiEvent>> GameLog = new List<List<MjaiEvent>>();
     public List<KyokuFairnessProof> FairnessProofLog = new List<KyokuFairnessProof>();
     public bool KyokuStarted;

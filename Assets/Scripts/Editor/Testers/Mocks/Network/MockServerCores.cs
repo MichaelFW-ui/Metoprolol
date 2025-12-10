@@ -142,6 +142,11 @@ public sealed class MockServerRoomCore : IServerRoomCore
         LeaveRoom(playerId);
     }
 
+    public string CreateRoom(string ownerPlayerId, MahjongSettings settings)
+    {
+        throw new System.NotImplementedException();
+    }
+
     public string CreateRoom(string ownerPlayerId)
     {
         var id = $"room-{nextRoomId++}";
@@ -240,5 +245,25 @@ public sealed class MockServerRoomCore : IServerRoomCore
     public int GetCurSeq(string roomId)
     {
         return 0; // Mock: always return 0
+    }
+
+    public string LeaveRoomWithOwnerTransfer(string playerId, out string o)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    public bool UpdateRoomSettings(string playerId, string reqRoomId, MahjongSettings settings)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    public MahjongSettings GetRoomSettings(string roomId)
+    {
+        throw new System.NotImplementedException();
+    }
+
+    public string GetRoomOwnerId(string roomId)
+    {
+        throw new System.NotImplementedException();
     }
 }

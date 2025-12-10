@@ -17,7 +17,7 @@ public interface IServerRoomCore
     void OnSyncTimerReceived(string playerId, float timerLeft);
     void OnHeartbeatReceived(string playerId, long timestamp);
     void PlayerDisconnect(string playerId);
-    string CreateRoom(string ownerPlayerId);
+    string CreateRoom(string ownerPlayerId, MahjongSettings settings);
     bool JoinRoom(string playerId, string roomId);
     void LeaveRoom(string playerId);
     string GetRoomIdForPlayer(string playerId);
@@ -27,4 +27,8 @@ public interface IServerRoomCore
     List<string> GetReadyPlayers(string roomId);
     bool SetPlayerReady(string playerId, bool isReady);
     int GetCurSeq(string roomId);
+    string LeaveRoomWithOwnerTransfer(string playerId, out string o);
+    bool UpdateRoomSettings(string playerId, string reqRoomId, MahjongSettings settings);
+    MahjongSettings GetRoomSettings(string roomId);
+    string GetRoomOwnerId(string roomId);
 }

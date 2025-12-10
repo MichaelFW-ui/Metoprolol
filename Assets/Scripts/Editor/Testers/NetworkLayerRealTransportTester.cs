@@ -71,7 +71,7 @@ public static class NetworkLayerRealTransportTester
             serverHost.StartServerManually(TestPort);
             Debug.Log($"🔌 服务器监听: {TestUri}");
 
-            var serverRoomId = mockServerCore.Room.CreateRoom("owner");
+            var serverRoomId = mockServerCore.Room.CreateRoom("owner", MahjongSettings.CreateDefault());
             Debug.Log($"📦 已创建房间: {serverRoomId}");
 
             // ---- Client Setup ----
