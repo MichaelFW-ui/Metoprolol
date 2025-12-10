@@ -142,27 +142,8 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             }
         }
 
-        if (playerIdToClientId.TryGetValue(playerId, out var newClientId))
-        {
-            foreach (var member in members)
-            {
-                if (member == playerId) continue;
-                var memberSeat = serverCore.Room.GetSeatInRoom(member, req.RoomId);
-                var existingEvt = new RoomJoinedEvt { RoomId = req.RoomId, PlayerId = member, Seat = memberSeat };
-                ServerTransportHost.Instance.SendEventToClient(newClientId, RoutesDefs.Events.RoomJoined, JToken.FromObject(existingEvt));
-            }
-
-            var readyList = serverCore.Room.GetReadyPlayers(req.RoomId);
-            foreach (var readyId in readyList)
-            {
-                // Should Not happen.
-                if (readyId == playerId)
-                    continue;
-                var readyEvt = new RoomReadyEvt { RoomId = req.RoomId, PlayerId = readyId, Ready = true };
-                ServerTransportHost.Instance.SendEventToClient(newClientId, RoutesDefs.Events.RoomReady, JToken.FromObject(readyEvt));
-            }
-        }
-        Debug.Log("TESTHERE");
+        // 发送完整的房间信息给新加入的玩家（包括房间设置、房主、当前所有玩家及其状态）
+        SendRoomInfo(playerId, req.RoomId);
 
         return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
     }
@@ -175,7 +156,12 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         var rid = string.IsNullOrEmpty(req?.RoomId) ? serverCore.Room.GetRoomIdForPlayer(playerId) : req.RoomId;
         if (string.IsNullOrEmpty(rid)) return new RoomLeaveResp { Ok = true, Msg = "Not in room" };
 
-        serverCore.Room.LeaveRoom(playerId);
+        var rid2 = serverCore.Room.LeaveRoomWithOwnerTransfer(playerId, out var newOwnerId);
+        
+        if (!string.IsNullOrEmpty(rid2))
+        {
+            BroadcastRoomLeft(rid2, playerId, newOwnerId);
+        }
         return new RoomLeaveResp { Ok = true, Msg = "OK" };
     }
 
@@ -233,17 +219,126 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
     public async Task<RoomCreateResp> CreateRoomAsync(RoomCreateReq req, int ownerClientId, CancellationToken ct)
     {
         string rid = null;
+        string ownerId = null;
+        MahjongSettings settings = null;
+
         if (clientIdToPlayerId.TryGetValue((ulong)ownerClientId, out var playerId))
         {
-            rid = serverCore.Room.CreateRoom(playerId);
+            // 解析请求中的设置
+            settings = MahjongSettings.FromJson(req?.Settings);
+            rid = serverCore.Room.CreateRoom(playerId, settings);
+            ownerId = playerId;
         }
+
         return await Task.FromResult(new RoomCreateResp
         {
             RoomId = rid ?? string.Empty,
             Name = req?.Name ?? "",
-            Settings = req?.Settings ?? "{}",
-            OwnerId = ownerClientId
+            Settings = settings?.ToJson() ?? MahjongSettings.CreateDefault().ToJson(),
+            OwnerId = ownerId ?? string.Empty
         });
+    }
+
+    /// <summary>
+    /// 更新房间设置（仅房主可调用）
+    /// </summary>
+    public RoomSettingsUpdateResp UpdateRoomSettings(int clientId, RoomSettingsUpdateReq req)
+    {
+        if (!clientIdToPlayerId.TryGetValue((ulong)clientId, out var playerId))
+            return new RoomSettingsUpdateResp { Ok = false, Msg = "Player not bound" };
+
+        if (string.IsNullOrEmpty(req?.RoomId))
+            return new RoomSettingsUpdateResp { Ok = false, Msg = "RoomId is required" };
+
+        var settings = MahjongSettings.FromJson(req.Settings);
+        var ok = serverCore.Room.UpdateRoomSettings(playerId, req.RoomId, settings);
+
+        if (ok)
+        {
+            // 广播设置变更给房间内所有玩家
+            BroadcastRoomSettingsChanged(req.RoomId, settings);
+        }
+
+        return new RoomSettingsUpdateResp
+        {
+            Ok = ok,
+            Msg = ok ? "OK" : "Failed to update settings (not owner or invalid state)"
+        };
+    }
+
+    /// <summary>
+    /// 广播房间设置变更事件
+    /// </summary>
+    public void BroadcastRoomSettingsChanged(string roomId, MahjongSettings settings)
+    {
+        if (serverCore?.Room == null) return;
+
+        var members = serverCore.Room.GetRoomMembers(roomId);
+        var clients = ResolveClientIds(members);
+        if (clients.Count == 0) return;
+
+        var evt = new RoomSettingsChangedEvt
+        {
+            RoomId = roomId,
+            Settings = settings?.ToJson() ?? "{}"
+        };
+
+        ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomSettingsChanged, JToken.FromObject(evt));
+        Debug.Log($"[ServerNetworkFacade] Broadcasted RoomSettingsChanged to {clients.Count} clients in room {roomId}");
+    }
+
+    /// <summary>
+    /// 发送房间完整信息给指定玩家（加入房间时调用）
+    /// </summary>
+    public void SendRoomInfo(string playerId, string roomId)
+    {
+        if (!playerIdToClientId.TryGetValue(playerId, out var clientId))
+            return;
+
+        var ownerId = serverCore.Room.GetRoomOwnerId(roomId);
+        var settings = serverCore.Room.GetRoomSettings(roomId);
+        var members = serverCore.Room.GetRoomMembers(roomId);
+        var readyPlayers = serverCore.Room.GetReadyPlayers(roomId);
+
+        var players = members.Select(pid => new RoomPlayerInfo
+        {
+            PlayerId = pid,
+            Seat = serverCore.Room.GetSeatInRoom(pid, roomId),
+            IsReady = readyPlayers.Contains(pid)
+        }).ToList();
+
+        var evt = new RoomInfoEvt
+        {
+            RoomId = roomId,
+            OwnerId = ownerId,
+            Settings = settings?.ToJson() ?? "{}",
+            Players = players
+        };
+
+        ServerTransportHost.Instance.SendEventToClient(clientId, RoutesDefs.Events.RoomInfo, JToken.FromObject(evt));
+        Debug.Log($"[ServerNetworkFacade] Sent RoomInfo to player {playerId}");
+    }
+
+    /// <summary>
+    /// 广播玩家离开房间事件
+    /// </summary>
+    public void BroadcastRoomLeft(string roomId, string leftPlayerId, string newOwnerId)
+    {
+        if (serverCore?.Room == null) return;
+
+        var members = serverCore.Room.GetRoomMembers(roomId);
+        var clients = ResolveClientIds(members);
+        if (clients.Count == 0) return;
+
+        var evt = new RoomLeftEvt
+        {
+            RoomId = roomId,
+            PlayerId = leftPlayerId,
+            NewOwnerId = newOwnerId
+        };
+
+        ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomLeft, JToken.FromObject(evt));
+        Debug.Log($"[ServerNetworkFacade] Broadcasted RoomLeft for player {leftPlayerId} in room {roomId}, new owner: {newOwnerId ?? "none"}");
     }
 
     // ------------------------------------------------------------------
@@ -407,6 +502,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         router.Register(new RoomJoinHandler(this, transport));
         router.Register(new RoomLeaveHandler(this, transport));
         router.Register(new RoomReadyHandler(this, transport));
+        router.Register(new RoomSettingsUpdateHandler(this, transport));  // 房间设置更新
         router.Register(new MjaiActionHandler(this));
         router.Register(new MjaiSyncHandler(this, transport));
         router.Register(new ToggleSetHandler(this));

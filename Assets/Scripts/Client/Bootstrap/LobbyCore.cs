@@ -26,21 +26,30 @@ public sealed class LobbyCore : ILobbyService
 
     private bool isReady;
     private string currentRoomId = string.Empty;
+    private string currentOwnerId = string.Empty;
+    private MahjongSettings currentSettings;
     private bool readyRequestInFlight;
 
     // ===== Public API =====
     public LobbyCore(ClientGameStatus status)
     {
         this.status = status ?? throw new ArgumentNullException(nameof(status));
+        currentSettings = MahjongSettings.CreateDefault();
     }
 
     public event Action<IReadOnlyList<LobbyPlayerInfo>> LobbyPlayersChanged;
+    public event Action<MahjongSettings> RoomSettingsChanged;
+    public event Action<string> RoomOwnerChanged;
 
     public IReadOnlyList<LobbyPlayerInfo> CurrentPlayers => snapshot;
 
     public bool IsReady => isReady;
 
     public string CurrentRoomId => currentRoomId;
+
+    public string CurrentOwnerId => currentOwnerId;
+
+    public MahjongSettings CurrentSettings => currentSettings;
 
     // ===== View Binding =====
     public void BindView(ILobbyView newView)
@@ -71,7 +80,7 @@ public sealed class LobbyCore : ILobbyService
 
     // ===== Room Operations =====
     /// <summary>创建房间成功后自动加入。</summary>
-    public async Task<(bool ok, string err)> CreateRoomAsync( string roomName = null, string settings = "{}", CancellationToken ct = default)
+    public async Task<(bool ok, string err)> CreateRoomAsync(string roomName = null, MahjongSettings settings = null, CancellationToken ct = default)
     {
         var (ok, roomId, err) = await ClientNetworkFacade.Instance.CreateRoomAsync(roomName, settings, ct);
         if (!ok || string.IsNullOrEmpty(roomId))
@@ -80,6 +89,10 @@ public sealed class LobbyCore : ILobbyService
             view?.ShowMessage(message);
             return (false, message);
         }
+
+        // 创建房间成功，设置房主和设置
+        currentOwnerId = status.SelfPlayerId;
+        currentSettings = settings?.Clone() ?? MahjongSettings.CreateDefault();
 
         return await JoinRoomAsync(roomId, ct);
     }
@@ -144,6 +157,24 @@ public sealed class LobbyCore : ILobbyService
         }
     }
 
+    /// <summary>更新房间设置（仅房主可调用）。</summary>
+    public async Task<(bool ok, string err)> UpdateRoomSettingsAsync(MahjongSettings settings, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(currentRoomId))
+            return (false, "未加入房间");
+
+        if (currentOwnerId != status.SelfPlayerId)
+            return (false, "只有房主可以修改设置");
+
+        var (ok, err) = await ClientNetworkFacade.Instance.UpdateRoomSettingsAsync(settings, ct);
+        if (!ok && !string.IsNullOrEmpty(err))
+        {
+            view?.ShowMessage(err);
+        }
+        // 不在这里更新本地settings，等待服务器广播事件
+        return (ok, err);
+    }
+
 
     // ===== Network Event Hooks =====
     /// <summary>网络：有玩家加入房间。</summary>
@@ -189,6 +220,75 @@ public sealed class LobbyCore : ILobbyService
             record.IsReady = false;
         isReady = false;
         view?.SetReadyState(false);
+        NotifyPlayersChanged();
+    }
+
+    /// <summary>网络：房间设置变更。</summary>
+    public void OnRoomSettingsChanged(string roomId, MahjongSettings settings)
+    {
+        if (!string.Equals(currentRoomId, roomId, StringComparison.Ordinal))
+            return;
+
+        currentSettings = settings?.Clone() ?? MahjongSettings.CreateDefault();
+        Debug.Log($"[LobbyCore] Room settings changed: {currentSettings}");
+        RoomSettingsChanged?.Invoke(currentSettings);
+    }
+
+    /// <summary>网络：房间完整信息（加入房间时接收）。</summary>
+    public void OnRoomInfo(RoomInfoEvt evt)
+    {
+        if (evt == null) return;
+
+        currentRoomId = evt.RoomId ?? string.Empty;
+        currentOwnerId = evt.OwnerId ?? string.Empty;
+        currentSettings = MahjongSettings.FromJson(evt.Settings);
+
+        // 更新玩家列表
+        players.Clear();
+        if (evt.Players != null)
+        {
+            foreach (var p in evt.Players)
+            {
+                var record = GetOrCreate(p.PlayerId);
+                record.Seat = p.Seat;
+                record.DisplayName = p.PlayerId;
+                record.IsReady = p.IsReady;
+
+                if (p.PlayerId == status.SelfPlayerId)
+                {
+                    isReady = p.IsReady;
+                }
+            }
+        }
+
+        Debug.Log($"[LobbyCore] Room info received: roomId={currentRoomId}, owner={currentOwnerId}, players={players.Count}");
+
+        NotifyPlayersChanged();
+        RoomSettingsChanged?.Invoke(currentSettings);
+        RoomOwnerChanged?.Invoke(currentOwnerId);
+    }
+
+    /// <summary>网络：玩家离开房间。</summary>
+    public void OnRoomLeft(string roomId, string playerId, string newOwnerId)
+    {
+        if (!string.Equals(currentRoomId, roomId, StringComparison.Ordinal))
+            return;
+
+        // 移除离开的玩家
+        if (players.ContainsKey(playerId))
+        {
+            players.Remove(playerId);
+            Debug.Log($"[LobbyCore] Player {playerId} left room {roomId}");
+        }
+
+        // 更新房主
+        if (!string.IsNullOrEmpty(newOwnerId) && newOwnerId != currentOwnerId)
+        {
+            currentOwnerId = newOwnerId;
+            Debug.Log($"[LobbyCore] New owner: {currentOwnerId}");
+            RoomOwnerChanged?.Invoke(currentOwnerId);
+        }
+
         NotifyPlayersChanged();
     }
 
@@ -246,7 +346,11 @@ public sealed class LobbyCore : ILobbyService
         snapshot.Clear();
         isReady = false;
         if (!preserveRoomId)
+        {
             currentRoomId = string.Empty;
+            currentOwnerId = string.Empty;
+            currentSettings = MahjongSettings.CreateDefault();
+        }
 
         NotifyPlayersChanged();
         view?.SetReadyState(false);

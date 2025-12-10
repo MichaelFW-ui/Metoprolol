@@ -67,11 +67,12 @@
 
 备注：`MsgType.Response` 仅用于完成请求配对（pending），不再分发给 handlers；handlers 只处理 Request 和 Event。
 
-### RouterClient 的“简化路线”（Request 专用）
+### RouterClient 的"简化路线"（Request 专用）
 
-- 定位：针对 Request/Response，提供最小依赖的调用方式。
+- 定位：针对 Request/Response，提供封装良好的调用方式。
 - 路线与特点：
-  - 只依赖 `MessageRouter + WebSocketTransport`，不经过 Host 与 Facade（因为不涉及会话映射、广播等）。
+  - 由 `ClientTransportHost` 创建并持有，`ClientNetworkFacade.Api` 只是暴露 Host 的实例。
+  - 依赖 `MessageRouter + WebSocketTransport`，通过 Host 间接访问。
   - `RequestAsync<TReq,TResp>`：内部使用 `MessageRouter.SendRequestAsync`，自动生成 `requestId`、登记 `_pending`、处理超时与反序列化。
   - 适用：登录/注册/房间创建/查询等需要响应的数据类操作。
  - 不适用：
@@ -201,37 +202,31 @@ Mjai 事件以 `MjaiBatchDto` 形式通过 `RoutesDefs.Events.Mjai` 下行，批
 
 ## Toggle状态管理
 
-新增了麻将游戏中的玩家toggle状态管理功能，支持理（Li）、和（Hu）、鸣（Ming）、切（Qie）四种状态的设置和获取。
+麻将游戏中的玩家toggle状态管理功能，支持理（Li）、和（Hu）、鸣（Ming）、切（Qie）四种状态的设置和获取。
 
 ### Toggle路由和DTO
-- **路由定义**：在`RoutesDefs.InGame`中定义
-  - `{Type}Set`: 设置状态（如`match/li/set`）
-  - `{Type}Get`: 获取状态（如`match/li/get`）
-- **DTO定义**：`ToggleDto`包含简单的`On`布尔属性
+- **路由定义**：在`RoutesDefs.InGame`中定义，使用统一路由 + 枚举区分类型
+  - `ToggleSet`: 设置状态（Event，无响应）
+  - `ToggleGet`: 获取状态（Request，有响应）
+- **DTO定义**：`ToggleDto`包含`Type`枚举和`On`布尔属性
+  - `ToggleType`: Li / Hu / Ming / Qie
 
 ### Toggle处理器
-每个状态都有对应的Set和Get处理器：
-- **Set处理器**：如`LiSetHandler`，接收`ToggleDto`，调用`ServerGameCore`设置状态
-- **Get处理器**：如`LiGetHandler`，查询状态并通过`MessageRouter.Reply`返回响应
+使用统一处理器，通过`ToggleType`枚举区分状态类型：
+- **ToggleSetHandler**：接收`ToggleDto`，根据`Type`调用`ServerNetworkFacade.SetToggle`
+- **ToggleGetHandler**：查询状态并通过`MessageRouter.Reply`返回响应
 
 ### 服务端实现
-- **ServerGameCore**：维护四个`Dictionary<string, bool>`字段存储每个玩家的toggle状态
-  - `_li`: 理状态（立直相关）
-  - `_hu`: 和状态（胡牌相关）  
-  - `_ming`: 鸣状态（鸣牌/副露相关）
-  - `_qie`: 切状态（切牌相关）
+- **ServerAuthCore**：维护toggle状态存储，通过`SetToggle/GetToggle`方法访问
 - **ServerNetworkFacade**：提供统一的Set/Get接口，处理playerId映射
 
 ### 使用示例
 ```csharp
-// 客户端设置理状态
-var req = new ToggleDto { On = true };
-await ClientNetworkFacade.Instance.Api.RequestAsync<ToggleDto, ToggleResp>(
-    RoutesDefs.InGame.LiSet, req, timeout, ct);
+// 客户端设置理状态（Event，无响应）
+ClientNetworkFacade.Instance.SetToggle(ToggleType.Li, true);
 
-// 客户端查询理状态  
-var (ok, data, err) = await ClientNetworkFacade.Instance.Api.RequestAsync<EmptyReq, ToggleDto>(
-    RoutesDefs.InGame.LiGet, new EmptyReq(), timeout, ct);
+// 客户端查询理状态（Request，有响应）
+var isOn = await ClientNetworkFacade.Instance.GetToggleAsync(ToggleType.Li, ct);
 ```
 
 ## 断线处理（客户端）
