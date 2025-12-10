@@ -1,12 +1,20 @@
-using UnityEditor;
-using UnityEngine;
+using System;
 using System.Reflection;
 using System.Text;
-public static class MahjongSettings
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+
+/// <summary>
+/// 麻将游戏规则设置（可序列化）
+/// 每个房间持有一个独立的设置实例
+/// </summary>
+[Serializable]
+public class MahjongSettings
 {
     /// <summary>
     /// 立直后暗杠规则
     /// </summary>
+    [JsonConverter(typeof(StringEnumConverter))]
     public enum RiichiAnkanRule
     {
         NoChangeTenpai,    // 仅限不改变听牌
@@ -14,77 +22,121 @@ public static class MahjongSettings
         AnyButFuriten      // 任意暗杠，但会立直振听
     }
 
+    /// <summary>
+    /// 赤宝牌设置
+    /// </summary>
+    [JsonConverter(typeof(StringEnumConverter))]
+    public enum AkaDoraSetting
+    {
+        NoAka = 0,      // 无赤宝牌
+        Aka3 = 3,       // 3张赤宝牌（每种花色各1张红5）
+        Aka4 = 4        // 4张赤宝牌（万子2张红5，饼子和索子各1张）
+    }
+
     // --- 基本点数 ---
-    public static int StartingPoint = 25000;
-    public static int TopRequiredPoint = 30000;
-    public static bool Tobu = true;  // 击飞
+    public int StartingPoint { get; set; } = 25000;
+    public int TopRequiredPoint { get; set; } = 30000;
+    public bool Tobu { get; set; } = true;  // 击飞
 
-    // --- 赤宝牌（Aka Dora）设置（受保护）---
-    public static bool AkaDora { get; private set; } = true;
-    public static bool Use3Aka { get; private set; } = true;
-    public static bool Use4Aka { get; private set; } = false;
-
+    // --- 赤宝牌设置 ---
+    public AkaDoraSetting AkaDora { get; set; } = AkaDoraSetting.Aka3;
 
     // --- 规则选项 ---
-    public static bool Kuitan = true;        // 食断
-    public static int Hanfu = 1;             // 番缚（日语叫「場風縛り」/「番縛り」）
-    public static bool EasyTip = true;       // 提示
-    public static bool OpenHandsAll = false; // 全部公开手牌
-
-    public static bool CanRiichiWithoutTsumo = false; // 允许剩余3张及以下的立直
+    public bool Kuitan { get; set; } = true;        // 食断
+    public int Hanfu { get; set; } = 1;             // 番缚（日语叫「場風縛り」/「番縛り」）
+    public bool EasyTip { get; set; } = true;       // 提示
+    public bool OpenHandsAll { get; set; } = false; // 全部公开手牌
+    public bool CanRiichiWithoutTsumo { get; set; } = false; // 允许剩余3张及以下的立直
 
     // --- 立直后暗杠规则 ---
-    public static RiichiAnkanRule RiichiAnkan = RiichiAnkanRule.NoChangeTenpai;
-
-
+    public RiichiAnkanRule RiichiAnkan { get; set; } = RiichiAnkanRule.NoChangeTenpai;
 
     // --- 特殊役满与流局 ---
-    public static bool Has四风连打 = true;
-    public static bool Has四家立直 = true;
-    public static bool Has四杠散了 = true;
-    public static bool Has三家和了 = false;
-    public static bool HasPao_大三元 = true;
-    public static bool HasPao_大四喜 = true;
-    public static bool HasPao_大明杠 = false;
-    public static bool HasPao_四杠子 = false;
-    public static bool HasDoubleYakuman = true;
-    // --- 切换函数（保证 AkaDora 状态合法）---
-    public static void SetNoAka()
+    public bool Has四风连打 { get; set; } = true;
+    public bool Has四家立直 { get; set; } = true;
+    public bool Has四杠散了 { get; set; } = true;
+    public bool Has三家和了 { get; set; } = false;
+    public bool HasPao_大三元 { get; set; } = true;
+    public bool HasPao_大四喜 { get; set; } = true;
+    public bool HasPao_大明杠 { get; set; } = false;
+    public bool HasPao_四杠子 { get; set; } = false;
+    public bool HasDoubleYakuman { get; set; } = true;
+
+    // --- 辅助属性（根据AkaDora计算，不序列化）---
+    [JsonIgnore]
+    public bool UseAka => AkaDora != AkaDoraSetting.NoAka;
+
+    [JsonIgnore]
+    public bool Use3Aka => AkaDora == AkaDoraSetting.Aka3;
+
+    [JsonIgnore]
+    public bool Use4Aka => AkaDora == AkaDoraSetting.Aka4;
+
+    // --- 序列化方法 ---
+    public string ToJson()
     {
-        AkaDora = false;
-        Use3Aka = false;
-        Use4Aka = false;
+        return JsonConvert.SerializeObject(this, Formatting.None);
     }
 
-    public static void Set3Aka()
+    public static MahjongSettings FromJson(string json)
     {
-        AkaDora = true;
-        Use3Aka = true;
-        Use4Aka = false;
+        if (string.IsNullOrEmpty(json))
+            return CreateDefault();
+
+        try
+        {
+            return JsonConvert.DeserializeObject<MahjongSettings>(json) ?? CreateDefault();
+        }
+        catch
+        {
+            return CreateDefault();
+        }
     }
 
-    public static void Set4Aka()
+    public static MahjongSettings CreateDefault()
     {
-        AkaDora = true;
-        Use3Aka = false;
-        Use4Aka = true;
+        return new MahjongSettings();
     }
 
-    public static string DumpSettings()
+    public MahjongSettings Clone()
+    {
+        return FromJson(ToJson());
+    }
+
+    // --- 赤宝牌便捷设置方法 ---
+    public void SetNoAka()
+    {
+        AkaDora = AkaDoraSetting.NoAka;
+    }
+
+    public void Set3Aka()
+    {
+        AkaDora = AkaDoraSetting.Aka3;
+    }
+
+    public void Set4Aka()
+    {
+        AkaDora = AkaDoraSetting.Aka4;
+    }
+
+    // --- 调试输出 ---
+    public string DumpSettings()
     {
         var sb = new StringBuilder();
         var type = typeof(MahjongSettings);
 
-        foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+        foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            sb.AppendLine($"{field.Name}: {field.GetValue(null)}");
-        }
-
-        foreach (var prop in type.GetProperties(BindingFlags.Public | BindingFlags.Static))
-        {
-            sb.AppendLine($"{prop.Name}: {prop.GetValue(null)}");
+            if (prop.GetCustomAttribute<JsonIgnoreAttribute>() != null)
+                continue;
+            sb.AppendLine($"{prop.Name}: {prop.GetValue(this)}");
         }
 
         return sb.ToString();
+    }
+
+    public override string ToString()
+    {
+        return $"MahjongSettings[StartingPoint={StartingPoint}, AkaDora={AkaDora}, Kuitan={Kuitan}]";
     }
 }

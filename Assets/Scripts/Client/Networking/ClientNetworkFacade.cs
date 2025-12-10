@@ -59,6 +59,9 @@ public class ClientNetworkFacade : MonoBehaviour
         router.Register(new ClientRoomJoinedHandler(this));
         router.Register(new ClientRoomReadyHandler(this));
         router.Register(new ClientGameStartedHandler(this));
+        router.Register(new ClientRoomSettingsChangedHandler(this));  // 房间设置变更
+        router.Register(new ClientRoomInfoHandler(this));             // 房间完整信息
+        router.Register(new ClientRoomLeftHandler(this));             // 玩家离开房间
     }
 
     // 断线回调：交由 Core 切回登录界面
@@ -129,12 +132,36 @@ public class ClientNetworkFacade : MonoBehaviour
         MainThreadDispatcher.Post(() => clientCore?.OnGameStarted(roomId, gameId, mapping));
     }
 
+    public void OnRoomSettingsChanged(RoomSettingsChangedEvt evt)
+    {
+        if (evt == null) return;
+        string roomId = evt.RoomId ?? string.Empty;
+        var settings = MahjongSettings.FromJson(evt.Settings);
+        MainThreadDispatcher.Post(() => clientCore?.GetLobby()?.OnRoomSettingsChanged(roomId, settings));
+    }
+
+    public void OnRoomInfo(RoomInfoEvt evt)
+    {
+        if (evt == null) return;
+        MainThreadDispatcher.Post(() => clientCore?.GetLobby()?.OnRoomInfo(evt));
+    }
+
+    public void OnRoomLeft(RoomLeftEvt evt)
+    {
+        if (evt == null) return;
+        string roomId = evt.RoomId ?? string.Empty;
+        string playerId = evt.PlayerId ?? string.Empty;
+        string newOwnerId = evt.NewOwnerId;
+        MainThreadDispatcher.Post(() => clientCore?.GetLobby()?.OnRoomLeft(roomId, playerId, newOwnerId));
+    }
+
     // ------------------------------------------------------------------
     // 出站：Lobby 请求
     // ------------------------------------------------------------------
-    public async Task<(bool ok, string roomId, string err)> CreateRoomAsync(string roomName = null, string settings = "{}", CancellationToken ct = default)
+    public async Task<(bool ok, string roomId, string err)> CreateRoomAsync(string roomName = null, MahjongSettings settings = null, CancellationToken ct = default)
     {
-        var req = new RoomCreateReq { Name = roomName ?? string.Empty, Settings = settings ?? "{}" };
+        var settingsJson = settings?.ToJson() ?? MahjongSettings.CreateDefault().ToJson();
+        var req = new RoomCreateReq { Name = roomName ?? string.Empty, Settings = settingsJson };
         var (ok, resp, err) = await Api.RequestAsync<RoomCreateReq, RoomCreateResp>(RoutesDefs.Lobby.RoomCreate, req, TimeSpan.FromSeconds(5), ct);
         if (!ok || resp == null)
         {
@@ -143,7 +170,34 @@ public class ClientNetworkFacade : MonoBehaviour
         }
 
         var roomId = resp.RoomId ?? string.Empty;
+        currentRoomId = roomId;
         return (true, roomId, string.Empty);
+    }
+
+    /// <summary>
+    /// 更新房间设置（仅房主可调用）
+    /// </summary>
+    public async Task<(bool ok, string err)> UpdateRoomSettingsAsync(MahjongSettings settings, CancellationToken ct = default)
+    {
+        if (string.IsNullOrEmpty(currentRoomId))
+            return (false, "未在房间中");
+
+        var req = new RoomSettingsUpdateReq
+        {
+            RoomId = currentRoomId,
+            Settings = settings?.ToJson() ?? "{}"
+        };
+
+        var (ok, resp, err) = await Api.RequestAsync<RoomSettingsUpdateReq, RoomSettingsUpdateResp>(
+            RoutesDefs.Lobby.RoomSettingsUpdate, req, TimeSpan.FromSeconds(5), ct);
+
+        if (!ok || resp == null || !resp.Ok)
+        {
+            var msg = err?.Msg ?? resp?.Msg ?? "更新设置失败";
+            return (false, msg);
+        }
+
+        return (true, "OK");
     }
 
     public async Task<(bool ok, string err)> JoinRoomAsync(string roomId, CancellationToken ct = default)

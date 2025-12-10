@@ -1,12 +1,17 @@
 #if UNITY_EDITOR
 #if !UNITY_SERVER
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+using Networking.Protocol;
 using UnityEditor;
 using UnityEngine;
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Linq;
-using Networking.Protocol;
+using Object = UnityEngine.Object;
 
 public static class NetworkLayerTester
 {
@@ -49,8 +54,8 @@ public static class NetworkLayerTester
 
             var mockServerCore = new MockServerGameCore();
             // 计算MD5密码以保持一致
-            var passwordMD5 = string.Join("", System.Security.Cryptography.MD5.Create()
-                .ComputeHash(System.Text.Encoding.UTF8.GetBytes("pwd"))
+            var passwordMD5 = string.Join("", MD5.Create()
+                .ComputeHash(Encoding.UTF8.GetBytes("pwd"))
                 .Select(b => b.ToString("x2")));
             mockServerCore.Auth.TryRegister("owner", passwordMD5);
             mockServerCore.Auth.TryRegister("Alice", passwordMD5);
@@ -58,7 +63,7 @@ public static class NetworkLayerTester
             serverHost.BindFacade(serverFacade);
             serverHost.StartServerManually(7777);
 
-            var serverRoomId = mockServerCore.Room.CreateRoom("owner");
+            var serverRoomId = mockServerCore.Room.CreateRoom("owner", MahjongSettings.CreateDefault());
             Debug.Log($"🔧 服务器设置完成，房间ID: {serverRoomId} (Alice将在登录后自动绑定)");
 
             // ---- Client Setup ----
@@ -93,7 +98,7 @@ public static class NetworkLayerTester
             var loginTimeoutCount = 0;
             while (!loginTask.IsCompleted && !cts.Token.IsCancellationRequested)
             {
-                System.Threading.Thread.Sleep(10);
+                Thread.Sleep(10);
                 loginTimeoutCount++;
                 if (loginTimeoutCount % 100 == 0)
                 {
@@ -122,7 +127,7 @@ public static class NetworkLayerTester
             while (HasPendingMainThreadDispatcherTasks() && loginDispatcherWaitCount < 50) // 最多等待0.5秒
             {
                 ProcessMainThreadDispatcherQueue();
-                System.Threading.Thread.Sleep(10);
+                Thread.Sleep(10);
                 loginDispatcherWaitCount++;
             }
 
@@ -139,7 +144,7 @@ public static class NetworkLayerTester
             var timeoutCount = 0;
             while (!requestTask.IsCompleted && !cts.Token.IsCancellationRequested)
             {
-                System.Threading.Thread.Sleep(10);
+                Thread.Sleep(10);
                 timeoutCount++;
                 if (timeoutCount % 100 == 0) // 每秒输出一次
                 {
@@ -169,7 +174,7 @@ public static class NetworkLayerTester
             while (HasPendingMainThreadDispatcherTasks() && dispatcherWaitCount < 100) // 最多等待1秒
             {
                 ProcessMainThreadDispatcherQueue();
-                System.Threading.Thread.Sleep(10);
+                Thread.Sleep(10);
                 dispatcherWaitCount++;
             }
 
@@ -193,7 +198,7 @@ public static class NetworkLayerTester
             foreach (var go in createdObjects)
             {
                 if (go != null)
-                    UnityEngine.Object.DestroyImmediate(go);
+                    Object.DestroyImmediate(go);
             }
 
             ResetSingleton(ref ClientNetworkFacade.Instance);
@@ -209,13 +214,13 @@ public static class NetworkLayerTester
         }
     }
 
-    private static void ResetSingleton<T>(ref T instance) where T : UnityEngine.Object
+    private static void ResetSingleton<T>(ref T instance) where T : Object
     {
         if (instance == null) return;
         if (instance is MonoBehaviour behaviour)
         {
             if (behaviour != null)
-                UnityEngine.Object.DestroyImmediate(behaviour.gameObject);
+                Object.DestroyImmediate(behaviour.gameObject);
         }
         instance = null;
     }
@@ -223,7 +228,7 @@ public static class NetworkLayerTester
     private static void ResetStaticInstance<T>() where T : MonoBehaviour
     {
         var type = typeof(T);
-        var field = type.GetField("Instance", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+        var field = type.GetField("Instance", BindingFlags.Public | BindingFlags.Static);
         if (field != null)
         {
             field.SetValue(null, null);
@@ -235,9 +240,9 @@ public static class NetworkLayerTester
         // 通过反射获取MainThreadDispatcher的私有队列并处理其中的任务
         var dispatcherType = typeof(MainThreadDispatcher);
         var queueField = dispatcherType.GetField("_queue",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            BindingFlags.NonPublic | BindingFlags.Static);
 
-        if (queueField?.GetValue(null) is System.Collections.Concurrent.ConcurrentQueue<System.Action> queue)
+        if (queueField?.GetValue(null) is ConcurrentQueue<Action> queue)
         {
             var processedCount = 0;
             while (queue.TryDequeue(out var action))
@@ -264,9 +269,9 @@ public static class NetworkLayerTester
     {
         var dispatcherType = typeof(MainThreadDispatcher);
         var queueField = dispatcherType.GetField("_queue",
-            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            BindingFlags.NonPublic | BindingFlags.Static);
 
-        if (queueField?.GetValue(null) is System.Collections.Concurrent.ConcurrentQueue<System.Action> queue)
+        if (queueField?.GetValue(null) is ConcurrentQueue<Action> queue)
         {
             return !queue.IsEmpty;
         }

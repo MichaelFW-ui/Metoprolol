@@ -57,14 +57,27 @@ public sealed class MockLobbyService : ILobbyService
     private readonly List<LobbyPlayerInfo> players = new();
     private string currentRoomId = string.Empty;
     public bool IsReady => false;
+    public string CurrentOwnerId { get; }
+    public MahjongSettings CurrentSettings { get; }
+
+    public Task<(bool ok, string err)> UpdateRoomSettingsAsync(MahjongSettings settings, CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
+    }
 
     public IReadOnlyList<LobbyPlayerInfo> CurrentPlayers => players.AsReadOnly();
 
     public string CurrentRoomId => currentRoomId;
 
     public event Action<IReadOnlyList<LobbyPlayerInfo>> LobbyPlayersChanged;
+    public event Action<MahjongSettings> RoomSettingsChanged;
+    public event Action<string> RoomOwnerChanged;
 
     public void BindView(ILobbyView view) { }
+    public Task<(bool ok, string err)> CreateRoomAsync(string roomName = null, MahjongSettings settings = null, CancellationToken ct = default)
+    {
+        throw new NotImplementedException();
+    }
 
     public Task<(bool ok, string err)> CreateRoomAsync(string roomName = null, string settings = "{}", CancellationToken ct = default)
         => Task.FromResult((true, string.Empty));
@@ -101,6 +114,21 @@ public sealed class MockLobbyService : ILobbyService
     public void OnGameStarted(string roomId, string gameId)
     {
         LastGameStarted = (roomId, gameId);
+    }
+
+    public void OnRoomSettingsChanged(string roomId, MahjongSettings settings)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void OnRoomInfo(RoomInfoEvt evt)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void OnRoomLeft(string roomId, string playerId, string newOwnerId)
+    {
+        throw new NotImplementedException();
     }
 
     public (string roomId, string playerId, int seat)? LastJoined { get; private set; }

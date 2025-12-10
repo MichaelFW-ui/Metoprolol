@@ -183,5 +183,6 @@ public sealed class StoredGameResult
     public Dictionary<string, int> PlayerIdToInGameId { get; set; }
     public Dictionary<int, string> InGameIdToPlayerId { get; set; }
     public GameResult Result { get; set; }
+    public string SettingsJson { get; set; }  // 游戏规则设置（MahjongSettings.ToJson()）
 }
 

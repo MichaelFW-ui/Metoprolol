@@ -37,6 +37,8 @@ public class GameRoom
     public Game CurrentGame => game;
     public string RoomId { get; private set; }  // 房间唯一标识符
     public string GameId { get; set; }       // 游戏实例ID (预留UUID支持)
+    public string OwnerId { get; private set; }  // 房主玩家ID
+    public MahjongSettings Settings { get; private set; }  // 房间规则设置
     public HashSet<string> Players { get; private set; }
     public HashSet<string> ReadyPlayers { get; private set; }
     public GameRoomState State { get; private set; }
@@ -59,9 +61,11 @@ public class GameRoom
 
 
 
-    public GameRoom(string roomId, ServerStoredInfo storedInfo)
+    public GameRoom(string roomId, string ownerId, MahjongSettings settings, ServerStoredInfo storedInfo)
     {
         RoomId = roomId;
+        OwnerId = ownerId;
+        Settings = settings?.Clone() ?? MahjongSettings.CreateDefault();
         this.storedInfo = storedInfo;
         GameId = string.Empty; // 初始为空，游戏开始时分配
         Players = new HashSet<string>();
@@ -74,6 +78,46 @@ public class GameRoom
     public void SetState(GameRoomState state)
     {
         State = state;
+    }
+
+    /// <summary>
+    /// 更新房间设置（仅房主可调用，且仅在等待玩家状态下）
+    /// </summary>
+    public bool UpdateSettings(string requesterId, MahjongSettings newSettings)
+    {
+        if (requesterId != OwnerId)
+        {
+            Debug.LogWarning($"[GameRoom:{RoomId}] Player {requesterId} is not the owner ({OwnerId}), cannot update settings");
+            return false;
+        }
+
+        if (State != GameRoomState.WaitingForPlayers && State != GameRoomState.Finished)
+        {
+            Debug.LogWarning($"[GameRoom:{RoomId}] Cannot update settings in state {State}");
+            return false;
+        }
+
+        Settings = newSettings?.Clone() ?? MahjongSettings.CreateDefault();
+        Debug.Log($"[GameRoom:{RoomId}] Settings updated by owner {OwnerId}: {Settings}");
+        return true;
+    }
+
+    /// <summary>
+    /// 转移房主（当原房主离开时调用）
+    /// </summary>
+    public string TransferOwnership()
+    {
+        if (Players.Count == 0)
+        {
+            OwnerId = null;
+            return null;
+        }
+
+        // 选择第一个玩家作为新房主
+        var newOwner = Players.First();
+        OwnerId = newOwner;
+        Debug.Log($"[GameRoom:{RoomId}] Ownership transferred to {newOwner}");
+        return newOwner;
     }
 
     public bool IsFull() => Players.Count == 4;
@@ -208,7 +252,6 @@ public class GameRoom
         }
     }
 
-    private static readonly int[] DefaultInitialScores = { 25000, 25000, 25000, 25000 };
     private const int DefaultGameLength = 8;
 
     private static (ulong nonce, ulong key) GenerateSeed()
@@ -226,6 +269,9 @@ public class GameRoom
     public void KickOff()
     {
         var seed = GenerateSeed();
+        // 使用房间设置中的起始点数
+        var initialScores = new int[] { Settings.StartingPoint, Settings.StartingPoint, Settings.StartingPoint, Settings.StartingPoint };
+
         game = new Game
         {
             Length = DefaultGameLength,
@@ -233,10 +279,11 @@ public class GameRoom
             Kyoku = 0,
             Honba = 0,
             Kyotaku = 0,
-            Scores = (int[])DefaultInitialScores.Clone(),
+            Scores = initialScores,
             KyokuStarted = false,
             Ended = false,
-            InRenchan = false
+            InRenchan = false,
+            Settings = Settings.Clone()  // 传递设置副本给Game实例
         };
 
         canActs = new bool[4] { true, true, true, true };
@@ -400,7 +447,8 @@ public void SetCollecting()
             FinishedAtUtc = DateTime.UtcNow,
             PlayerIdToInGameId = new Dictionary<string, int>(playerIdToInGameId),
             InGameIdToPlayerId = new Dictionary<int, string>(inGameIdToPlayerId),
-            Result = result
+            Result = result,
+            SettingsJson = Settings?.ToJson()  // 保存游戏规则设置
         };
 
         storedInfo?.SaveGameResult(snapshot);
