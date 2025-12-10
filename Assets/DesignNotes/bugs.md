@@ -9,6 +9,10 @@
 | 已完成         | Done        | `#done`            |
 | 无法复现 / 暂不修复 | Won't Fix   | `#wontfix`         |
 
+## 结束对局后并没有显示任何信息 (To Do)
+
+可能是因为，做到一半没做完吧。
+
 ## Agent打牌太快 (To Do)
 
 ## ClearAllViews表现和预期不一致 (To Do)

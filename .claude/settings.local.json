@@ -4,7 +4,9 @@
       "mcp__playwright__browser_click",
       "mcp__playwright__browser_close",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(grep:*)",
+      "Bash(find:*)"
     ],
     "deny": [],
     "ask": []
