@@ -78,10 +78,28 @@ public class BoardHudRenderer : MonoBehaviour
     public void ForceRender()
     {
         if (boardHudCamera == null || boardRT == null) return;
+        ForceTextMeshUpdate();
+        Canvas.ForceUpdateCanvases();
         var prev = RenderTexture.active;
         RenderTexture.active = boardRT;
         boardHudCamera.Render();
         RenderTexture.active = prev;
+    }
+
+    private void ForceTextMeshUpdate()
+    {
+        txtRound?.ForceMeshUpdate();
+        txtRemain?.ForceMeshUpdate();
+        txtHonba?.ForceMeshUpdate();
+        txtKyotaku?.ForceMeshUpdate();
+        txtScore0?.ForceMeshUpdate();
+        txtScore1?.ForceMeshUpdate();
+        txtScore2?.ForceMeshUpdate();
+        txtScore3?.ForceMeshUpdate();
+        txtJikaze0?.ForceMeshUpdate();
+        txtJikaze1?.ForceMeshUpdate();
+        txtJikaze2?.ForceMeshUpdate();
+        txtJikaze3?.ForceMeshUpdate();
     }
 
     public void SetRound(int roundIndex)
