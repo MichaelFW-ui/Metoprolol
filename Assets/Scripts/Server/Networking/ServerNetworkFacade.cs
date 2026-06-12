@@ -75,7 +75,12 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         if (playerIdToClientId.TryGetValue(playerId, out var cid))
         {
             ServerTransportHost.Instance.SendEventToClient(cid, RoutesDefs.Events.Mjai, JToken.FromObject(batch));
-            Debug.Log($"Sent {Newtonsoft.Json.JsonConvert.SerializeObject(batch)} to {playerId}");
+            ServerLog.Mjai(
+                $"下发客户端 room={roomId} player={playerId} client={cid} from={batch.FromSeq} to={batch.ToSeq} count={events.Count} types={ServerLog.EventTypes(events)}");
+        }
+        else
+        {
+            ServerLog.Warn("牌局", $"下发失败：玩家未绑定客户端 room={roomId} player={playerId} from={from} count={events.Count}");
         }
     }
 
@@ -106,7 +111,6 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
 
         // 广播房间内：有人加入（包括自己），用于刷新 UI
         var members = serverCore.Room.GetRoomMembers(req.RoomId);
-        Debug.Log($"🔍 RoomJoin: 房间成员=[{string.Join(",", members)}]");
         var clients = new List<int>();
         foreach (var pid in members)
         {
@@ -114,20 +118,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             {
                 if (cid != (ulong) clientId)
                 {
-
-                clients.Add((int)cid);
-                Debug.Log($"✅ 找到客户端映射: playerId={pid} -> clientId={cid}");
-                } else
-                {
-                    Debug.Log($"不向{pid}发送");
+                    clients.Add((int)cid);
                 }
             }
             else
             {
-                Debug.LogWarning($"⚠ 未找到客户端映射: playerId={pid}");
+                ServerLog.Warn("房间", $"成员未绑定客户端 room={req.RoomId} player={pid}");
             }
         }
-        Debug.Log($"🔍 RoomJoin: 将广播到的客户端列表=[{string.Join(",", clients)}]");
 
         if (clients.Count > 0)
         {
@@ -138,12 +136,14 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
             }
             else
             {
-                Debug.LogWarning("⚠ ServerTransportHost.Instance 为 null，无法广播 RoomJoined 事件");
+                ServerLog.Warn("房间", $"加入广播失败：TransportHost为空 room={req.RoomId} player={playerId}");
             }
         }
 
         // 发送完整的房间信息给新加入的玩家（包括房间设置、房主、当前所有玩家及其状态）
         SendRoomInfo(playerId, req.RoomId);
+        ServerLog.Room(
+            $"加入广播 room={req.RoomId} player={playerId} seat={seat} members={ServerLog.Players(members)} clients={clients.Count}");
 
         return new RoomJoinResp { RoomId = req.RoomId, Seat = seat };
     }
@@ -284,7 +284,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         };
 
         ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomSettingsChanged, JToken.FromObject(evt));
-        Debug.Log($"[ServerNetworkFacade] Broadcasted RoomSettingsChanged to {clients.Count} clients in room {roomId}");
+        ServerLog.Room($"广播设置 room={roomId} clients={clients.Count}");
     }
 
     /// <summary>
@@ -316,7 +316,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         };
 
         ServerTransportHost.Instance.SendEventToClient(clientId, RoutesDefs.Events.RoomInfo, JToken.FromObject(evt));
-        Debug.Log($"[ServerNetworkFacade] Sent RoomInfo to player {playerId}");
+        ServerLog.Room($"发送房间快照 room={roomId} player={playerId} players={players.Count}");
     }
 
     /// <summary>
@@ -338,7 +338,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
         };
 
         ServerTransportHost.Instance.BroadcastListEvent(clients, RoutesDefs.Events.RoomLeft, JToken.FromObject(evt));
-        Debug.Log($"[ServerNetworkFacade] Broadcasted RoomLeft for player {leftPlayerId} in room {roomId}, new owner: {newOwnerId ?? "none"}");
+        ServerLog.Room($"广播离开 room={roomId} player={leftPlayerId} newOwner={newOwnerId ?? "-"} clients={clients.Count}");
     }
 
     // ------------------------------------------------------------------
@@ -428,7 +428,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                 // 解包MjaiActionReq中的ActionJson
                 if (string.IsNullOrEmpty(req.ActionJson))
                 {
-                    Debug.LogWarning($"[ServerNetworkFacade] MjaiActionReq.ActionJson is empty for player {playerId}");
+                    ServerLog.Warn("牌局", $"空动作 player={playerId} room={req.RoomId} seq={req.ExpectedSeq}");
                     return;
                 }
 
@@ -438,7 +438,7 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                 // 验证事件序号
                 if (req.ExpectedSeq < 0)
                 {
-                    Debug.LogWarning($"[ServerNetworkFacade] Invalid ExpectedSeq {req.ExpectedSeq} for player {playerId}");
+                    ServerLog.Warn("牌局", $"非法序号 player={playerId} room={req.RoomId} seq={req.ExpectedSeq}");
                     return;
                 }
 
@@ -447,12 +447,10 @@ public class ServerNetworkFacade : MonoBehaviour, IServerNetworkHandler
                 // 这个函数会直接前进到核心处理，并自增CurSeq。从而第二次主线程处理的时候，是可以直接接收的。所以可以Mjai连发了。
                 MainThreadDispatcher.Post(() =>
                 serverCore.Room.OnMjaiAction(playerId, mjaiEvent, req.ExpectedSeq, req.RoomId));
-
-                Debug.Log($"[ServerNetworkFacade] Player {playerId} sent {mjaiEvent.Type} action (seq: {req.ExpectedSeq})");
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[ServerNetworkFacade] Failed to process MjaiAction for player {playerId}: {ex.Message}");
+                ServerLog.Error("牌局", $"动作解析失败 player={playerId} room={req.RoomId} seq={req.ExpectedSeq} {ServerLog.ExceptionSummary(ex)}");
             }
         }
     }

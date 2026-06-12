@@ -723,6 +723,15 @@ public class TableView : MonoBehaviour, ITableView
     // 便捷方法：清空所有视图
     public void ClearAllViews()
     {
+        for (int i = 0; i < agariCoroutines.Length; i++)
+        {
+            if (agariCoroutines[i] != null)
+            {
+                StopCoroutine(agariCoroutines[i]);
+                agariCoroutines[i] = null;
+            }
+        }
+
         // 清空所有玩家的手牌
         foreach (var tehaiView in playerTehaiViews)
         {
@@ -924,10 +933,7 @@ public class TableView : MonoBehaviour, ITableView
     private static void ResetRotatorPivot(TehaiRotator rotator)
     {
         if (rotator == null) return;
-        if (rotator.rotFront != null)
-            rotator.rotFront.localRotation = Quaternion.identity;
-        if (rotator.rotBack != null)
-            rotator.rotBack.localRotation = Quaternion.identity;
+        rotator.CancelAndRestore();
     }
 
     private IEnumerator CoPlayerTsumoAgari(int playerIdUIDomain, TehaiRotator rotator, int tsumoIndex)

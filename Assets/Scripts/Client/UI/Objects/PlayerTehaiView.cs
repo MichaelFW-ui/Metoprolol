@@ -42,7 +42,9 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     public int actualTileCount { get; private set; } = 13;
     private bool snapshotCaptured = false;
     private Vector3 initialFirstTileLocalPos;
+    private List<TileView> initialHandTileOrder;
     private Quaternion[] initialLocalRotations;
+    private Vector3[] initialLocalScales;
     private Coroutine initialRevealRoutine;
     private int activeAdjustAnimations = 0;
 
@@ -78,12 +80,15 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
         }
 
         initialFirstTileLocalPos = anchor ? anchor.transform.localPosition : Vector3.zero;
+        initialHandTileOrder = new List<TileView>(handTiles);
 
         initialLocalRotations = new Quaternion[handTiles.Count];
+        initialLocalScales = new Vector3[handTiles.Count];
         for (int i = 0; i < handTiles.Count; i++)
         {
             var tv = handTiles[i];
             initialLocalRotations[i] = tv ? tv.transform.localRotation : Quaternion.identity;
+            initialLocalScales[i] = tv ? tv.transform.localScale : Vector3.one;
         }
 
         snapshotCaptured = true;
@@ -93,10 +98,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     {
         var rotator = GetRotator();
         if (rotator == null) return;
-        if (rotator.rotFront != null)
-            rotator.rotFront.localRotation = Quaternion.identity;
-        if (rotator.rotBack != null)
-            rotator.rotBack.localRotation = Quaternion.identity;
+        rotator.CancelAndRestore();
     }
 
     void Start()
@@ -263,6 +265,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
     {
         CaptureInitialSnapshot();
         StopAllCoroutines();
+        initialRevealRoutine = null;
         activeAdjustAnimations = 0;
         state = TehaiUIViewState.Normal;
         ResetRotatorPivots();
@@ -273,6 +276,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             return;
         }
 
+        RestoreInitialTileOrder();
         actualTileCount = Mathf.Min(13, handTiles.Count);
 
         Vector3 baseLocal = initialFirstTileLocalPos;
@@ -291,10 +295,33 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             tv.transform.localPosition = targets[i];
             if (initialLocalRotations != null && i < initialLocalRotations.Length)
                 tv.transform.localRotation = initialLocalRotations[i];
+            if (initialLocalScales != null && i < initialLocalScales.Length)
+                tv.transform.localScale = initialLocalScales[i];
             tv.gameObject.SetActive(true);
         }
 
         UpdateTileActivation();
+    }
+
+    private void RestoreInitialTileOrder()
+    {
+        if (initialHandTileOrder == null || initialHandTileOrder.Count == 0)
+        {
+            return;
+        }
+
+        handTiles.Clear();
+        for (int i = 0; i < initialHandTileOrder.Count; i++)
+        {
+            var tile = initialHandTileOrder[i];
+            if (tile == null)
+            {
+                continue;
+            }
+
+            tile.transform.SetParent(transform, false);
+            handTiles.Add(tile);
+        }
     }
 
     public void RemoveTileForFuuro(TileView tile)
