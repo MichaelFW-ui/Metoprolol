@@ -553,6 +553,7 @@ public sealed class MatchMjaiPresenter
                 break;
             case StartKyokuEvent startKyoku:
                 ryukyokuContext.Reset();
+                handPresenter.ClearTenpaiInformation();
                 tehaiView.gameObject.SetActive(true);
                 tehaiView.InitialHandWithDrawAnim(startKyoku.tehais[0]);
                 // TODO设置一大堆UI。
