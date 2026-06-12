@@ -1299,9 +1299,11 @@ public class PlayerState
                 throw new InvalidOperationException("No winning tile found");
             }
 
+            var agariTehai = isRon ? tehai + winningTile : tehai;
+
             // 计算基本点数
             var agariCalc = new AgariCalculator(
-                tehai,
+                agariTehai,
                 winningTile,
                 isRon,
                 bakaze,
@@ -1339,15 +1341,24 @@ public class PlayerState
                     foreach (var ura in uraIndicators)
                     {
                         var nextDora = ura.NextMaintainType();
-                        uraDoraCount += tehai.To34Counts()[nextDora.To34Index()];
+                        uraDoraCount += agariTehai.To34Counts()[nextDora.To34Index()];
                     }
                 }
             }
-            var agari = agariCalc.CalculateAgari(additionalHans, dorasOwned[0] + uraDoraCount);
+            var winningTileDoras = isRon ? _CountDorasForTile_akaAndDora(winningTile) : 0;
+            var totalDoras = dorasOwned[0] + winningTileDoras;
+            var agari = agariCalc.CalculateAgari(additionalHans, totalDoras + uraDoraCount);
+            if (agari == null)
+            {
+                throw new InvalidOperationException(
+                    $"Agari calculation returned null. isRon={isRon}, tehai={agariTehai}, winningTile={winningTile}, " +
+                    $"lastCans={lastCans}, additionalHans={additionalHans}, doras={totalDoras}, uraDoras={uraDoraCount}");
+            }
+
             var points = agari.GetAgariPoint(relOya == 0);
             // this.yaku = agariCalc.yaku;
-            var aka = GetAkaDoraCount(0);
-            this.yaku = AgariYakuAndDoraResult.FromBase(agariCalc.yaku, dorasOwned[0] - aka, aka, uraDoraCount);
+            var aka = GetAkaDoraCount(0) + (isRon && winningTile.IsRed ? 1 : 0);
+            this.yaku = AgariYakuAndDoraResult.FromBase(agariCalc.yaku, totalDoras - aka, aka, uraDoraCount);
             this.yaku.Han = agari.Han;
             this.yaku.Fu = agari.Fu;
             if (isRon)

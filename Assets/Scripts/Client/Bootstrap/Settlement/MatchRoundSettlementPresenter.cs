@@ -239,7 +239,6 @@ public sealed class MatchRoundSettlementPresenter : IDisposable
     private void PreparePhaseQueue()
     {
         phaseQueue.Clear();
-
         if (context.ResultType == RoundSettlementContext.RoundResultType.Ryukyoku)
         {
             phaseQueue.Enqueue(new SettlementPhase(SettlementPhaseType.Tenpai));

@@ -582,7 +582,8 @@ public class BoardState
         }
         catch (Exception ex)
         {
-            Debug.LogError($"HandleHora failed: {ex.Message}");
+            Debug.LogError($"HandleHora failed on event: {Newtonsoft.Json.JsonConvert.SerializeObject(ev)}");
+            Debug.LogException(ex);
             return false;
         }
     }
@@ -771,8 +772,8 @@ public class BoardState
             var state = playerStates[i];
             var tiles = state.tehai.GetTiles().Select(t => t.ToString()).ToList();
             reveal.tehais.Add(tiles);
-            if (i == shouldShowTsumoHaiIndex)
-                reveal.tsumoHais.Add(state.lastSelfTsumo?.ToString());
+            // 保证 tsumoHais 索引与座位对应
+            reveal.tsumoHais.Add(i == shouldShowTsumoHaiIndex ? state.lastSelfTsumo?.ToString() : null);
         }
 
         Broadcast(reveal);

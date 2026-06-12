@@ -9,6 +9,25 @@
 | 已完成         | Done        | `#done`            |
 | 无法复现 / 暂不修复 | Won't Fix   | `#wontfix`         |
 
+## 打牌过程中出现的报错
+
+
+ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <314938d17f3848e8ac683e11b27f62ee>:0)
+TableView.FuuroTehai (System.Int32 playerIdUIDomain, FuuroType fuuroType, System.Collections.Generic.List`1[T] tiles, System.Int32 consumedFrom) (at Assets/Scripts/Client/UI/Objects/TableView.cs:461)
+TableView.AddFuuro (System.Int32 playerIdUIDomain, Fuuro fuuroTranslated) (at Assets/Scripts/Client/UI/Objects/TableView.cs:491)
+MatchMjaiPresenter.HandleMjaiUIOnTable (MjaiEvent evui) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:340)
+MatchMjaiPresenter.HandleMjaiEventUI (MjaiEvent ev, MjaiEvent uiEvent) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:316)
+MatchMjaiPresenter.HandleMjaiEventPlayerState (MjaiEvent ev) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:1290)
+MatchMjaiPresenter.HandleMjaiBatch (Networking.Protocol.MjaiBatchDto batch, System.Collections.Generic.IReadOnlyList`1[T] events) (at Assets/Scripts/Client/Bootstrap/MatchMjaiPresenter.cs:163)
+MatchCore.OnMjaiBatchReceived (Networking.Protocol.MjaiBatchDto batch) (at Assets/Scripts/Client/Bootstrap/MatchCore.cs:191)
+ClientNetworkFacade+<>c__DisplayClass11_0.<OnMjaiBatchReceived>b__0 () (at Assets/Scripts/Client/Networking/ClientNetworkFacade.cs:86)
+MainThreadDispatcher.Update () (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:20)
+UnityEngine.Debug:LogException(Exception)
+MainThreadDispatcher:Update() (at Assets/Scripts/Shared/Utils2/MainThreadDispatcher.cs:24)
+
+
 ## 结束对局后并没有显示任何信息 (To Do)
 
 可能是因为，做到一半没做完吧。
