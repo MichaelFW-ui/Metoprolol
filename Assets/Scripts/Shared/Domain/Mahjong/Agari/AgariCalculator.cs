@@ -235,7 +235,7 @@ public class AgariCalculator
         return waits;
     }
 
-    private static bool IsAgariShapeWithoutYaku(int[] counts)
+    public static bool IsAgariShapeWithoutYaku(int[] counts)
     {
         if (counts == null)
         {
