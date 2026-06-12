@@ -1256,7 +1256,6 @@ public class PlayerState
 
         var counts = tehai.To34Counts();
         var waitsList = new List<Tile>();
-        var shantenCalculator = new Shanten();
         for (int tid = 0; tid < counts.Length; tid++)
         {
             if (counts[tid] == 4)
@@ -1265,7 +1264,7 @@ public class PlayerState
             }
 
             counts[tid]++;
-            if (shantenCalculator.CalculateShantenAllForState(counts, tehaiLenDiv3) == Shanten.AGARI_STATE)
+            if (AgariCalculator.IsAgariShapeWithoutYaku(counts))
             {
                 if (discardedTiles[tid])
                 {
