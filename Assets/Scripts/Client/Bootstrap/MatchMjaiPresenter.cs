@@ -1171,19 +1171,61 @@ public sealed class MatchMjaiPresenter
                 continue;
             }
 
-            var code = tile.ToString();
-            if (counts.TryGetValue(code, out var remain) && remain > 0)
+            if (TryConsumeHandTile(counts, tile, out var consumedCode))
             {
                 inHand++;
                 if (consumed.Count < required)
                 {
-                    consumed.Add(code);
+                    consumed.Add(consumedCode);
                 }
-                counts[code] = remain - 1;
             }
         }
 
         return (consumed, inHand);
+    }
+
+    private static bool TryConsumeHandTile(Dictionary<string, int> counts, Tile tile, out string consumedCode)
+    {
+        consumedCode = null;
+        if (counts == null || tile == null)
+        {
+            return false;
+        }
+
+        var code = tile.ToString();
+        if (TryConsumeExactTile(counts, code))
+        {
+            consumedCode = code;
+            return true;
+        }
+
+        if (tile.CanAka() && !tile.IsRed)
+        {
+            var akaCode = $"0{tile.Type}";
+            if (TryConsumeExactTile(counts, akaCode))
+            {
+                consumedCode = akaCode;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryConsumeExactTile(Dictionary<string, int> counts, string code)
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            return false;
+        }
+
+        if (!counts.TryGetValue(code, out var remain) || remain <= 0)
+        {
+            return false;
+        }
+
+        counts[code] = remain - 1;
+        return true;
     }
 
     private Dictionary<string, int> BuildHandCounts()
