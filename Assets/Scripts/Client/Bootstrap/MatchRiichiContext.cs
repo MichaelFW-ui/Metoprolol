@@ -66,6 +66,7 @@ public sealed class MatchRiichiContext
 
         if (simulateTsumogiriRoutine != null)
         {
+            Debug.LogWarning("[MatchRiichiContext] 自动摸切请求被忽略：已有自动摸切协程未结束。");
             return;
         }
 
@@ -75,6 +76,7 @@ public sealed class MatchRiichiContext
         {
             yield return new WaitForSeconds(delaySeconds);
             simulateTsumogiriRoutine = null;
+            Debug.Log("[MatchRiichiContext] 自动摸切协程触发。");
             if (perform != null && !perform() && !string.IsNullOrEmpty(delayedFailureMessage))
             {
                 Debug.LogWarning(delayedFailureMessage);
