@@ -273,7 +273,7 @@ public class PlayerTehaiView : MonoBehaviour, IPlayerTehaiView
             return;
         }
 
-        actualTileCount = handTiles.Count;
+        actualTileCount = Mathf.Min(13, handTiles.Count);
 
         Vector3 baseLocal = initialFirstTileLocalPos;
         if (!snapshotCaptured)

@@ -99,13 +99,14 @@ namespace Server.AgentCore
 
         public void AgentSetInGameId(IReadOnlyDictionary<string, int> playerInGameIds)
         {
-            Debug.Log("FUCKING with AgentSetInGameId");
             foreach (var id in playerInGameIds.Keys)
             {
                 if (IsAgentPlayer(id))
                 {
-                    Debug.Log($"{id} with {playerInGameIds[id]}");
-                    _agents[id]._playerState.playerId = (byte)playerInGameIds[id];
+                    var inGameId = (byte)playerInGameIds[id];
+                    _agents[id]._playerState.playerId = inGameId;
+                    EnsureAgentContext(id, inGameId);
+                    Debug.Log($"[ServerAgentCore] Agent {id} in-game id set to {inGameId}");
                 }
             }
         }
@@ -218,12 +219,23 @@ namespace Server.AgentCore
                 return;
             }
 
-            // try
+            try
             {
                 // 使用RiichiAgent决策动作
                 var responseEvent = agent.DecideAction(message.MjaiEvent);
+                Debug.Log(
+                    $"[ServerAgentCore] Agent {message.PlayerId} handled {message.MjaiEvent?.Type} " +
+                    $"(eventActor={message.MjaiEvent?.Actor()?.ToString() ?? "null"}, seq={message.CurrentSendingSeq}, " +
+                    $"agentPlayerId={agent._playerState.playerId}, lastCans={agent._playerState.lastCans}, " +
+                    $"response={responseEvent?.Type ?? "null"})");
+
                 if (!agent._playerState.lastCans.CanAct)
+                {
+                    Debug.Log(
+                        $"[ServerAgentCore] Agent {message.PlayerId} has no action after {message.MjaiEvent?.Type} " +
+                        $"(seq={message.CurrentSendingSeq}), skip response");
                     return;
+                }
 
                 // 计算响应序号（收到什么就回复什么+1）
                 var responseSeq = message.CurrentSendingSeq + 1;
@@ -245,21 +257,15 @@ namespace Server.AgentCore
                 });
 
                 Debug.Log($"[ServerAgentCore] Agent {message.PlayerId} responded with {responseEvent.Type} (seq: {responseSeq})");
-            // }
-            // catch (Exception ex)
-            // {
-                // Debug.LogError($"[ServerAgentCore] Error processing agent message: {ex.Message}");
-
-                // 发送NoneEvent作为fallback
-                // var fallbackResponse = new NoneEvent();
-                // SendResponseToRoomCore(new AgentResponse
-                // {
-                //     PlayerId = message.PlayerId,
-                //     ResponseEvent = fallbackResponse,
-                //     ResponseSeq = message.CurrentSendingSeq + 1,
-                //     RoomId = message.RoomId,
-                //     Timestamp = DateTime.UtcNow
-                // });
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError(
+                    $"[ServerAgentCore] Agent {message.PlayerId} 处理 {message.MjaiEvent?.Type} 失败，" +
+                    $"eventActor={message.MjaiEvent?.Actor()?.ToString() ?? "null"}, " +
+                    $"seq={message.CurrentSendingSeq}, room={message.RoomId}, " +
+                    $"agentPlayerId={agent._playerState.playerId}, lastCans={agent._playerState.lastCans}");
+                Debug.LogException(ex);
             }
         }
 

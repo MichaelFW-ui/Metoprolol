@@ -72,8 +72,17 @@ namespace Server.AgentCore
 
                 if (_messageQueue.TryDequeue(out var message))
                 {
+                    try
+                    {
                         OnMessageReceived?.Invoke(message);
-                        // UnityEngine.Debug.LogError($"[AgentMessageBus] Error processing message: {ex.Message}");
+                    }
+                    catch (Exception ex)
+                    {
+                        UnityEngine.Debug.LogError(
+                            $"[AgentMessageBus] 处理 Agent 消息异常，player={message.PlayerId}, " +
+                            $"event={message.MjaiEvent?.Type}, seq={message.CurrentSendingSeq}, room={message.RoomId}");
+                        UnityEngine.Debug.LogException(ex);
+                    }
                 }
             }
         }

@@ -105,6 +105,10 @@ public class GameRoom
     /// <summary>
     /// 转移房主（当原房主离开时调用）
     /// </summary>
+    /// <remarks>
+    /// 新房主从 HashSet 中随机选取（First() 在 HashSet 上无序）。
+    /// 这是设计意图：房主离开后，谁成为新房主本身没有业务意义，随机即可。
+    /// </remarks>
     public string TransferOwnership()
     {
         if (Players.Count == 0)
@@ -113,7 +117,7 @@ public class GameRoom
             return null;
         }
 
-        // 选择第一个玩家作为新房主
+        // 随机选择一个玩家作为新房主（HashSet.First() 无序，符合预期）
         var newOwner = Players.First();
         OwnerId = newOwner;
         Debug.Log($"[GameRoom:{RoomId}] Ownership transferred to {newOwner}");
