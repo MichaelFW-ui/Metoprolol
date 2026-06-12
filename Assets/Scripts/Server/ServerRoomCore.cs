@@ -1,4 +1,3 @@
-using UnityEngine;
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -42,11 +41,11 @@ public sealed class ServerRoomCore : IServerRoomCore
         {
             // 将Agent响应当作普通玩家动作处理
             OnMjaiAction(response.PlayerId, response.ResponseEvent, response.ResponseSeq, response.RoomId);
-            Debug.Log($"[ServerRoomCore] Processed agent response from {response.PlayerId}: {response.ResponseEvent.Type}");
+            ServerLog.Mjai($"AI响应 room={response.RoomId} seq={response.ResponseSeq} player={response.PlayerId} event={response.ResponseEvent.Type}");
         }
         catch (Exception ex)
         {
-            Debug.LogError($"[ServerRoomCore] Failed to process agent response: {ex.Message}");
+            ServerLog.Error("牌局", $"AI响应处理失败 player={response.PlayerId} {ServerLog.ExceptionSummary(ex)}");
         }
     }
 
@@ -64,7 +63,7 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         var roomid = args.RoomId;
         var room = _roomsById[roomid];
-        Debug.Log($"All collected. This is Seq {room.CurSeq + 1}");
+        ServerLog.Mjai($"收齐响应 room={roomid} nextSeq={room.CurSeq + 1}");
         var reactions = room.Poll();
         DistributeGameReactions(roomid, reactions);
     }
@@ -85,8 +84,10 @@ public sealed class ServerRoomCore : IServerRoomCore
                 for (int j = 0; j < filtered[i].Count; ++j)
                 {
                     _agentCore?.MessageBus.SendMessageToAgent(playerId, filtered[i][j], room.CurSeq + j + 1, roomId);
-                    Debug.Log($"[ServerRoomCore] Sent {Newtonsoft.Json.JsonConvert.SerializeObject(filtered[i][j])} to agent {playerId} via message bus");
                 }
+
+                ServerLog.Mjai(
+                    $"下发AI room={roomId} player={playerId} from={room.CurSeq + 1} count={filtered[i].Count} types={ServerLog.EventTypes(filtered[i])}");
             }
             else
             {
@@ -97,6 +98,8 @@ public sealed class ServerRoomCore : IServerRoomCore
         room.UpdateCurSeq(reactions.Count);
         room.lock_moveon = false;
         room.SetCollecting();
+        ServerLog.Mjai(
+            $"推进完成 room={roomId} curSeq={room.CurSeq} events={reactions.Count} types={ServerLog.EventTypes(reactions)}");
     }
     #endregion
 
@@ -111,7 +114,7 @@ public sealed class ServerRoomCore : IServerRoomCore
                 var playerRoomId = GetRoomIdForPlayer(playerId);
                 if (playerRoomId != roomId)
                 {
-                    Debug.LogWarning($"[ServerGameCore] Player {playerId} room mismatch: expected {roomId}, actual {playerRoomId}");
+                    ServerLog.Warn("牌局", $"房间不匹配 player={playerId} expected={roomId} actual={playerRoomId}");
                     return;
                 }
             }
@@ -120,7 +123,7 @@ public sealed class ServerRoomCore : IServerRoomCore
                 roomId = GetRoomIdForPlayer(playerId);
                 if (string.IsNullOrEmpty(roomId))
                 {
-                    Debug.LogWarning($"[ServerGameCore] Player {playerId} not in any room");
+                    ServerLog.Warn("牌局", $"玩家不在房间 player={playerId}");
                     return;
                 }
             }
@@ -131,25 +134,26 @@ public sealed class ServerRoomCore : IServerRoomCore
                 {
                     if (!room.ValidateInputAction(playerId, mjaiEvent, expectedSeq))
                     {
-                        Debug.LogWarning($"[ServerGameCore] {expectedSeq} Player {playerId} sent {mjaiEvent.Type} is not allowed");
+                        ServerLog.Warn(
+                            "牌局",
+                            $"拒绝动作 room={roomId} seq={expectedSeq} curSeq={room.CurSeq} player={playerId} event={mjaiEvent.Type}");
                     }
                     else
                     {
                         room.UpdatePlayerAction(playerId, mjaiEvent, expectedSeq);
-
+                        ServerLog.Mjai(
+                            $"收到动作 room={roomId} seq={expectedSeq} player={playerId} event={mjaiEvent.Type}");
                     }
-
-                    Debug.Log($"[ServerGameCore] Player {playerId} sent {mjaiEvent.Type} action in room {roomId} (seq: {expectedSeq})");
                 }
                 else
                 {
-                    Debug.LogWarning($"[ServerGameCore] Room {roomId} not found for player {playerId}");
+                    ServerLog.Warn("牌局", $"房间不存在 room={roomId} player={playerId}");
                 }
             }
         }
         catch (Exception ex)
         {
-            Debug.LogError($"[ServerGameCore] Failed to process MjaiAction for player {playerId}: {ex.Message}");
+            ServerLog.Error("牌局", $"动作处理失败 player={playerId} room={roomId} {ServerLog.ExceptionSummary(ex)}");
         }
     }
 
@@ -200,30 +204,24 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         lock (_roomLock)
         {
-            Debug.Log($"[ServerRoomCore] CreateRoom requested by player {ownerPlayerId}");
-
             var idInt = _nextRoomId++;
             var rid = idInt.ToString();
-            Debug.Log($"[ServerRoomCore] Creating new room with ID {rid}");
 
             var room = new GameRoom(idInt.ToString(), ownerPlayerId, settings, storedInfo);
             room.SetState(GameRoomState.WaitingForPlayers);
             room.Completed += OnPlayerActionCollectionCompleted;
             _roomsById[rid] = room;
 
-            Debug.Log($"[ServerRoomCore] Room {rid} created with settings: {room.Settings}, adding owner {ownerPlayerId}");
-
             if (room.AddPlayer(ownerPlayerId))
             {
                 _playerToRoom[ownerPlayerId] = rid;
-                Debug.Log($"[ServerRoomCore] Owner {ownerPlayerId} successfully added to room {rid}");
+                ServerLog.Room($"创建 room={rid} owner={ownerPlayerId} settings={room.Settings}");
             }
             else
             {
-                Debug.LogError($"[ServerRoomCore] Failed to add owner {ownerPlayerId} to newly created room {rid}");
+                ServerLog.Error("房间", $"创建失败：房主入座失败 room={rid} owner={ownerPlayerId}");
             }
 
-            Debug.Log($"[ServerRoomCore] Room {rid} creation completed. Total rooms: {_roomsById.Count}");
             return rid;
         }
     }
@@ -238,7 +236,7 @@ public sealed class ServerRoomCore : IServerRoomCore
         {
             if (!_roomsById.TryGetValue(roomId, out var room))
             {
-                Debug.LogWarning($"[ServerRoomCore] UpdateRoomSettings failed: Room {roomId} not found");
+                ServerLog.Warn("房间", $"设置更新失败：房间不存在 room={roomId} player={playerId}");
                 return false;
             }
 
@@ -280,69 +278,55 @@ public sealed class ServerRoomCore : IServerRoomCore
     {
         lock (_roomLock)
         {
-            Debug.Log($"[ServerRoomCore] JoinRoom requested: playerId={playerId}, roomId={roomId}");
-
             // 检查玩家是否已经在目标房间中
             if (_playerToRoom.TryGetValue(playerId, out var cur) && cur == roomId)
             {
-                Debug.Log($"[ServerRoomCore] Player {playerId} is already in room {roomId}, returning success");
+                ServerLog.Room($"重复加入 room={roomId} player={playerId}");
                 return true;
             }
 
             // 检查房间是否存在
             if (!_roomsById.TryGetValue(roomId, out var room))
             {
-                Debug.LogError($"[ServerRoomCore] JoinRoom failed: Room {roomId} does not exist. Available rooms: [{string.Join(", ", _roomsById.Keys)}]");
+                ServerLog.Error("房间", $"加入失败：房间不存在 room={roomId} player={playerId} available={ServerLog.Players(_roomsById.Keys)}");
                 return false;
             }
-
-            Debug.Log($"[ServerRoomCore] Room {roomId} found. Current state: State={room.State}, Players={room.Players.Count}/4");
 
             // 如果玩家已经在其他房间，需要先离开旧房间
             if (_playerToRoom.TryGetValue(playerId, out var oldRid))
             {
-                Debug.Log($"[ServerRoomCore] Player {playerId} is currently in room {oldRid}, will leave first");
-
                 if (_roomsById.TryGetValue(oldRid, out var oldRoom))
                 {
                     bool removeSuccess = oldRoom.RemovePlayer(playerId);
-                    Debug.Log($"[ServerRoomCore] Removed player {playerId} from old room {oldRid}: {removeSuccess}");
+                    ServerLog.Room($"换房 oldRoom={oldRid} newRoom={roomId} player={playerId} removed={removeSuccess}");
 
                     if (!oldRoom.Players.Any())
                     {
                         _roomsById.Remove(oldRid);
-                        Debug.Log($"[ServerRoomCore] Old room {oldRid} was empty and has been removed");
+                        ServerLog.Room($"移除空房 room={oldRid}");
                     }
                 }
                 else
                 {
-                    Debug.LogWarning($"[ServerRoomCore] Old room {oldRid} not found in _roomsById, but player was mapped to it");
+                    ServerLog.Warn("房间", $"玩家房间索引残留 oldRoom={oldRid} player={playerId}");
                 }
                 _playerToRoom.Remove(playerId);
             }
-            else
-            {
-                Debug.Log($"[ServerRoomCore] Player {playerId} was not in any room previously");
-            }
-
-            // 尝试将玩家添加到目标房间
-            Debug.Log($"[ServerRoomCore] Attempting to add player {playerId} to room {roomId}");
-            Debug.Log($"[ServerRoomCore] Room {roomId} details before adding: Players=[{string.Join(", ", room.Players)}], State={room.State}");
 
             bool addSuccess = room.AddPlayer(playerId);
 
             if (!addSuccess)
             {
-                Debug.LogError($"[ServerRoomCore] JoinRoom failed: GameRoom.AddPlayer returned false for player {playerId} in room {roomId}");
-                Debug.LogError($"[ServerRoomCore] Possible reasons: 1) Room is full (4/4), 2) Player ID is null/empty, 3) Player already in room, 4) No available seats");
-                Debug.LogError($"[ServerRoomCore] Room {roomId} current status: Players={room.Players.Count}, State={room.State}");
+                ServerLog.Error(
+                    "房间",
+                    $"加入失败 room={roomId} player={playerId} state={room.State} count={room.Players.Count}/4 members={ServerLog.Players(room.Players)}");
                 return false;
             }
 
             // 成功加入房间
             _playerToRoom[playerId] = roomId;
-            Debug.Log($"[ServerRoomCore] Player {playerId} successfully joined room {roomId}");
-            Debug.Log($"[ServerRoomCore] Room {roomId} now has {room.Players.Count} players: [{string.Join(", ", room.Players)}]");
+            ServerLog.Room(
+                $"加入 room={roomId} player={playerId} seat={room.GetSeat(playerId)} count={room.Players.Count}/4 members={ServerLog.Players(room.Players)}");
 
             return true;
         }
@@ -366,44 +350,39 @@ public sealed class ServerRoomCore : IServerRoomCore
 
         lock (_roomLock)
         {
-            Debug.Log($"[ServerRoomCore] LeaveRoom requested by player {playerId}");
-
             if (!_playerToRoom.TryGetValue(playerId, out var rid))
             {
-                Debug.LogWarning($"[ServerRoomCore] Player {playerId} is not in any room, cannot leave");
+                ServerLog.Warn("房间", $"离开失败：玩家不在房间 player={playerId}");
                 return null;
             }
 
             roomId = rid;
-            Debug.Log($"[ServerRoomCore] Player {playerId} is in room {rid}, removing from room");
 
             if (_roomsById.TryGetValue(rid, out var room))
             {
                 bool wasOwner = room.OwnerId == playerId;
 
                 bool removeSuccess = room.RemovePlayer(playerId);
-                Debug.Log($"[ServerRoomCore] Removed player {playerId} from room {rid}: {removeSuccess}");
-                Debug.Log($"[ServerRoomCore] Room {rid} now has {room.Players.Count} players: [{string.Join(", ", room.Players)}]");
+                ServerLog.Room(
+                    $"离开 room={rid} player={playerId} removed={removeSuccess} count={room.Players.Count}/4 members={ServerLog.Players(room.Players)}");
 
                 if (!room.Players.Any())
                 {
                     _roomsById.Remove(rid);
-                    Debug.Log($"[ServerRoomCore] Room {rid} is now empty and has been removed");
+                    ServerLog.Room($"移除空房 room={rid}");
                 }
                 else if (wasOwner)
                 {
                     // 房主离开，转移房主权限
                     newOwnerId = room.TransferOwnership();
-                    Debug.Log($"[ServerRoomCore] Owner left room {rid}, new owner is {newOwnerId}");
                 }
             }
             else
             {
-                Debug.LogWarning($"[ServerRoomCore] Room {rid} not found in _roomsById, but player was mapped to it");
+                ServerLog.Warn("房间", $"玩家房间索引残留 room={rid} player={playerId}");
             }
 
             _playerToRoom.Remove(playerId);
-            Debug.Log($"[ServerRoomCore] Player {playerId} has left room {rid}");
         }
 
         return roomId;
@@ -458,7 +437,6 @@ public sealed class ServerRoomCore : IServerRoomCore
         RoomStartInfo startInfo = null;
         string roomId = null;
         bool readyApplied = false;
-        Debug.Log($"Setting {playerId} ready");
         lock (_roomLock)
         {
             if (!_playerToRoom.TryGetValue(playerId, out var rid) || !_roomsById.TryGetValue(rid, out var room))
@@ -473,10 +451,10 @@ public sealed class ServerRoomCore : IServerRoomCore
 
             roomId = rid;
             readyApplied = true;
+            ServerLog.Room($"准备 room={rid} player={playerId} ready={isReady} readyCount={room.GetReadyPlayers().Count}/4");
             if (room.IsFull() && room.GetReadyPlayers().Count == 4 &&
                 (room.State == GameRoomState.WaitingForPlayers || room.State == GameRoomState.Finished))
             {
-                Debug.Log("Just Enough players");
                 room.AssignInGameIds();
                 room.KickOff();
 
@@ -502,11 +480,12 @@ public sealed class ServerRoomCore : IServerRoomCore
 
         var facade = ServerNetworkFacade.Instance;
         facade.BroadcastRoomReady(roomId, playerId, isReady);
-        Debug.Log($"Check startInfo {Newtonsoft.Json.JsonConvert.SerializeObject(startInfo)}");
         if (startInfo != null)
         {
             _agentCore.AgentSetInGameId(startInfo.PlayerInGameIds);
             facade.BroadcastGameStarted(startInfo);
+            ServerLog.Room(
+                $"开局 room={startInfo.RoomId} game={startInfo.GameId} mapping={ServerLog.Seats(startInfo.PlayerInGameIds)}");
 
         }
 
