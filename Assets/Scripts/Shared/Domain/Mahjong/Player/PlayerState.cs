@@ -765,7 +765,6 @@ public class PlayerState
             else
             {
                 var agariCalc = new AgariCalculator(
-                    // new Tehai(temp34.ToTiles()),
                     tehai + pai,
                     pai,
                     true,
@@ -1240,15 +1239,7 @@ public class PlayerState
     public void UpdateShanten()
     {
         var shantenCalculator = new Shanten();
-        if (tehai.GetTiles().Count % 3 == 1)
-        {
-            shanten = shantenCalculator.CalculateShanten(tehai);
-        }
-        else
-        {
-            // 返回的就是最大向听。别质疑。KeepShantenDiscard维持向听，nextShantenDiscard为shanten-1.
-            shanten = shantenCalculator.CalculateShantenAll(tehai).Max();
-        }
+        shanten = Math.Max(0, shantenCalculator.CalculateShantenAllForState(tehai, tehaiLenDiv3));
         Debug.Log($"向听更新为{shanten}");
     } // end of UpdateShanten
 
@@ -1257,23 +1248,36 @@ public class PlayerState
     /// </summary>
     public void UpdateWaitsAndFuriten()
     {
+        Debug.Assert(!lastCans.canDiscard, "tehai is not 3n+1");
         Array.Fill(waits, false);
         atFuriten = false;
         if (this.shanten != 0)
             return;
 
-        // var waitsList = AgariCalculator.CalculateWaits(tehai);
-        var shanten = new Shanten();
-        var waitsList = shanten.CalculateNextShantenNeeds(tehai).Select(i => Tile.From34Index(i));
+        var counts = tehai.To34Counts();
+        var waitsList = new List<Tile>();
+        var shantenCalculator = new Shanten();
+        for (int tid = 0; tid < counts.Length; tid++)
+        {
+            if (counts[tid] == 4)
+            {
+                continue;
+            }
+
+            counts[tid]++;
+            if (shantenCalculator.CalculateShantenAllForState(counts, tehaiLenDiv3) == Shanten.AGARI_STATE)
+            {
+                if (discardedTiles[tid])
+                {
+                    atFuriten = true;
+                }
+
+                waits[tid] = true;
+                waitsList.Add(Tile.From34Index(tid));
+            }
+            counts[tid]--;
+        }
         Debug.Log($"{String.Join(" ", waitsList)}");
-        foreach (Tile tid in waitsList)
-        {
-            waits[tid.To34Index()] = true;
-        }
-        if (lastKawaTile != null && waits[lastKawaTile.To34Index()])
-        {
-            atFuriten = true;
-        }
     } // end of UpdateWaitsAndFuriten
 
     public AgariPoint GetAgariPoints(bool isRon, List<Tile> uraIndicators, out AgariYakuAndDoraResult yakuresult)
@@ -1340,6 +1344,12 @@ public class PlayerState
                 {
                     foreach (var ura in uraIndicators)
                     {
+                        if (ura == null)
+                        {
+                            Debug.LogWarning("[PlayerState] 计算里宝牌时遇到空指示牌，已跳过。");
+                            continue;
+                        }
+
                         var nextDora = ura.NextMaintainType();
                         uraDoraCount += agariTehai.To34Counts()[nextDora.To34Index()];
                     }
@@ -1431,8 +1441,7 @@ public class PlayerState
             if (tehaiCopy[tid] == 0) continue;
 
             tehaiCopy[tid]--;
-            var tiles = CountsToTiles(tehaiCopy);
-            var shantenAfter = new Shanten().CalculateShanten(new Tehai(tiles));
+            var shantenAfter = new Shanten().CalculateShantenAllForState(tehaiCopy, tehaiLenDiv3);
             tehaiCopy[tid]++;
 
             if (shantenAfter < shanten)
@@ -1507,9 +1516,20 @@ public class PlayerState
 
     private int _CountDorasForTile_akaAndDora(Tile tile)
     {
+        if (tile == null)
+        {
+            throw new ArgumentNullException(nameof(tile));
+        }
+
         int count = tile.IsRed ? 1 : 0;
         foreach (var indicator in doraIndicators)
         {
+            if (indicator == null)
+            {
+                Debug.LogWarning("[PlayerState] 计算宝牌时遇到空指示牌，已跳过。");
+                continue;
+            }
+
             // 注意Deaka。
             if (tile.Deaka().Equals(indicator.NextMaintainType()))
             {

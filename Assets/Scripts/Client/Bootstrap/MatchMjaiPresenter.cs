@@ -14,6 +14,75 @@ public sealed class MatchMjaiPresenter
 {
     public enum MatchState_ { WaitingForOtherPlayers, WaitingForSelfAction };
 
+    private enum ClientActionWindowKind
+    {
+        None,
+        Discard,
+        Reaction
+    }
+
+    private sealed class ClientActionWindow
+    {
+        public static readonly ClientActionWindow None = new(
+            ClientActionWindowKind.None,
+            null,
+            null,
+            new List<ButtonActionOption>());
+
+        private ClientActionWindow(
+            ClientActionWindowKind kind,
+            MjaiEvent triggerEvent,
+            ActionCandidate cans,
+            List<ButtonActionOption> options)
+        {
+            Kind = kind;
+            TriggerEvent = triggerEvent;
+            Cans = cans;
+            Options = options ?? new List<ButtonActionOption>();
+        }
+
+        private ClientActionWindowKind Kind { get; }
+        public MjaiEvent TriggerEvent { get; }
+        public ActionCandidate Cans { get; }
+        public List<ButtonActionOption> Options { get; }
+        public string KindName => Kind.ToString();
+        public bool HasPendingAction => Kind != ClientActionWindowKind.None && Cans != null;
+        public bool IsDiscardWindow => Kind == ClientActionWindowKind.Discard;
+
+        public static ClientActionWindow Create(MjaiEvent triggerEvent, ActionCandidate cans, List<ButtonActionOption> options)
+        {
+            if (triggerEvent == null || cans == null || !cans.CanAct)
+            {
+                return None;
+            }
+
+            var kind = cans.canDiscard
+                ? ClientActionWindowKind.Discard
+                : ClientActionWindowKind.Reaction;
+            return new ClientActionWindow(kind, triggerEvent, cans, options);
+        }
+
+        public bool AllowsHandTileClick(bool inRiichiState, bool autoClick)
+        {
+            if (!IsDiscardWindow)
+            {
+                return false;
+            }
+
+            return !inRiichiState || autoClick;
+        }
+
+        public bool ShouldAutoTsumogiriAfterRiichi()
+        {
+            return IsDiscardWindow &&
+                   Cans != null &&
+                   Cans.canDiscard &&
+                   !Cans.CanAgari &&
+                   !Cans.CanKan &&
+                   !Cans.canRyukyoku;
+        }
+    }
+
     private MatchState_ state = MatchState_.WaitingForOtherPlayers;
     private readonly ClientGameStatus status;
     private readonly PlayerState playerState;
@@ -43,7 +112,7 @@ public sealed class MatchMjaiPresenter
     int lastTsumoPlayerUIDomain = 1;
 
     List<ButtonActionOption> lastOptions;
-    private MjaiEvent pendingActionEvent;
+    private ClientActionWindow actionWindow = ClientActionWindow.None;
 
     private readonly MatchRiichiContext riichiContext;
     private readonly MatchHandPresenter handPresenter;
@@ -732,15 +801,22 @@ public sealed class MatchMjaiPresenter
         }
 
         lastOptions = options;
-        pendingActionEvent = options.Count > 0 ? ev : null;
+        actionWindow = ClientActionWindow.Create(ev, lastCans, options);
         buttonPanelLayout.SetActions(options);
         var debugSummary = string.Join(" | ", options.Select(option =>
             $"{option.type}:{(option.candidateTiles == null ? 0 : option.candidateTiles.Count)}组候选"));
         Debug.Log($"[MatchMjaiPresenter] 按钮选项：{debugSummary}");
+        Debug.Log(
+            $"[MatchMjaiPresenter] ActionWindow={actionWindow.KindName}, trigger={ev?.Type}, " +
+            $"riichi={riichiContext.InRiichiState}, cans={lastCans}");
+        HandleOptionsAfterRiichi(lastCans);
     }
 
     private void SimulateTsumogiri()
     {
+        Debug.Log(
+            $"[MatchMjaiPresenter] 准备自动摸切。window={actionWindow.KindName}, " +
+            $"trigger={actionWindow.TriggerEvent?.Type}, riichi={riichiContext.InRiichiState}");
         riichiContext.ScheduleAutoTsumogiri(
             tableView,
             PerformTsumogiri,
@@ -754,6 +830,7 @@ public sealed class MatchMjaiPresenter
     {
         if (tehaiView == null)
         {
+            Debug.LogWarning("[MatchMjaiPresenter] 自动摸切失败：tehaiView为空。");
             return false;
         }
 
@@ -761,12 +838,16 @@ public sealed class MatchMjaiPresenter
         var images = tehaiView.GetTileImages();
         if (images == null || ind < 0 || ind >= images.Count)
         {
+            Debug.LogWarning(
+                $"[MatchMjaiPresenter] 自动摸切失败：索引非法。active={tehaiView.ActiveTileCount}, " +
+                $"imageCount={images?.Count ?? -1}, index={ind}");
             return false;
         }
 
         var tileImage = images[ind];
         if (tileImage == null)
         {
+            Debug.LogWarning("[MatchMjaiPresenter] 自动摸切失败：最后一张牌的TileImage为空。");
             return false;
         }
 
@@ -778,26 +859,35 @@ public sealed class MatchMjaiPresenter
 
         if (string.IsNullOrEmpty(code))
         {
+            Debug.LogWarning("[MatchMjaiPresenter] 自动摸切失败：最后一张牌没有code。");
             return false;
         }
 
+        Debug.Log($"[MatchMjaiPresenter] 执行自动摸切：{code}, index={ind}");
         ApplyHandTileClick(code, ind, true);
         return true;
     }
 
     private void HandleOptionsAfterRiichi(ActionCandidate lastCans)
     {
-        if (lastCans == null)
+        if (lastCans == null || actionWindow.Cans != lastCans)
+        {
+            Debug.LogWarning("[MatchMjaiPresenter] 立直后自动摸切取消：lastCans与窗口不一致。");
+            return;
+        }
+
+        if (!riichiContext.InRiichiState)
         {
             return;
         }
 
-        if (!lastCans.canDiscard)
+        if (!actionWindow.IsDiscardWindow)
         {
+            Debug.Log("[MatchMjaiPresenter] 立直后自动摸切取消：当前不是切牌窗口。");
             return;
         }
 
-        if (lastCans.CanAgari || lastCans.CanKan || lastCans.canRyukyoku)
+        if (!actionWindow.ShouldAutoTsumogiriAfterRiichi())
         {
             Debug.Log("[MatchMjaiPresenter] 立直后存在和牌/杠/流局选择，停止自动摸切。");
             return;
@@ -810,7 +900,7 @@ public sealed class MatchMjaiPresenter
     {
         if (riichiContext.InRiichiState)
         {
-            if (pendingActionEvent is TsumoEvent && playerState.lastCans.canDiscard)
+            if (actionWindow.TriggerEvent is TsumoEvent && playerState.lastCans.canDiscard)
             {
                 SimulateTsumogiri();
             }
@@ -821,7 +911,7 @@ public sealed class MatchMjaiPresenter
             return;
         }
 
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 当前没有待处理的响应，忽略 Skip。");
             return;
@@ -832,7 +922,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandleChiAction(Tile[] tiles)
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 吃牌操作缺少上下文事件。");
             return;
@@ -864,7 +954,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandlePonAction(Tile[] tiles)
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 碰牌操作缺少上下文事件。");
             return;
@@ -896,7 +986,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandleKanAction(Tile[] tiles)
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 杠操作缺少上下文事件。");
             return;
@@ -910,7 +1000,7 @@ public sealed class MatchMjaiPresenter
 
         var candidateCodes = tiles.Where(t => t != null).Select(t => t.ToString()).ToList();
 
-        if (pendingActionEvent is DahaiEvent && playerState.lastCans.canDaiminkan)
+        if (actionWindow.TriggerEvent is DahaiEvent && playerState.lastCans.canDaiminkan)
         {
             if (TryBuildDaiminkanEvent(tiles, out var daiminkan))
             {
@@ -918,7 +1008,7 @@ public sealed class MatchMjaiPresenter
                 return;
             }
         }
-        else if (pendingActionEvent is TsumoEvent)
+        else if (actionWindow.TriggerEvent is TsumoEvent)
         {
             if (playerState.lastCans.canKakan && TryBuildKakanEvent(candidateCodes, out var kakan))
             {
@@ -1014,7 +1104,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandleRonAction()
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 荣和操作缺少上下文事件。");
             return;
@@ -1031,7 +1121,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandleTsumoAction()
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 自摸操作缺少上下文事件。");
             return;
@@ -1048,7 +1138,7 @@ public sealed class MatchMjaiPresenter
 
     private void HandleRyukyokuAction()
     {
-        if (pendingActionEvent == null)
+        if (!actionWindow.HasPendingAction)
         {
             Debug.LogWarning("[MatchMjaiPresenter] 流局宣告缺少上下文事件。");
             return;
@@ -1128,7 +1218,7 @@ public sealed class MatchMjaiPresenter
         }
 
         sendAction?.Invoke(action);
-        pendingActionEvent = null;
+        actionWindow = ClientActionWindow.None;
     }
 
     private bool TryFindPonMatch(List<string> candidateCodes, out List<string> ponCodes)
@@ -1319,15 +1409,10 @@ public sealed class MatchMjaiPresenter
         {
             HandleUICans(lastCans, ev);
             Debug.Log($"现在riichi state是：{riichiContext.InRiichiState}");
-            if (riichiContext.InRiichiState)
-            {
-                Debug.Log("理论上应该自动打牌了，但是……");
-                // 这里决定是否自动打出手牌。
-                HandleOptionsAfterRiichi(lastCans);
-            }
         }
         else
         {
+            actionWindow = ClientActionWindow.None;
             buttonPanelLayout.SetActions(new List<ButtonActionOption>());
         }
     }
@@ -1338,6 +1423,7 @@ public sealed class MatchMjaiPresenter
         // TODO: 初始化模型 / UI 状态。
         this.roomId = roomId;
         this.mapping = playerMap;
+        actionWindow = ClientActionWindow.None;
         playerState.playerId = (byte)playerMap[status.SelfPlayerId];
         roundSettlementPresenter.SetLocalPlayerSeat(playerState.playerId);
         UpdateSettlementPlayerNames();
@@ -1359,9 +1445,14 @@ public sealed class MatchMjaiPresenter
 
     public void ApplyHandTileClick(string tileCode, int orderIndex, bool autoClick=false)
     {
-        if (riichiContext.InRiichiState && !autoClick)
-        // 本就不应该进入这个地方。但是TileInteractable太混乱了。做个保险吧。
+        if (!actionWindow.AllowsHandTileClick(riichiContext.InRiichiState, autoClick))
+        {
+            Debug.LogWarning(
+                $"[MatchMjaiPresenter] 当前窗口不允许手牌点击。window={actionWindow.KindName}, " +
+                $"riichi={riichiContext.InRiichiState}, auto={autoClick}");
             return;
+        }
+
         lastClick = orderIndex;
         if (string.IsNullOrWhiteSpace(tileCode) || tehaiView == null)
             return;

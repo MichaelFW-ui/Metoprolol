@@ -99,6 +99,28 @@ public class Shanten
         return results.Min();
     }
 
+    public int CalculateShantenAllForState(int[] tiles34, int tehaiLenDiv3)
+    {
+        int shanten = CalculateShantenRegular(tiles34);
+        if (shanten <= 0 || tehaiLenDiv3 < 4)
+        {
+            return shanten;
+        }
+
+        shanten = Math.Min(shanten, CalculateShantenChiitoitsu(tiles34));
+        if (shanten > 0)
+        {
+            shanten = Math.Min(shanten, CalculateShantenKokushi(tiles34));
+        }
+
+        return shanten;
+    }
+
+    public int CalculateShantenAllForState(Tehai tehai, int tehaiLenDiv3)
+    {
+        return CalculateShantenAllForState(tehai.To34Counts(), tehaiLenDiv3);
+    }
+
     public int CalculateShantenChiitoitsu(Tehai tehai)
     {
         var tiles34 = new Tehai_34(tehai.GetTiles()).Counts;
