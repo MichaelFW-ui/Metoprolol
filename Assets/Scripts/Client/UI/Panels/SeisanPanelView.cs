@@ -52,6 +52,13 @@ public sealed class SeisanPanelView : MonoBehaviour
         int han,
         IReadOnlyList<(string name, int hanValue, bool isYakuman)> yakuInfos)
     {
+        if (root != null && !root.activeSelf)
+        {
+            root.SetActive(true);
+        }
+
+        gameObject.SetActive(true);
+
         if (hand != null)
         {
             hand.SetTiles(
@@ -72,13 +79,6 @@ public sealed class SeisanPanelView : MonoBehaviour
                 yakuInfos,
                 sequential: true);
         }
-
-        if (root != null && !root.activeSelf)
-        {
-            root.SetActive(true);
-        }
-
-        gameObject.SetActive(true);
     }
 
     public void TriggerConfirm()
