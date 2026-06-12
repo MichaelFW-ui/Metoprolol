@@ -5,7 +5,6 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Networking.Protocol;
 using System.Security.Cryptography;
-using UnityEngine;
 using System.Net.Security;
 public enum GameRoomState
 {
@@ -87,18 +86,18 @@ public class GameRoom
     {
         if (requesterId != OwnerId)
         {
-            Debug.LogWarning($"[GameRoom:{RoomId}] Player {requesterId} is not the owner ({OwnerId}), cannot update settings");
+            ServerLog.Warn("房间", $"设置更新被拒 room={RoomId} requester={requesterId} owner={OwnerId}");
             return false;
         }
 
         if (State != GameRoomState.WaitingForPlayers && State != GameRoomState.Finished)
         {
-            Debug.LogWarning($"[GameRoom:{RoomId}] Cannot update settings in state {State}");
+            ServerLog.Warn("房间", $"设置更新被拒 room={RoomId} state={State}");
             return false;
         }
 
         Settings = newSettings?.Clone() ?? MahjongSettings.CreateDefault();
-        Debug.Log($"[GameRoom:{RoomId}] Settings updated by owner {OwnerId}: {Settings}");
+        ServerLog.Room($"设置更新 room={RoomId} owner={OwnerId} settings={Settings}");
         return true;
     }
 
@@ -120,7 +119,7 @@ public class GameRoom
         // 随机选择一个玩家作为新房主（HashSet.First() 无序，符合预期）
         var newOwner = Players.First();
         OwnerId = newOwner;
-        Debug.Log($"[GameRoom:{RoomId}] Ownership transferred to {newOwner}");
+        ServerLog.Room($"房主转移 room={RoomId} owner={newOwner}");
         return newOwner;
     }
 
@@ -128,49 +127,40 @@ public class GameRoom
 
     public bool AddPlayer(string playerId)
     {
-        Debug.Log($"[GameRoom:{RoomId}] AddPlayer called with playerId={playerId}");
-
         // 检查玩家ID是否有效
         if (string.IsNullOrEmpty(playerId))
         {
-            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: playerId is null or empty");
+            ServerLog.Error("房间", $"入座失败 room={RoomId} reason=空玩家ID");
             return false;
         }
 
         // 检查玩家是否已经在房间中
         if (Players.Contains(playerId))
         {
-            Debug.Log($"[GameRoom:{RoomId}] Player {playerId} is already in room, returning success");
             return true;
         }
 
         // 检查房间是否已满
         if (IsFull())
         {
-            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: Room is full ({Players.Count}/4 players). Current players: [{string.Join(", ", Players)}]");
+            ServerLog.Error("房间", $"入座失败 room={RoomId} player={playerId} reason=满员 members={ServerLog.Players(Players)}");
             return false;
         }
 
-        Debug.Log($"[GameRoom:{RoomId}] Room not full ({Players.Count}/4), looking for available seat");
-
         // 寻找可用座位
         int selectedSeat = -1;
-        var availableSeats = new List<int>();
         for (int seat = 0; seat < MaxSeats; seat++)
         {
             if (!seatOccupied[seat])
             {
                 selectedSeat = seat;
-                availableSeats.Add(seat);
                 break;
             }
         }
 
-        Debug.Log($"[GameRoom:{RoomId}] Available seats: [{string.Join(", ", availableSeats)}]");
-
         if (selectedSeat < 0)
         {
-            Debug.LogError($"[GameRoom:{RoomId}] AddPlayer failed: No available seats found (this should not happen if IsFull() check passed)");
+            ServerLog.Error("房间", $"入座失败 room={RoomId} player={playerId} reason=无空座");
             return false;
         }
 
@@ -178,10 +168,6 @@ public class GameRoom
         seatOccupied[selectedSeat] = true;
         playerSeats[playerId] = selectedSeat;
         Players.Add(playerId);
-
-        Debug.Log($"[GameRoom:{RoomId}] Player {playerId} added successfully. Assigned seat {selectedSeat}");
-        Debug.Log($"[GameRoom:{RoomId}] Room now has {Players.Count} players: [{string.Join(", ", Players)}]");
-        Debug.Log($"[GameRoom:{RoomId}] Seat occupancy: [{string.Join(", ", seatOccupied.Select((occupied, index) => $"Seat{index}:{(occupied ? "occupied" : "available")}"))}]");
 
         return true;
     }
@@ -202,16 +188,11 @@ public class GameRoom
 
     public bool RemovePlayer(string playerId)
     {
-        Debug.Log($"[GameRoom:{RoomId}] RemovePlayer called with playerId={playerId}");
-
         if (!Players.Contains(playerId))
         {
-            Debug.LogWarning($"[GameRoom:{RoomId}] Player {playerId} is not in room, cannot remove");
+            ServerLog.Warn("房间", $"移除失败 room={RoomId} player={playerId} reason=不在房间");
             return false;
         }
-
-        var currentSeat = playerSeats.TryGetValue(playerId, out var seat2) ? seat2 : -1;
-        Debug.Log($"[GameRoom:{RoomId}] Removing player {playerId} from seat {currentSeat}");
 
         Players.Remove(playerId);
         ReadyPlayers.Remove(playerId);
@@ -220,18 +201,13 @@ public class GameRoom
         {
             seatOccupied[seat] = false;
             playerSeats.Remove(playerId);
-            Debug.Log($"[GameRoom:{RoomId}] Freed seat {seat} for player {playerId}");
         }
 
         if (playerIdToInGameId.TryGetValue(playerId, out var inGameId))
         {
             playerIdToInGameId.Remove(playerId);
             inGameIdToPlayerId.Remove(inGameId);
-            Debug.Log($"[GameRoom:{RoomId}] Removed in-game ID {inGameId} for player {playerId}");
         }
-
-        Debug.Log($"[GameRoom:{RoomId}] Player {playerId} removed successfully. Room now has {Players.Count} players: [{string.Join(", ", Players)}]");
-        Debug.Log($"[GameRoom:{RoomId}] Seat occupancy after removal: [{string.Join(", ", seatOccupied.Select((occupied, index) => $"Seat{index}:{(occupied ? "occupied" : "available")}"))}]");
 
         return true;
     }
@@ -324,7 +300,7 @@ public class GameRoom
         int playerIndex = GetInGameId(playerId);
         if (playerIndex >= 0 && playerIndex < 4 && !canActs[playerIndex])
         {
-            Debug.Log($"{playerId} Sent {ev} but invalid");
+            ServerLog.Warn("牌局", $"动作无权限 room={RoomId} player={playerId} seat={playerIndex} event={ev?.Type}");
             return;
         }
 
@@ -343,7 +319,6 @@ public void SetCollecting()
             return;
         if (__ss != InGameState.Collecting)
             return;
-        // Debug.Log("Check");
         // 检查是否所有有权限行动的玩家都已经响应
         bool allActed = true;
         for (int i = 0; i < 4; i++)
@@ -461,7 +436,7 @@ public void SetCollecting()
     public bool ValidateInputAction(string playerId, MjaiEvent ev, long expectedSeq) {
         if (expectedSeq != CurSeq + 1)
         {
-            Debug.Log("CurSeq +1 is not expectedSeq");
+            ServerLog.Warn("牌局", $"序号不匹配 room={RoomId} expected={expectedSeq} next={CurSeq + 1}");
             return false;
         }
 

@@ -13,6 +13,17 @@ public class TehaiRotator : MonoBehaviour
     public float rotateDuration = 0.3f;
     public AnimationCurve ease = AnimationCurve.EaseInOut(0, 0, 1, 1);
 
+    public void CancelAndRestore()
+    {
+        StopAllCoroutines();
+        ReturnPivotChildren(rotFront);
+        ReturnPivotChildren(rotBack);
+        if (rotFront != null)
+            rotFront.localRotation = Quaternion.identity;
+        if (rotBack != null)
+            rotBack.localRotation = Quaternion.identity;
+    }
+
     public void RotateRange(int startIdx, int endIdx, LayDownDirection dir)
     {
         StartCoroutine(CoRotateRange(startIdx, endIdx, dir));
@@ -81,5 +92,27 @@ public class TehaiRotator : MonoBehaviour
         // 还原父节点（TehaiView），保持世界坐标
         for (int i = start; i <= end; i++)
             tiles[i].transform.SetParent(tehaiView.transform, true);
+    }
+
+    private void ReturnPivotChildren(Transform pivot)
+    {
+        if (pivot == null || tehaiView == null)
+        {
+            return;
+        }
+
+        var children = new List<Transform>();
+        for (int i = 0; i < pivot.childCount; i++)
+        {
+            children.Add(pivot.GetChild(i));
+        }
+
+        foreach (var child in children)
+        {
+            if (child != null)
+            {
+                child.SetParent(tehaiView.transform, true);
+            }
+        }
     }
 }
