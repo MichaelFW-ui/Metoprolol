@@ -98,9 +98,21 @@ public sealed class PointsDeltaPresenter
             totalArray = new int[4];
         }
 
-        view.Initialize(playerNames, playerRankings);
+        var rankingsAfterRound = CalculateRankings(totalArray);
+        view.Initialize(playerNames, rankingsAfterRound);
         view.Show(deltaArray, totalArray);
         return true;
+    }
+
+    private int[] CalculateRankings(int[] scores)
+    {
+        if (scores == null || scores.Length < 4)
+        {
+            return playerRankings;
+        }
+
+        var rankings = new Rankings(scores);
+        return rankings.rankByPlayer.Select(rank => (int)rank).ToArray();
     }
 
     private void HandleConfirmed()
