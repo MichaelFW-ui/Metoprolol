@@ -395,6 +395,7 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
             case StartKyokuEvent startKyoku:
+                tableView.ClearAllViews();
                 int dice = RandomInstance.Next(2, 13);
                 tableView.YamaDrawInitialTiles(dice);
                 tableView.SetTehaiOnTable(0, new Tehai(startKyoku.tehais[0].Select(t => Tile.FromString(t))).GetTiles());
@@ -784,19 +785,39 @@ public sealed class MatchMjaiPresenter
         return true;
     }
 
-    private void HandleOptionsAfterRiichi()
+    private void HandleOptionsAfterRiichi(ActionCandidate lastCans)
     {
-        // if (lastOptions.Count == 0)
-        // {
-            SimulateTsumogiri();
-        // }
+        if (lastCans == null)
+        {
+            return;
+        }
+
+        if (!lastCans.canDiscard)
+        {
+            return;
+        }
+
+        if (lastCans.CanAgari || lastCans.CanKan || lastCans.canRyukyoku)
+        {
+            Debug.Log("[MatchMjaiPresenter] 立直后存在和牌/杠/流局选择，停止自动摸切。");
+            return;
+        }
+
+        SimulateTsumogiri();
     }
 
     private void HandleSkipAction()
     {
         if (riichiContext.InRiichiState)
         {
-            SimulateTsumogiri();
+            if (pendingActionEvent is TsumoEvent && playerState.lastCans.canDiscard)
+            {
+                SimulateTsumogiri();
+            }
+            else
+            {
+                DispatchAction(new NoneEvent());
+            }
             return;
         }
 
@@ -1302,7 +1323,7 @@ public sealed class MatchMjaiPresenter
             {
                 Debug.Log("理论上应该自动打牌了，但是……");
                 // 这里决定是否自动打出手牌。
-                HandleOptionsAfterRiichi();
+                HandleOptionsAfterRiichi(lastCans);
             }
         }
         else
