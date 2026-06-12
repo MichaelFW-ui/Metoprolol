@@ -27,6 +27,11 @@ public struct AgariPoint
 
     public static AgariPoint Calc(bool isOya, int fu, int han)
     {
+        if (IsMangan(fu, han))
+        {
+            return Limit(isOya, 12000, 4000, 8000, 2000, 4000);
+        }
+
         (int ron, int tsumoKo, int tsumoOya) = isOya switch
         {
             true => (fu, han) switch
@@ -82,6 +87,24 @@ public struct AgariPoint
         };
 
         return new AgariPoint { Ron = ron, TsumoKo = tsumoKo, TsumoOya = tsumoOya };
+    }
+
+    private static bool IsMangan(int fu, int han)
+    {
+        return han == 5 || (han == 4 && fu >= 40) || (han == 3 && fu >= 70);
+    }
+
+    private static AgariPoint Limit(
+        bool isOya,
+        int oyaRon,
+        int oyaTsumo,
+        int koRon,
+        int koTsumoKo,
+        int koTsumoOya)
+    {
+        return isOya
+            ? new AgariPoint { Ron = oyaRon, TsumoKo = oyaTsumo, TsumoOya = 0 }
+            : new AgariPoint { Ron = koRon, TsumoKo = koTsumoKo, TsumoOya = koTsumoOya };
     }
 
     public static AgariPoint Yakuman(bool isOya, int count)
