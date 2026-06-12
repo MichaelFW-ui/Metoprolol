@@ -563,6 +563,7 @@ public sealed class MatchMjaiPresenter
                 Table.BoardHud.SetKyotaku(startKyoku.kyotaku);
                 Table.BoardHud.SetScores(startKyoku.scores);
                 Table.BoardHud.SetEastAt(startKyoku.oya);
+                Table.BoardHud.SetJikaze(startKyoku.oya);
                 Table.BoardHud.SetRemain(70);
                 riichiContext.InRiichiState = false;
                 break;

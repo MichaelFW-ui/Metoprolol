@@ -97,7 +97,7 @@ public class BoardState
             {
                 bakaze = bakaze.ToString(),
                 dora_marker = this.board.doraIndicators.Last().ToString(),
-                kyoku = (byte)(this.oya + 1),
+                kyoku = this.board.kyoku,
                 honba = this.board.honba,
                 kyotaku = this.board.kyotaku,
                 oya = this.oya,
