@@ -229,7 +229,9 @@ namespace Server.AgentCore
                     $"agentPlayerId={agent._playerState.playerId}, lastCans={agent._playerState.lastCans}, " +
                     $"response={responseEvent?.Type ?? "null"})");
 
-                if (!agent._playerState.lastCans.CanAct)
+                var shouldReplyNoneForFlow = message.MjaiEvent?.Type == MjaiEvent.EventTypes.EndKyoku &&
+                                             responseEvent?.Type == MjaiEvent.EventTypes.None;
+                if (!agent._playerState.lastCans.CanAct && !shouldReplyNoneForFlow)
                 {
                     Debug.Log(
                         $"[ServerAgentCore] Agent {message.PlayerId} has no action after {message.MjaiEvent?.Type} " +
@@ -329,6 +331,28 @@ namespace Server.AgentCore
         public event Action<AgentResponse> OnAgentResponseReady;
 
         #endregion
+
+        public void SendNoneEvent(string playerId, string roomId, long responseSeq)
+        {
+            if (!IsAgentRunning(playerId))
+            {
+                return;
+            }
+
+            if (_agentContexts.TryGetValue(playerId, out var context))
+            {
+                context.LastSeq = responseSeq;
+            }
+
+            SendResponseToRoomCore(new AgentResponse
+            {
+                PlayerId = playerId,
+                ResponseEvent = new NoneEvent(),
+                ResponseSeq = responseSeq,
+                RoomId = roomId,
+                Timestamp = DateTime.UtcNow
+            });
+        }
 
         #region Public Accessors
 
