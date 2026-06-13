@@ -281,9 +281,6 @@ public class AgariCalculator
 
         if (additionalHans == 0) return null;
 
-        if (additionalHans + doras >= 5)
-            return Agari.Normal(0, additionalHans + doras);
-
         var (tile14, key) = GetTile14AndKey();
         if (!AgariTableLoader.AgariTable.TryGetValue(key, out var divs))
             return null;
@@ -952,7 +949,7 @@ public class DivWorker
         if (yakuman > 0)
             return Agari.Yakuman(yakuman);
         else if (han > 0)
-            return Agari.Normal(returnIfAny || han >= 5 ? 0 : CalcFu(hasPinfu), han);
+            return Agari.Normal(returnIfAny ? 0 : CalcFu(hasPinfu), han);
         else
             return null;
     }

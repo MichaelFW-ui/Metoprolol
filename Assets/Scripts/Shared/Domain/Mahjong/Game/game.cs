@@ -39,6 +39,7 @@ public class Game
     public List<KyokuFairnessProof> FairnessProofLog = new List<KyokuFairnessProof>();
     public bool KyokuStarted;
     public bool Ended;
+    public bool EndGameEventSent;
     public bool InRenchan;
     public BoardState _boardState;
     // public Board _board;
@@ -50,7 +51,7 @@ public class Game
         if (Ended)
         {
             actionCandidate = new bool[4]{false , false, false, false};
-            return new List<MjaiEvent>();
+            return TakeEndGameEvents();
         }
 
         if (!KyokuStarted)
@@ -60,7 +61,7 @@ public class Game
             {
                 Ended = true;
                 actionCandidate = new bool[4]{false , false, false, false};
-                return new List<MjaiEvent>();
+                return TakeEndGameEvents();
             }
 
             var nextBoard = new Board((byte)Kyoku, (byte)Honba, (byte)Kyotaku, Scores);
@@ -94,6 +95,7 @@ public class Game
                 if (Scores.Any(s => s < 0))
                 {
                     Ended = true;
+                    responses.AddRange(TakeEndGameEvents());
                     return responses;
                 }
 
@@ -126,6 +128,7 @@ public class Game
                     if (top == oya)
                     {
                         Ended = true;
+                        responses.AddRange(TakeEndGameEvents());
                         return responses;
                     }
                 }
@@ -136,6 +139,17 @@ public class Game
                 break;
         }
         return responses;
+    }
+
+    private List<MjaiEvent> TakeEndGameEvents()
+    {
+        if (EndGameEventSent)
+        {
+            return new List<MjaiEvent>();
+        }
+
+        EndGameEventSent = true;
+        return new List<MjaiEvent> { new EndGameEvent() };
     }
 
 
