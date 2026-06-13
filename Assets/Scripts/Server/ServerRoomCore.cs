@@ -484,6 +484,13 @@ public sealed class ServerRoomCore : IServerRoomCore
         {
             _agentCore.AgentSetInGameId(startInfo.PlayerInGameIds);
             facade.BroadcastGameStarted(startInfo);
+            foreach (var agentPlayerId in startInfo.PlayerInGameIds.Keys)
+            {
+                if (ServerAgentCore.IsAgentPlayer(agentPlayerId))
+                {
+                    _agentCore.SendNoneEvent(agentPlayerId, startInfo.RoomId, 0);
+                }
+            }
             ServerLog.Room(
                 $"开局 room={startInfo.RoomId} game={startInfo.GameId} mapping={ServerLog.Seats(startInfo.PlayerInGameIds)}");
 
