@@ -369,6 +369,7 @@ public class PlayerState
                     if (!lastCans.canDiscard) return false;
                     var dahaiTile = new Tile(dahai.pai);
                     if (dahai.tsumogiri && lastSelfTsumo != dahaiTile) return false;
+                    if (riichiAccepted[0] && lastSelfTsumo != dahaiTile) return false;
                     return tehai.To34Counts()[dahaiTile.To34Index()] > 0;
 
                 case MjaiEvent.EventTypes.Reach:
