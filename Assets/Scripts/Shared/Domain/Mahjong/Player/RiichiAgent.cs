@@ -177,6 +177,16 @@ public class RiichiAgent
 
     private MjaiEvent CreateDiscardEvent()
     {
+        if (_playerState.riichiAccepted[0] && _playerState.lastSelfTsumo != null)
+        {
+            return new DahaiEvent
+            {
+                actor = _playerState.playerId,
+                pai = _playerState.lastSelfTsumo.ToString(),
+                tsumogiri = true
+            };
+        }
+
         // 获取所有进向听的牌
         var nextShantenTiles = new List<Tile>();
         var tehaiCounts = _playerState.tehai.To34Counts();
