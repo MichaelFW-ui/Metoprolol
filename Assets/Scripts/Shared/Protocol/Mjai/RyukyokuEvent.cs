@@ -13,7 +13,7 @@ public class RyukyokuEvent : MjaiEvent
         FourWindDraw,       // 四風連打流局 — All four players discard the same wind at the start
     }
 
-    public int[] deltas { get; private set; }            // Score adjustments for each player
+    public int[] deltas { get; set; }            // Score adjustments for each player
     public RyukyokuType TypeReason; // Type of draw (reason)
 
     public RyukyokuEvent(RyukyokuType reason = RyukyokuType.None, int[] deltas = null)
