@@ -327,6 +327,17 @@ public sealed class MatchMjaiPresenter
                 hora.actor = Rotate(hora.actor);
                 hora.target = Rotate(hora.target);
                 break;
+            case RyukyokuEvent ryukyoku:
+                if (ryukyoku.deltas != null && ryukyoku.deltas.Length == 4)
+                {
+                    var rotatedDeltas = new int[4];
+                    for (int seat = 0; seat < ryukyoku.deltas.Length; seat++)
+                    {
+                        rotatedDeltas[Rotate((byte)seat)] = ryukyoku.deltas[seat];
+                    }
+                    ryukyoku.deltas = rotatedDeltas;
+                }
+                break;
             case RevealAllPlayerTehaiEvent reveal:
                 if (reveal.tehais != null && reveal.tehais.Count > 0)
                 {
@@ -1389,7 +1400,7 @@ public sealed class MatchMjaiPresenter
                     {
                         displayTehai = baseTehai + tsumoTile;
                     }
-                    bool layForward = ryukyokuContext.ShouldLayForward(seat);
+                    bool layForward = IsTenpaiByRyukyokuDelta(Ryukyoku, seat) || ryukyokuContext.ShouldLayForward(seat);
                     tableView.PlayerRyukyoku(seat, displayTehai, layForward);
 
                 }
@@ -1416,6 +1427,14 @@ public sealed class MatchMjaiPresenter
                 }
                 break;
         }
+    }
+
+    private static bool IsTenpaiByRyukyokuDelta(RyukyokuEvent ryukyoku, int seat)
+    {
+        return ryukyoku?.deltas != null &&
+               seat >= 0 &&
+               seat < ryukyoku.deltas.Length &&
+               ryukyoku.deltas[seat] > 0;
     }
 
     public void HandleCancelAfterRiichi()

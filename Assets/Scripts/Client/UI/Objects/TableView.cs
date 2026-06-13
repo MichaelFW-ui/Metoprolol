@@ -940,6 +940,14 @@ public class TableView : MonoBehaviour, ITableView
     {
         if (rotator == null) yield break;
 
+        var tehaiView = playerIdUIDomain >= 0 && playerIdUIDomain < playerTehaiViews.Length
+            ? playerTehaiViews[playerIdUIDomain]
+            : null;
+        if (tehaiView != null)
+        {
+            yield return tehaiView.WaitForAdjustments();
+        }
+
         float rotateDuration = Mathf.Max(0f, rotator.rotateDuration);
         if (tsumoIndex < 0) tsumoIndex = 0;
 
