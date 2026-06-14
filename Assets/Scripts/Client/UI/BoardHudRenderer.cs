@@ -15,6 +15,7 @@ public class BoardHudRenderer : MonoBehaviour
     [Header("UI Refs")]
     public Image boardImage;                 
     public string eastLocProperty = "_EastLoc"; // Shader 属性名
+    private Material runtimeBoardMaterial;
 
     [Header("Texts (optional)")]
     public TMP_Text txtRound;
@@ -38,7 +39,7 @@ public class BoardHudRenderer : MonoBehaviour
 
     void Awake()
     {
-
+        EnsureRuntimeBoardMaterial();
     }
 
     void OnEnable()
@@ -63,11 +64,37 @@ public class BoardHudRenderer : MonoBehaviour
     // EastLoc 直接是角度 (0,90,180,270)
     public void SetEastLoc(float angleDeg)
     {
-        if (boardImage && boardImage.material != null)
+        if (EnsureRuntimeBoardMaterial())
         {
-            boardImage.material.SetFloat(eastLocProperty, angleDeg);
+            runtimeBoardMaterial.SetFloat(eastLocProperty, angleDeg);
         }
         ForceRender();
+    }
+
+    private bool EnsureRuntimeBoardMaterial()
+    {
+        if (runtimeBoardMaterial != null)
+        {
+            return true;
+        }
+
+        if (!boardImage || boardImage.material == null)
+        {
+            return false;
+        }
+
+        runtimeBoardMaterial = Instantiate(boardImage.material);
+        boardImage.material = runtimeBoardMaterial;
+        return true;
+    }
+
+    void OnDestroy()
+    {
+        if (runtimeBoardMaterial != null)
+        {
+            Destroy(runtimeBoardMaterial);
+            runtimeBoardMaterial = null;
+        }
     }
 
     public void SetEastAt(int ind)
