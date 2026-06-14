@@ -9,7 +9,11 @@
 | 已完成         | Done        | `#done`            |
 | 无法复现 / 暂不修复 | Won't Fix   | `#wontfix`         |
 
-## 打牌过程中出现的报错
+## 有红5的时候，吃牌没有跳出来选项，导致用普通5吃了  (To Do)
+
+## 部分情况下倒牌依然会出现埋进桌面的情况。 (To Do)
+
+## 打牌过程中出现的报错(Won't Fix)
 
 
 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
@@ -38,7 +42,7 @@ MainThreadDispatcher:Update() (at Assets/Scripts/Shared/Utils2/MainThreadDispatc
 他一直都是用错误的方式展示的。我操了。
 应该解决掉Rotator的问题这个会自然解决。
 
-## 倒牌没有隐藏UI (To Verify)
+## 倒牌没有隐藏UI (Done)
 
 ## 动画抢占逻辑复杂。之后需要重构 (To Do)
 
@@ -53,7 +57,7 @@ MainThreadDispatcher:Update() (at Assets/Scripts/Shared/Utils2/MainThreadDispatc
 
 ## 食替没有传递禁止弃牌信息 (To Do)
 
-## 任何情况下都没有和牌键和自摸键 (To Verify)
+## 任何情况下都没有和牌键和自摸键 (Done)
 怀疑PlayerState有问题。CalculateNextShantenNeeds?这个吗？
 
 ## 按钮没有显示完整。Pon+Ron情况。 (To Verify)
@@ -63,7 +67,7 @@ MainThreadDispatcher:Update() (at Assets/Scripts/Shared/Utils2/MainThreadDispatc
 
 振听标志被蹭到会消失，消失之后又会回到手牌，重新出现振听标志，然后循环。
 
-## 流局无法计算听牌 (To Verify)
+## 流局无法计算听牌 (Done)
 
 我认为是流局的时候，默认传入了太多的tsumohai。导致都以为有呢。
 ```
