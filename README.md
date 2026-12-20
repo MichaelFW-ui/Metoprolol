@@ -140,3 +140,7 @@ Assets/Scripts/
     ├── Domain/          麻将领域模型与规则
     ├── Networking/      Envelope、Router、DTO 与 Transport
     └── Protocol/Mjai/   Mjai 事件定义
+
+## 许可证
+
+本项目的原创代码和文档采用 [MITNC-1.0](LICENSE) 许可。第三方程序库、字体、美术资源及其他外部素材沿用各自的许可条款。
