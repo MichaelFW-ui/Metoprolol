@@ -54,3 +54,11 @@ Assets/Japanese_Street/*
 Assets/Scenes/Day_Showcase/*
 Assets/Scenes/Lobby/*
 cs_line_counts*
+
+# 本地授权字体及其配套的静态图集
+/Assets/Fonts/FangZhengKaiTiJianTi-1.ttf
+/Assets/Fonts/FangZhengKaiTiJianTi-1 SDF.asset
+/Assets/Fonts/aidianqianfengxingshu.ttf
+/Assets/Fonts/aidianqianfengxingshu SDF.asset
+/Assets/Fonts/微软雅黑.ttf
+/Assets/Fonts/微软雅黑 SDF.asset
